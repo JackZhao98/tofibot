@@ -274,7 +274,7 @@ Rules:
   `conversation-workspace.css`; the detail drawer, computer panel and archive cards in `styles.css`; each V2 dialog's glass and scrim in its
   own sheet. `skin/default.css` is imported by every entry (it used to arrive through `interaction-system.css`). The remaining differences of
   the Mac app's chat are `html[data-desktop]` rules in `desktop-system.css`; the web rules are the base and are not fenced.
-- Overlays (PR 2.3). `ds/pop.css` is the popup material and motion (`.tb-pop`: opacity only, `--m-quick` in and `--m-press` out, on Radix
+- Overlays (PR 2.3). `ds/pop.css` is the popup material and motion (`.tb-pop`: opacity plus V2's lift, 4 px toward the trigger and a .97 swell, `--m-quick` in and `--m-press` out, on Radix
   `data-state`; z-index is a zero-specificity default in `@layer legacy`, `[data-layer="dialog"]` is unlayered). `ds/Menu` is the Menu
   (`.tb-menu`, `.tb-menu-item`: glass, the row under the pointer is solid ink, `is-danger` turns red then danger fill), `ds/Dialog` the
   Dialog (`.tb-dialog`, `glass-strong`, `--shadow-lg`, the red mark for `tone="danger"`, `DIALOG_SCRIM` for the scrim), `ds/Hint` the
@@ -373,7 +373,7 @@ One vocabulary, in `ui/src/skin/structure.css` and mirrored for Web Animations i
 `npm --prefix ui run test:motion-tokens` fails on literal durations under 800 ms, `cubic-bezier()` or bare `ease`
 outside the tokens (existing leftovers are a ceiling in `ui/scripts/motion-tokens-baseline.json` that only shrinks) and
 on a `backdrop-filter` without its `-webkit-` twin. The follow-bottom scroll is a tween owned by
-`useConversationScroll` (`GLIDE_MS` 220, `GLIDE_STREAM_MS` 120, at most 24 px per frame; reduced motion lands at once);
+`useConversationScroll` (a whole arriving message is V2's spring chain, `motion/arrival.ts` + the lazy `motion/arrivalSpring.ts` on Motion's `spring` generator, numbers in `CASCADE`: 15 ms stagger, 2-4 px overshoot, home in ~400 ms, the new message rises in from 24 px; the plain 420 ms glide only until that chunk has loaded; the sent bubble flies from the composer along V2's arc, `motion/sendFlight.ts`, a lazy chunk, `test:send-flight`; `GLIDE_MS` 220, `GLIDE_STREAM_MS` 120, at most 24 px per frame; reduced motion lands at once);
 `test:arrival-glide` holds its budgets. Do not scroll the message pane with a bare `scrollTop =` for organic growth.
 Springs are tokens too: `SPRING` in `motion.ts` (`push`, critically damped; `pipSnap` 420/34/1 settles the Bot-computer mini window into a corner in ~235 ms, `pipFollow` 320/30/1 is for the stacked follower of P3 and has no caller yet; `test:motion-tokens` fails on a literal
 `stiffness`/`damping`/`mass` elsewhere). The phone swipe-back (D35) is `phoneSwipeGesture.ts` (gesture core, rules in
@@ -754,7 +754,7 @@ on a popover, and `tb-menu-item` on every button or link among the items (`MENU_
 list, the identity card and the PiP menu wear the same classes. `tofi-pop` and `menu-subtrigger` stay as hooks the tests read. A
 destructive item says `is-danger` in its own `className`. A surface's old class stays for what it fits (the account menu's width, the
 composer menu's row rhythm). Do not write a background, border, radius, shadow or hover colour for a menu in a V2 sheet: the kit wins and the
-rule is dead. Menu and popover opening motion is opacity only (no scale).
+rule is dead. Menu and popover opening motion is opacity plus the V2 lift (`translateY(-4px) scale(.97)`, flipped on `data-side="top"`; owner 2026-11-29: V3 had dropped it and read dull).
 
 # Web UI dialogs
 

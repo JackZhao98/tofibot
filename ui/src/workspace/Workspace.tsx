@@ -1906,12 +1906,16 @@ export function Workspace() {
     return () => { alive = false; };
   }, [activeId, loadedId, outboxVersion]);
 
+  // The send flight is a lazy chunk, fetched once the workspace is up; a send before it arrives lands without the flight.
+  const sendFlight = useRef<typeof import("../motion/sendFlight") | null>(null);
+  useEffect(() => { let alive = true; const load = () => { void import("../motion/sendFlight").then(m => { if (alive) sendFlight.current = m; }, () => {}); }; const id = window.setTimeout(load, 800); return () => { alive = false; window.clearTimeout(id); }; }, []);
+
   /**
    * The bubble and the cleared composer land in one commit, then the request goes out in the background. The returned
    * promise settles as soon as the message is on screen: the person may type the next one while this one is in flight.
    * Files are on the bubble at once (local preview, progress) and upload in the background; the composer does not wait.
    */
-  async function send(content: string, clientMessageId: string, files: ComposerAttachment[] = [], draftSignature = "", plain = content, reply?: ComposerReply): Promise<boolean> {
+  async function send(content: string, clientMessageId: string, files: ComposerAttachment[] = [], draftSignature = "", flightOrigin?: DOMRect, plain = content, reply?: ComposerReply): Promise<boolean> {
     if (!active || (!content.trim() && !files.length)) return false;
     const conversationId = active.id;
     const text = content.trim();
@@ -1937,9 +1941,15 @@ export function Workspace() {
     };
     arrivalIDs.current.add(key);
     const apply = () => { clearDraft(); patchConversation(conversationId, addLocal); };
-    // The bubble and the cleared composer land in one commit; the arrival glide (motion/arrival.ts) plays from the scroll that follows.
+    // The bubble and the cleared composer land in one commit; the arrival cascade (motion/arrival.ts) plays from the scroll that
+    // follows, and the bubble flies in from the composer's box (motion/sendFlight.ts, V2's arc) over its place.
     flushSync(apply);
     jumpLatest();
+    const flight = sendFlight.current;
+    if (flight && flightOrigin) {
+      const target = messageListRef.current?.querySelector<HTMLElement>(`[data-message-id="local:${CSS.escape(clientMessageId)}"] .message-user .tb-bubble`);
+      if (target) flight.flySentMessage(flightOrigin, target);
+    }
     setError("");
     deliver(clientMessageId, conversationId);
     return true;

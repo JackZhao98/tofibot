@@ -143,7 +143,7 @@ const startCascadeTrace = page => page.evaluate(() => {
 });
 const stopCascadeTrace = page => page.evaluate(() => { window.__ctOn = false; return { trace: window.__ct, ls: window.__ls }; });
 
-await check("a whole message arrives as the V3 glide: staggered bottom-first, no overshoot, home within 420 + 7 x 16 ms, nothing shifts", async () => {
+await check("a whole message arrives as a spring chain (V2 values, Motion spring): staggered bottom-first, 2-4 px overshoot, home in ~400 ms, nothing shifts", async () => {
   const { page, context, errors } = await open({ compact: true, height: 1150 });
   const bottom = await page.evaluate(() => { const s = document.querySelector(".message-scroll"); return s.scrollHeight - s.clientHeight - s.scrollTop; });
   assert.ok(bottom <= 2, `starts at the bottom (${bottom}px away)`);
@@ -214,8 +214,8 @@ await check("a whole message arrives as the V3 glide: staggered bottom-first, no
   report.cascade = { links: chain.length, perLinkMs: +perLink.toFixed(1), overshootPx: overshoot.map(v => +v.toFixed(1)), settledMs: +settledAt.toFixed(0), finalOffsets: finals.map(v => +v.toFixed(3)), startOffsetPx: +startGap.toFixed(1), scrollMoves, heightMoves, cls: +cls.toFixed(4), minGapPx: +minGap.toFixed(1), finalGapPx: +finalGapAtMin.toFixed(1), frameMax: +Math.max(...frames).toFixed(1) };
   console.log("    cascade", JSON.stringify(report.cascade));
   assert.ok(perLink >= 8 && perLink <= 24, `per-link delay ${perLink.toFixed(1)} ms measured over the chain (want ~${CASCADE.staggerMs})`);
-  overshoot.forEach((v, k) => assert.ok(v <= 0.5, `link ${k} overshoots by ${v.toFixed(2)} px (V3: no overshoot)`));
-  assert.ok(settledAt <= 420 + 7 * 16 + 34 + THROTTLE * 10, `settled after ${settledAt.toFixed(0)} ms (V3: last row home within 532 ms + 2 frames)`);
+  overshoot.forEach((v, k) => assert.ok(v >= 2 - 0.15 && v <= 4 + 0.05, `link ${k} overshoots by ${v.toFixed(2)} px (want 2-4)`));
+  assert.ok(settledAt <= 450 + THROTTLE * 10, `settled after ${settledAt.toFixed(0)} ms (want ~400)`);
   finals.forEach(v => assert.ok(Math.abs(v) < 0.01, `a message ended ${v}px off its place`));
   assert.ok(Math.abs(startGap) <= 2, `the message above the new one jumped ${startGap.toFixed(1)}px when the block rendered`);
   assert.equal(scrollMoves, 0, `scrollTop changed on ${scrollMoves} frames after landing: the scroll must be exact`);
