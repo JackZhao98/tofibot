@@ -1,4 +1,4 @@
-import type { ComponentProps } from "react";
+import { memo, type ComponentProps, type ReactNode } from "react";
 import { Avatar, type AvatarTone } from "../ds/Avatar/Avatar";
 import type { BadgeTone } from "../ds/Badge/Badge";
 import { BotAvatar } from "../ds/BotAvatar/BotAvatar";
@@ -21,3 +21,6 @@ export function RowLead({ name, botId, group, working, size = 36 }: { name: stri
 export function rowStatus(indicator: RowIndicatorKind | null, unread: number): Pick<ComponentProps<typeof SidebarRow>, "count" | "status"> {
   return indicator === "unread" ? { count: Math.min(unread, 99) } : { status: indicator ? STAMP[indicator] : undefined };
 }
+
+/** A row that is drawn again only when its `sig` changes: the owner lists everything the row shows in it. */
+export const MemoRow = memo(function MemoRow({ draw }: { sig: string; draw: () => ReactNode }) { return <>{draw()}</>; }, (before, after) => before.sig === after.sig);

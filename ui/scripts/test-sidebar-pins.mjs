@@ -45,6 +45,24 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
     try { localStorage.setItem("tofi:appearance", "light"); } catch {}
     window.EventSource = class { constructor() { this.readyState = 1; setTimeout(() => this.onopen?.(new Event("open")), 0); } addEventListener() {} removeEventListener() {} close() { this.readyState = 2; } };
   });
+  // Counts which rows React renders (a commit's function components that ran, by the row element they draw), for the "rows that stay do not render" check.
+  await context.addInitScript(() => {
+    const previous = new Set();
+    window.__rowRenders = { on: false, ids: {} };
+    const hostId = fiber => { for (let child = fiber.child; child; child = child.child) if (child.tag === 5) return child.stateNode?.dataset?.dndId ?? null; return null; };
+    const commit = root => {
+      const now = new Set();
+      const walk = first => { for (let node = first; node; node = node.sibling) {
+        now.add(node);
+        // Ran this commit: a fiber object that was not current in the last one, and flagged as performed work.
+        if ([0, 11, 14, 15].includes(node.tag) && (node.flags & 1) && !previous.has(node) && window.__rowRenders.on) { const id = hostId(node); if (id) window.__rowRenders.ids[id] = (window.__rowRenders.ids[id] || 0) + 1; }
+        if (node.child) walk(node.child);
+      } };
+      walk(root.current);
+      previous.clear(); now.forEach(node => previous.add(node));
+    };
+    window.__REACT_DEVTOOLS_GLOBAL_HOOK__ = { supportsFiber: true, renderers: new Map(), isDisabled: false, inject: () => 1, onCommitFiberRoot: (_id, root) => commit(root), onCommitFiberUnmount() {}, onScheduleFiberRoot() {}, checkDCE() {}, onPostCommitFiberRoot() {} };
+  });
   const page = await context.newPage();
   const errors = [];
   if (process.env.DEBUG_TOUCH || process.env.DEBUG_FRAMES) page.on("console", m => console.log("  [page]", m.text()));
@@ -524,6 +542,64 @@ await check("a drop lands where it ends while the list is scrolled (reorder, the
   await page.mouse.move(z.x, z.y, { steps: 8 });
   await sleep(250);
   assertNoJump(await releaseSampled(page, "dm_" + target.slice(4)), "scrolled pin", { continuity: false });
+  await context.close();
+});
+
+await check("a pickup does not jerk, and rows that stay are not rendered by a drag or a drop (reorder pinned, pin a row)", async () => {
+  const { page, context } = await open();
+  for (const name of ["Cat 01", "Cat 04", "Cat 06"]) await pinBy(page, name);
+  const animationFrames = () => page.evaluate(() => new Promise(resolve => requestAnimationFrame(() => requestAnimationFrame(resolve))));
+  // Drag the last pinned row to the top. From the frame it is lifted, it is where the pointer carries it: no frame leaves it behind or ahead.
+  const from = await centre(tileFor(page, "Cat 06"));
+  const first = await centre(tileFor(page, "Cat 01"));
+  await page.evaluate(({ y }) => {
+    window.__pick = { frames: [], py: y, on: true };
+    window.addEventListener("mousemove", event => { window.__pick.py = event.clientY; }, true);
+    const el = () => document.querySelector('[data-dnd-id="dm_06"]');
+    const tick = () => {
+      // Read after this frame's callbacks ran: what is on screen, not what was there before the frame's updates.
+      setTimeout(() => { const r = el()?.getBoundingClientRect(); if (r) window.__pick.frames.push({ cy: r.top + r.height / 2, h: r.height, py: window.__pick.py }); }, 0);
+      if (window.__pick.on) requestAnimationFrame(tick);
+    };
+    requestAnimationFrame(tick);
+    window.__rowRenders.on = true;
+  }, { y: from.y });
+  await page.mouse.move(from.x, from.y);
+  await animationFrames();
+  await page.mouse.down();
+  let y = from.y;
+  for (let i = 0; i < 12; i++) { y -= 2; await page.mouse.move(from.x, y); await animationFrames(); }
+  for (let i = 1; i <= 20; i++) { await page.mouse.move(from.x, y + (first.y - 4 - y) * i / 20); await animationFrames(); }
+  await sleep(250);
+  const pick = await page.evaluate(() => { window.__pick.on = false; return window.__pick.frames; });
+  const base = pick[0];
+  const lifted = pick.findIndex(f => f.h / base.h > 1.01);
+  assert.ok(lifted > 0, "the row was lifted");
+  const offsets = pick.slice(lifted).map(f => (f.cy - base.cy) - (f.py - pick[0].py));
+  assert.ok(offsets.every(offset => Math.abs(offset) <= 2), `from the frame it is lifted the row is under the pointer (offsets ${offsets.map(o => o.toFixed(1)).join(" ")})`);
+  // The drop: no step either (the helpers read the settle frame by frame).
+  assertNoJump(await releaseSampled(page, "dm_06"), "pinned reorder");
+  await settled(page);
+  assert.deepEqual(await pinnedNames(page), ["Cat 06", "Cat 01", "Cat 04"]);
+  // Only the pinned rows (the one that moved and the ones that made room) may render; a plain list row never does.
+  const listRows = ids => ids.filter(id => !["dm_01", "dm_04", "dm_06"].includes(id));
+  const reordered = await page.evaluate(() => Object.keys(window.__rowRenders.ids));
+  assert.deepEqual(listRows(reordered), [], `list rows rendered during a pinned reorder: ${listRows(reordered)}`);
+  // Pin a list row: the others in the list stay as they are.
+  await page.evaluate(() => { window.__rowRenders.ids = {}; });
+  const row = await centre(rowFor(page, "Cat 03"));
+  await page.mouse.move(row.x, row.y);
+  await page.mouse.down();
+  await page.mouse.move(row.x, row.y - 30, { steps: 4 });
+  await until(() => dropZoneVisible(page), "the drop zone");
+  const zone = await centre(page.locator(".pin-frame"));
+  await page.mouse.move(zone.x, zone.y, { steps: 8 });
+  await sleep(250);
+  await page.mouse.up();
+  await settled(page);
+  assert.ok((await pinnedNames(page)).includes("Cat 03"), "Cat 03 is pinned");
+  const pinned = await page.evaluate(() => Object.keys(window.__rowRenders.ids));
+  assert.deepEqual(listRows(pinned).filter(id => id !== "dm_03"), [], `list rows rendered while pinning: ${listRows(pinned).filter(id => id !== "dm_03")}`);
   await context.close();
 });
 
