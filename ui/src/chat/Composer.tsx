@@ -86,7 +86,7 @@ function ComposerChipTile({ attachment }: { attachment: { name: string; type: st
   }, [kind, attachment.file]);
   return <span className="composer-attachment-type" aria-hidden="true"><FileTile name={attachment.name} kind={kind} thumb={thumb} size={28} /></span>;
 }
-export function Composer({ workStatus, activeRun, allRuns, stepRunIds, latestReplyId, onRunsStopped, onStopError, avatarMention, conversation, bots, draft, onDraftChange: updateDraftFor, onSend, onSendStart, onSent, modelConfigured, dictationReady, onConnectModel, draftReady, readOnly = false }: { workStatus: React.ReactNode; activeRun?: Run; /** Every run still working in this conversation (several Bots can work in a group). */ allRuns: Run[]; stepRunIds: string[]; latestReplyId?: string; onRunsStopped: (runs: Run[]) => void; onStopError: (message: string) => void; avatarMention: { name: string; conversationId: string; nonce: number } | null; conversation: Conversation; bots: Bot[]; draft: ComposerDraft; onDraftChange: (conversationId: string, update: (draft: ComposerDraft) => ComposerDraft) => void; onSend: (content: string, clientMessageId: string, files?: ComposerAttachment[], draftSignature?: string, plain?: string, reply?: ComposerReply) => Promise<boolean>; onSendStart?: () => void; onSent: () => void; modelConfigured: boolean; dictationReady: boolean; onConnectModel: () => void; draftReady: boolean; readOnly?: boolean }) {
+export function Composer({ workStatus, activeRun, allRuns, stepRunIds, latestReplyId, onRunsStopped, onStopError, avatarMention, conversation, bots, draft, onDraftChange: updateDraftFor, onSend, onSendStart, onSent, modelConfigured, dictationReady, onConnectModel, draftReady, readOnly = false }: { workStatus: React.ReactNode; activeRun?: Run; /** Every run still working in this conversation (several Bots can work in a group). */ allRuns: Run[]; stepRunIds: string[]; latestReplyId?: string; onRunsStopped: (runs: Run[]) => void; onStopError: (message: string) => void; avatarMention: { name: string; conversationId: string; nonce: number } | null; conversation: Conversation; bots: Bot[]; draft: ComposerDraft; onDraftChange: (conversationId: string, update: (draft: ComposerDraft) => ComposerDraft) => void; onSend: (content: string, clientMessageId: string, files?: ComposerAttachment[], draftSignature?: string, flightOrigin?: DOMRect, plain?: string, reply?: ComposerReply) => Promise<boolean>; onSendStart?: () => void; onSent: () => void; modelConfigured: boolean; dictationReady: boolean; onConnectModel: () => void; draftReady: boolean; readOnly?: boolean }) {
   const { t } = useTranslation("chat");
   const [sending, setSending] = useState(false);
   const [fileError, setFileError] = useState("");
@@ -265,8 +265,9 @@ export function Composer({ workStatus, activeRun, allRuns, stepRunIds, latestRep
     onSendStart?.();
     onDraftChange((current) => ({ ...current, pending: { signature, id: clientMessageId } }));
     setSending(true);
+    const flightOrigin = textareaRef.current?.getBoundingClientRect();
     // The message is on screen and the composer is empty when this settles; files go up from the bubble, not from here.
-    const sent = await onSend(draftContent, clientMessageId, attachments, signature, content.trim(), reply);
+    const sent = await onSend(draftContent, clientMessageId, attachments, signature, flightOrigin, content.trim(), reply);
     if (!isCurrent()) return;
     // Workspace owns acknowledgement cleanup for the exact sent draft, even
     // across conversation switches. A newer edit/reply must survive this callback.

@@ -15,8 +15,8 @@
 @media (max-width: 640px) { .tb-dialog.is-sheet { background: var(--bg); } }
 .tb-dialog[data-state="open"] { animation: tb-dialog-in var(--m-panel-in) var(--ease-out) both; }
 .tb-dialog[data-state="closed"] { animation: tb-dialog-out var(--m-panel-out) var(--ease-in) both; pointer-events: none; }
-@keyframes tb-dialog-in { from { opacity: 0; transform: scale(.98); } }
-@keyframes tb-dialog-out { to { opacity: 0; transform: scale(.98); } }
+@keyframes tb-dialog-in { from { opacity: 0; transform: translateY(4px) scale(.98); } }
+@keyframes tb-dialog-out { to { opacity: 0; transform: translateY(2px) scale(.98); } }
 @media (prefers-reduced-motion: reduce) {
   @keyframes tb-dialog-in { from { opacity: 0; } }
   @keyframes tb-dialog-out { to { opacity: 0; } }

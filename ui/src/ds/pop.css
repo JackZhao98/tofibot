@@ -9,7 +9,10 @@
 .tb-pop[data-state="closed"] { animation: tb-pop-out var(--m-press) var(--ease-in) both; pointer-events: none; }
 /* Opened from inside a modal (Settings, a cover): just above it. RadixOverlays sets data-layer. */
 .tb-pop[data-layer="dialog"] { z-index: calc(var(--z-dialog) + 1); }
-@keyframes tb-pop-in { from { opacity: 0; } }
-@keyframes tb-pop-out { to { opacity: 0; } }
+/* V2's lift back: 4 px toward the trigger and a .97 swell, from the Radix transform origin; a popup above its trigger lifts the other way. */
+.tb-pop { --pop-lift: -1; }
+.tb-pop[data-side="top"] { --pop-lift: 1; }
+@keyframes tb-pop-in { from { opacity: 0; transform: translateY(calc(var(--pop-lift) * 4px)) scale(.97); } }
+@keyframes tb-pop-out { to { opacity: 0; transform: translateY(calc(var(--pop-lift) * 3px)) scale(.98); } }
 /* The layer a surface sits on is a default; a surface that needs another (the Bot style popover, the identity card) says so. */
 @layer legacy { :where(.tb-pop) { z-index: var(--z-menu); } }
