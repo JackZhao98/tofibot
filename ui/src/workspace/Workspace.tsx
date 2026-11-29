@@ -63,11 +63,11 @@ import { TofiIcon as Icon } from "../icons";
 import type { ComputerEntry } from "../chat/HeaderMenus";
 import "../BrandLogo";
 import { SidebarRow } from "../ds/SidebarRow/SidebarRow";
-import { RowLead, rowStatus } from "./SidebarRows";
+import { MemoRow, RowLead, rowStatus } from "./SidebarRows";
 import { applyLayout, keepLocalLayout, listOrder, pinnedOf, type SidebarIds } from "../sidebarOrder";
 import type { DndAnnounce, DndCommit, RowBind, SidebarDndOptions } from "../SortableList";
 import { usePhoneSwipeBack } from "../usePhoneSwipeBack";
-import { Fragment, lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { lazy, startTransition, Suspense, useCallback, useDeferredValue, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { errorText } from "../errorText";
 import { api, ApiError, openConversationEvents, openWorkspaceEvents, request } from "../api";
@@ -2235,6 +2235,13 @@ export function Workspace() {
     return [run.id, issue ? [issue.title, ...issue.facts, ...issue.secondary.filter(cause => cause !== i18n.t("tasks:secondary.records_incomplete"))].join(" ") : [taskPhaseLabel(input), approved].filter(Boolean).join(" ")];
   }));
 
+  // What a drawn row calls: the live conversation by id (a row's closure can be older than the data).
+  const rowCalls = useRef({ focus: (_id: string) => {}, menu: (_id: string, _x: number, _y: number) => {} });
+  rowCalls.current = {
+    focus: id => { const conversation = conversations.find(item => item.id === id); if (conversation) focusTask(conversation); },
+    menu: (id, x, y) => { const conversation = conversations.find(item => item.id === id); if (conversation) setSidebarContextMenu({ conversation, x, y }); },
+  };
+
   /** One conversation as a kit SidebarRow. `zone` is the drag engine's: list rows follow recency, pinned rows take a manual order. */
   function conversationRow(conversation: Conversation, draggable = false, pinned = false) {
     const bot = conversation.kind === "dm" ? botByConversationId.get(conversation.id) : undefined;
@@ -2248,18 +2255,20 @@ export function Workspace() {
     const draw = (bind?: RowBind) => <SidebarRow as="button" {...bind} data-sidebar-flip={conversation.id} data-dnd-id={dnd ? conversation.id : undefined} data-dnd-zone={dnd ? (pinned ? "dock" : "list") : undefined} aria-keyshortcuts={dnd ? "Alt+ArrowUp Alt+ArrowDown" : undefined} data-hint={sidebarFolded ? conversation.name : undefined}
       aria-label={[conversation.name, task ? taskStateLabel(task) : "", indicator === "working" && !task ? t("sidebar.working") : "", conversation.unread_count ? t("sidebar.unread", { count: conversation.unread_count }) : ""].filter(Boolean).join(t("sidebar.label_separator"))}
       className={`${pinned ? "contact-row pin-tile" : "contact-row conversation-row"}${bind?.className ? ` ${bind.className}` : ""}`} compact={sidebarFolded} active={activeId === conversation.id} unread={unread > 0} data-unread={unread > 0 ? "" : undefined}
-      onClick={() => focusTask(conversation)}
+      onClick={() => rowCalls.current.focus(conversation.id)}
       onPointerEnter={event => { if (event.pointerType === "mouse") { window.clearTimeout(prefetchTimer.current); prefetchTimer.current = window.setTimeout(() => prefetchConversation(conversation.id), 80); } }}
       onPointerLeave={() => window.clearTimeout(prefetchTimer.current)}
       onPointerDown={() => prefetchConversation(conversation.id)}
-      onContextMenu={(event) => { event.preventDefault(); setSidebarContextMenu({ conversation, x: event.clientX, y: event.clientY }); }}
+      onContextMenu={(event) => { event.preventDefault(); rowCalls.current.menu(conversation.id, event.clientX, event.clientY); }}
       avatar={<RowLead name={conversation.name} botId={botId} group={conversation.kind === "group"} working={indicator === "working"} />}
       label={<><span className="contact-name">{conversation.name}</span>{bot?.is_primary && <PrimaryBadge />}</>}
       meta={preview}
       {...rowStatus(indicator, unread)} />;
     // Once the drag chunk is here a movable row is wrapped by it; before, the same row is drawn plain.
     // A list row stays the plain row (the chunk takes hold of it when it is pressed); a pinned row is wrapped for its order.
-    if (!pinned || !sortable) return <Fragment key={conversation.id}>{draw()}</Fragment>;
+    // A list row is drawn again only when something it shows changed (`sig` lists all of it): a drop, a refresh or a message elsewhere
+    // does not render sixty rows. Its handlers read the live conversation through `rowCalls`, so the drawn closure may be older.
+    if (!pinned || !sortable) return <MemoRow key={conversation.id} sig={JSON.stringify([conversation.id, conversation.name, conversation.kind, preview, botId, bot?.is_primary, indicator, unread, conversation.unread_count, task ? taskStateLabel(task) : "", activeId === conversation.id, sidebarFolded, dnd, pinned, i18n.language])} draw={() => draw()} />;
     return <sortable.SidebarDockRow key={conversation.id} id={conversation.id} disabled={!sidebarDndEnabled} render={draw} />;
   }
 

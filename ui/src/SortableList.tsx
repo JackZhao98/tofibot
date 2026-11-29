@@ -140,15 +140,22 @@ class RowMouseSensor extends MouseSensor {
 }
 
 /** The library renders once per pointer event; a mouse reports faster than frames are drawn, so once a drag is running the moves are applied one
- *  per frame (the last one wins). Before the drag starts they pass straight through, so the activation rules see every event. */
+ *  per frame (the last one wins). Before the drag starts they pass straight through, so the activation rules see every event.
+ *  The move is rendered inside the frame callback (flushSync), so the row is drawn where the pointer is in the same frame: left to the
+ *  scheduler, the render lands after the paint and the row trails the pointer by a frame (v0.6.2's engine wrote its transform in the frame). */
 function coalesceMoves(Sensor: { prototype: object }) {
   const proto = Sensor.prototype as Record<string, (...args: unknown[]) => void> & { activated?: boolean; latest?: Event; frame?: number };
   const move = proto.handleMove, end = proto.handleEnd, cancel = proto.handleCancel;
   proto.handleMove = function (this: typeof proto, event: unknown) {
-    if (!this.activated) return move.call(this, event);
+    if (!this.activated) {
+      // The event that crosses the activation distance only starts the drag; the library applies no move for it. Feed it as a move too, in the
+      // same render, so the row is lifted and under the pointer in the same frame (v0.6.2's engine placed it in the frame it lifted it).
+      flushSync(() => { move.call(this, event); if (this.activated) move.call(this, event); });
+      return;
+    }
     if ((event as Event).cancelable) (event as Event).preventDefault();
     this.latest = event as Event;
-    if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; move.call(this, this.latest); });
+    if (!this.frame) this.frame = requestAnimationFrame(() => { this.frame = 0; flushSync(() => move.call(this, this.latest)); });
   };
   const stop = (original: (...args: unknown[]) => void) => function (this: typeof proto, event: unknown) { cancelAnimationFrame(this.frame ?? 0); this.frame = 0; return original.call(this, event); };
   proto.handleEnd = stop(end);
@@ -495,6 +502,7 @@ function useBind(id: string, zone: Zone, disabled: boolean, binding: Binding, re
 /** A pinned row: sortable inside the dock. */
 export function SidebarDockRow({ id, disabled = false, render }: { id: string; disabled?: boolean; render: (bind: RowBind) => ReactNode }) {
   const reduced = useSyncExternalStore(watchReduced, isReduced, () => false);
-  const sortable = useSortable({ id, disabled, animateLayoutChanges: noLayoutAnimation, transition: { duration: reduced ? 0 : MOTION.base, easing: EASE.settle } });
+  // The rows that make room glide the way v0.6.2's did: the quick token on the out curve, as `.dnd-live` states in the CSS.
+  const sortable = useSortable({ id, disabled, animateLayoutChanges: noLayoutAnimation, transition: { duration: reduced ? 0 : MOTION.quick, easing: EASE.out } });
   return useBind(id, "dock", disabled, { ...sortable, transition: reduced ? "none" : sortable.transition ?? undefined }, render);
 }
