@@ -108,8 +108,8 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
     if (path === "/api/mail-drafts") return json({ drafts: [] });
     return json({});
   });
-  // holdChunk delays the drag library's chunk, so a test can act while the rows are still the plain ones.
-  if (holdChunk) await page.route(/SortableList-[\w-]+\.js/, async route => { await sleep(holdChunk); await route.continue(); });
+  // holdChunk delays the drag engine's chunk, so a test can act while nothing listens yet.
+  if (holdChunk) await page.route(/sidebarDndEngine-[\w-]+\.js/, async route => { await sleep(holdChunk); await route.continue(); });
   await page.goto(origin + "/");
   await page.locator(".conversation-row").first().waitFor();
   if (holdChunk) return { page, context, errors, puts, layout };
@@ -142,7 +142,23 @@ const paneAttr = (page, name) => page.evaluate(attr => document.querySelector("[
 // The frame around the pinned area is always there once something is pinned; its hint shows only while a row is dragged.
 const dropZoneVisible = page => page.locator(".pin-frame-hint").isVisible();
 const live = page => page.locator(".contact-section [role=status]").innerText();
-const settled = async page => { await page.waitForFunction(() => !document.querySelector(".is-dnd-dragging") && !document.querySelector("[data-dnd-dropzone][data-dnd]"), null, { timeout: 4000 }); await sleep(350); };
+const settled = async page => { await page.waitForFunction(() => !document.querySelector("[data-dnd-dragging]") && !document.querySelector("[data-dnd-dropzone][data-dnd]"), null, { timeout: 4000 }); await sleep(350); };
+
+/** Adds window.__eachFrame(read): `read` runs once per frame after every frame callback and the layout, before the paint (a ResizeObserver on a probe
+ *  that changes size each frame), until the returned function is called. A message or timer after the frame can see an event the frame has not drawn yet. */
+const frameReader = page => page.evaluate(() => {
+  window.__eachFrame = read => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;contain:strict";
+    document.body.append(probe);
+    let on = true, width = 1;
+    const observer = new ResizeObserver(() => { if (on) read(); });
+    observer.observe(probe);
+    const tick = () => { if (!on) return; probe.style.width = `${width = 3 - width}px`; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return () => { on = false; observer.disconnect(); probe.remove(); };
+  };
+});
 
 /** Samples the rect of [data-dnd-id=id] (and the running animations on it) every animation frame; call before the pointer is released. */
 const sampleStart = (page, id) => page.evaluate(sampleId => {
@@ -205,6 +221,73 @@ function assertNoJump(samples, what, { continuity = true } = {}) {
   return have;
 }
 
+/** For watchMoves and moveSteps. Per frame and row: the painted place, the slot under its transform, and the transform animations on it (with their first and last keyframe). */
+const watchMoves = page => page.evaluate(() => {
+  const seen = new WeakMap(); let count = 0;
+  const ty = value => !value || value === "none" ? 0 : new DOMMatrixReadOnly(value).m42;
+  const run = window.__w = { frames: [], py: 0 };
+  window.addEventListener("pointermove", event => { run.py = event.clientY; }, true);
+  // Two names (or a name and a label or the hint) on top of each other, unless an opaque lifted or landing row is what is on top.
+  const clear = el => { for (let node = el; node && !node.matches(".contact-section"); node = node.parentElement) if (+getComputedStyle(node).opacity < .03) return true; return !el.getBoundingClientRect().height; };
+  const alpha = colour => { const m = /rgba\(.*,\s*([\d.]+)\)|\/\s*([\d.]+)\)/.exec(colour); return m ? +(m[1] ?? m[2]) : colour === "transparent" ? 0 : 1; };
+  const mixed = () => {
+    const list = document.querySelector(".contact-section"), box = list.getBoundingClientRect();
+    const texts = [...list.querySelectorAll(".tb-srow-main, .sidebar-eyebrow, .pin-frame-hint strong, .pin-frame-hint small")].filter(el => !clear(el)).map(el => {
+      const r = el.getBoundingClientRect(), row = el.closest("[data-dnd-id]"), style = getComputedStyle(el);
+      const solid = !!row && alpha(getComputedStyle(row).backgroundColor) > .99 && +getComputedStyle(row).opacity > .99;
+      return { name: (row?.dataset.dndId ?? el.textContent).slice(0, 12), top: r.top + parseFloat(style.paddingTop), bottom: r.bottom - parseFloat(style.paddingBottom), over: solid && getComputedStyle(row).zIndex !== "auto" };
+    }).filter(text => text.bottom > box.top && text.top < box.bottom).sort((x, y) => x.top - y.top);
+    const bad = [];
+    for (let i = 0; i < texts.length; i++) for (let j = i + 1; j < texts.length && texts[j].top < texts[i].bottom - 2; j++) if (!texts[i].over && !texts[j].over) bad.push(`${texts[i].name} and ${texts[j].name}`);
+    return bad;
+  };
+  run.stop = window.__eachFrame(() => {
+    const box = document.querySelector(".contact-section").getBoundingClientRect(), rows = {};
+    for (const el of document.querySelectorAll(".contact-section [data-dnd-id]")) {
+      const r = el.getBoundingClientRect();
+      if (r.bottom < box.top || r.top > box.bottom) continue;
+      const shift = ty(getComputedStyle(el).transform), centre = r.top + r.height / 2;
+      const moves = el.getAnimations().filter(a => a.playState === "running" && a.effect.getKeyframes().some(k => "transform" in k)).map(a => {
+        if (!seen.has(a)) seen.set(a, ++count);
+        return { id: seen.get(a), from: ty(a.effect.getKeyframes()[0].transform), to: ty(a.effect.getKeyframes().at(-1).transform), css: a instanceof CSSTransition, t: Number(a.currentTime), d: Number(a.effect.getComputedTiming().duration) };
+      });
+      rows[el.dataset.dndId] = { y: centre, slot: centre - shift, shift, moves, held: el.hasAttribute("data-dnd-dragging") && !el.hasAttribute("data-dnd-settling") };
+    }
+    run.frames.push({ t: document.timeline.currentTime, py: run.py, rows, mixed: mixed() });
+  });
+});
+// A step: an unanimated move, a layout shift under a running animation, or an animation that does not start where the row was.
+// Where two moves meet on one row (a retarget, a glide added to a transition), the row may go no further in the frame than both carry it.
+const moveSteps = frames => {
+  const bad = [];
+  for (let i = 1; i < frames.length; i++) for (const [id, now] of Object.entries(frames[i].rows)) {
+    const before = frames[i - 1].rows[id];
+    if (!before || now.held) continue;
+    const fresh = now.moves.filter(move => !before.moves.some(old => old.id === move.id)), last = before.moves.at(-1);
+    const step = fresh.length ? now.slot + fresh.at(-1).from - before.y : now.moves.length ? now.slot - before.slot : now.y - before.y;
+    const moves = [...before.moves, ...fresh];
+    // A retarget: the browser starts the new transition from where the old one is when the style changes, which is anywhere between the last
+    // painted frame and this one. The curve says exactly where that is; nothing else is accepted.
+    if (before.moves.length === 1 && fresh.length === 1 && now.moves.length === 1 && fresh[0].css && before.moves[0].css && Math.abs(now.slot - before.slot) < 1) {
+      const old = before.moves[0], dt = frames[i].t - frames[i - 1].t;
+      const value = t => old.from + (old.to - old.from) * easeProgress(t / old.d);
+      const range = [value(old.t), value(old.t + dt)], start = fresh[0].from;
+      if (start < Math.min(...range) - 2 || start > Math.max(...range) + 2) bad.push(`${id} retargets from ${start.toFixed(1)}, the old move was between ${range.map(v => v.toFixed(1))}, frame ${i}`);
+      if (process.env.DEBUG_RETARGET) console.log(`  retarget ${id}: from ${start.toFixed(2)}; old move at ${range.map(v => v.toFixed(2)).join(" .. ")} (painted shift ${before.shift.toFixed(2)}, t ${old.t.toFixed(0)} + ${dt.toFixed(0)} of ${old.d})`);
+      continue;
+    }
+    if (moves.length > 1) {
+      const reach = moves.reduce((sum, move) => sum + Math.abs(move.to - move.from) * easeProgress((frames[i].t - frames[i - 1].t) / move.d), 2);
+      if (Math.abs(now.y - before.y) > reach) bad.push(`${id} ${(now.y - before.y).toFixed(1)} px at frame ${i} of ${frames.length} (${reach.toFixed(1)} allowed)`);
+      continue;
+    }
+    const ended = !now.moves.length && last && last.t + frames[i].t - frames[i - 1].t >= last.d - 1 && Math.abs(Math.abs(step) - Math.abs(before.shift)) < 2;
+    if (Math.abs(step) > 2 && !ended) bad.push(`${id} ${step.toFixed(1)} px at frame ${i} of ${frames.length}`);
+  }
+  return bad;
+};
+const mixedNames = frames => [...new Set(frames.flatMap((frame, i) => frame.mixed.map(pair => `${pair} (frame ${i} of ${frames.length})`)))];
+
 const results = [];
 const failures = [];
 const check = async (name, run) => {
@@ -225,7 +308,7 @@ await check("dragging a row lifts it, but the list stays in recency order: nothi
   await page.mouse.move(from.x, top.y - 12, { steps: 10 });
   // While held: the row is lifted (scale <= 1.02, shadow) and follows the pointer; the other rows keep their slots (rows are ordered by recency, a row only moves into the pinned dock).
   const lift = await page.evaluate(() => {
-    const el = document.querySelector(".is-dnd-dragging");
+    const el = document.querySelector("[data-dnd-dragging]");
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
     return { scale: Math.hypot(m.a, m.b), shadow: getComputedStyle(el).boxShadow, label: el.querySelector(".contact-name").textContent };
   });
@@ -233,8 +316,12 @@ await check("dragging a row lifts it, but the list stays in recency order: nothi
   assert.ok(lift.scale > 1.0 && lift.scale <= 1.0201, `lift scale ${lift.scale}`);
   assert.notEqual(lift.shadow, "none");
   await sleep(300);
-  const moved = await page.evaluate(() => [...document.querySelectorAll(".conversation-row:not(.is-dnd-dragging)")].slice(0, 4).map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
+  const moved = await page.evaluate(() => [...document.querySelectorAll(".conversation-row:not([data-dnd-dragging])")].slice(0, 4).map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
   assert.ok(moved.every(y => Math.abs(y) < 1.5), `rows do not glide aside for a drag inside the list: ${moved}`);
+  // The held row is over the selected one, which keeps its fill (the rows around a drag do not light up, but it is not emptied either).
+  const under = await page.evaluate(() => { const el = document.querySelector(".conversation-row.is-active"); return { hover: el.matches(":hover"), fill: getComputedStyle(el).backgroundColor }; });
+  if (engine === "chromium") assert.ok(under.hover, "the pointer is over the selected row"); // WebKit may keep the old hover while a button is down
+  assert.ok(!/rgba\(.*, 0\)|transparent/.test(under.fill), `the selected row keeps its fill under a drag (${under.fill})`);
   if (shots) await page.screenshot({ path: join(shots, "drag-reorder.png") });
   await page.mouse.up();
   await settled(page);
@@ -380,7 +467,7 @@ await check("the pinned area is the drop frame: below the search bar, around eve
       const offenders = [];
       // Anything in the sidebar that is painted over a region: elements inside the frame do not count; nothing outside it may overlap it.
       for (const el of document.querySelectorAll(".contact-pane *")) {
-        if (inside(el) || el.classList.contains("is-dnd-dragging") || el.closest(".is-dnd-dragging")) continue;
+        if (inside(el) || el.hasAttribute("data-dnd-dragging") || el.closest("[data-dnd-dragging]")) continue;
         const cs = getComputedStyle(el);
         if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
         const r = box(el);
@@ -393,7 +480,7 @@ await check("the pinned area is the drop frame: below the search bar, around eve
       for (const [x, y] of points) { const hitEl = document.elementFromPoint(x, y); if (!hitEl || !frameEl.contains(hitEl)) topmost.push(`${hitEl?.className || hitEl?.tagName} at ${Math.round(x)},${Math.round(y)}`); }
       const search = box(document.querySelector(".sidebar-top"));
       const scroller = document.querySelector(".contact-section");
-      const ghost = document.querySelector(".is-dnd-dragging");
+      const ghost = document.querySelector("[data-dnd-dragging]");
       const hint = box(document.querySelector(".pin-frame-hint"));
       return { frame, search, tiles, offenders, topmost, scrollTop: scroller.scrollTop, ghostZ: getComputedStyle(ghost).zIndex, frameZ: getComputedStyle(frameEl).zIndex, hint, hintDisplay: getComputedStyle(document.querySelector(".pin-frame-hint")).display, frameTouches: frame.height };
     });
@@ -452,20 +539,19 @@ await check("a drop lands where it ends: no step between the last animated frame
   await context.close();
 });
 
-/** Samples every visible row per frame around a release: opacity, scale, whether its cat is drawn, and its running animations. */
-const watchRows = page => page.evaluate(() => {
-  window.__rows = []; window.__rowsOn = true;
-  const tick = () => {
+/** Samples every visible row per frame (as painted) around a release: place, opacity, scale, whether its cat is drawn, its running animations, and the pointer. */
+const watchRows = async page => { await frameReader(page); await page.evaluate(() => {
+  window.__rows = []; const at = { y: null };
+  window.addEventListener("pointermove", event => { at.y = event.clientY; }, true);
+  window.__rowsStop = window.__eachFrame(() => {
     const box = document.querySelector(".contact-section").getBoundingClientRect();
     window.__rows.push([...document.querySelectorAll(".contact-section [data-dnd-id]")].filter(el => { const r = el.getBoundingClientRect(); return r.bottom > box.top && r.top < box.bottom; }).map(el => {
-      const s = getComputedStyle(el), m = new DOMMatrixReadOnly(s.transform === "none" ? undefined : s.transform);
-      return { id: el.dataset.dndId, y: el.getBoundingClientRect().top, opacity: +s.opacity, scale: Math.hypot(m.a, m.b), cat: !el.querySelector(".tb-botavatar") || !!el.querySelector(".tb-botavatar svg, .tb-botavatar img"), animating: el.getAnimations().some(a => a.playState === "running") };
+      const s = getComputedStyle(el), m = new DOMMatrixReadOnly(s.transform === "none" ? undefined : s.transform), r = el.getBoundingClientRect();
+      return { id: el.dataset.dndId, y: r.top, centre: r.top + r.height / 2, py: at.y, held: el.hasAttribute("data-dnd-dragging") && !el.hasAttribute("data-dnd-settling"), opacity: +s.opacity, scale: Math.hypot(m.a, m.b), cat: !el.querySelector(".tb-botavatar") || !!el.querySelector(".tb-botavatar svg, .tb-botavatar img"), animating: el.getAnimations().some(a => a.playState === "running") };
     }));
-    if (window.__rowsOn) requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-});
-const stopRows = async page => { await page.evaluate(() => { window.__rowsOn = false; }); return page.evaluate(() => window.__rows); };
+  });
+}); };
+const stopRows = page => page.evaluate(() => { window.__rowsStop(); return window.__rows; });
 function assertNoFlash(frames, what) {
   assert.ok(frames.length > 10, `${what}: frames were sampled (${frames.length})`);
   const last = new Map();
@@ -474,8 +560,10 @@ function assertNoFlash(frames, what) {
     assert.ok(row.opacity > 0.99, `${what}: frame ${i}: ${row.id} fades (opacity ${row.opacity})`);
     assert.ok(row.scale > 0.99, `${what}: frame ${i}: ${row.id} shrinks (scale ${row.scale.toFixed(2)})`);
     const before = last.get(row.id);
+    // The row in hand is under the pointer (it was pressed at its centre), in every frame.
+    if (row.held && row.py !== null) { assert.ok(Math.abs(row.centre - row.py) <= 2, `${what}: frame ${i}: held ${row.id} is ${(row.centre - row.py).toFixed(1)} px off the pointer`); last.set(row.id, row); return; }
     // A row that is not animated holds still: a step of more than a few px between two frames is a jump.
-    if (before && !row.animating && !before.animating) assert.ok(Math.abs(row.y - before.y) <= 2, `${what}: frame ${i}: ${row.id} jumps ${(row.y - before.y).toFixed(1)} px with no animation`);
+    if (before && !before.held && !row.animating && !before.animating) assert.ok(Math.abs(row.y - before.y) <= 2, `${what}: frame ${i}: ${row.id} jumps ${(row.y - before.y).toFixed(1)} px with no animation`);
     last.set(row.id, row);
   }));
 }
@@ -500,11 +588,14 @@ await check("a drop does not flash: rows keep their size, opacity and cat, and t
   // Unpin the first pinned row: it becomes a list row, and the pinned rows under it close the gap.
   const tile = await centre(tileFor(page, "Cat 05"));
   const below = await centre(rowFor(page, "Cat 04"));
+  // Recorded from before the press: the pinned rows close the gap while the row is held outside the dock, so the drop itself moves none of them.
+  await watchRows(page); await sleep(80);
   await dragTo(page, tile, { x: below.x, y: below.y + 10 }, { hold: true });
   await sleep(250);
-  await watchRows(page); await sleep(80); await page.mouse.up(); await sleep(600);
+  await page.mouse.up(); await sleep(600);
   const frames = await stopRows(page);
   assertNoFlash(frames, "unpin");
+  assert.ok(frames.filter(rows => rows.some(row => row.id === "dm_05" && row.held)).length > 10, "unpin: the held row was sampled against the pointer");
   // The pinned row under the unpinned one glides up: it passes through places between its old and new slot.
   const ys = frames.map(rows => rows.find(row => row.id === "dm_07")?.y).filter(y => y !== undefined);
   const [start, end] = [ys[0], ys.at(-1)];
@@ -552,16 +643,12 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   // Drag the last pinned row to the top. From the frame it is lifted, it is where the pointer carries it: no frame leaves it behind or ahead.
   const from = await centre(tileFor(page, "Cat 06"));
   const first = await centre(tileFor(page, "Cat 01"));
+  await frameReader(page);
   await page.evaluate(({ y }) => {
-    window.__pick = { frames: [], py: y, on: true };
+    window.__pick = { frames: [], py: y };
     window.addEventListener("mousemove", event => { window.__pick.py = event.clientY; }, true);
     const el = () => document.querySelector('[data-dnd-id="dm_06"]');
-    const tick = () => {
-      // Read after this frame's callbacks ran: what is on screen, not what was there before the frame's updates.
-      setTimeout(() => { const r = el()?.getBoundingClientRect(); if (r) window.__pick.frames.push({ cy: r.top + r.height / 2, h: r.height, py: window.__pick.py }); }, 0);
-      if (window.__pick.on) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    window.__pick.stop = window.__eachFrame(() => { const r = el()?.getBoundingClientRect(); if (r) window.__pick.frames.push({ cy: r.top + r.height / 2, h: r.height, py: window.__pick.py }); });
     window.__rowRenders.on = true;
   }, { y: from.y });
   await page.mouse.move(from.x, from.y);
@@ -571,7 +658,7 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   for (let i = 0; i < 12; i++) { y -= 2; await page.mouse.move(from.x, y); await animationFrames(); }
   for (let i = 1; i <= 20; i++) { await page.mouse.move(from.x, y + (first.y - 4 - y) * i / 20); await animationFrames(); }
   await sleep(250);
-  const pick = await page.evaluate(() => { window.__pick.on = false; return window.__pick.frames; });
+  const pick = await page.evaluate(() => { window.__pick.stop(); return window.__pick.frames; });
   const base = pick[0];
   const lifted = pick.findIndex(f => f.h / base.h > 1.01);
   assert.ok(lifted > 0, "the row was lifted");
@@ -600,6 +687,121 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   assert.ok((await pinnedNames(page)).includes("Cat 03"), "Cat 03 is pinned");
   const pinned = await page.evaluate(() => Object.keys(window.__rowRenders.ids));
   assert.deepEqual(listRows(pinned).filter(id => id !== "dm_03"), [], `list rows rendered while pinning: ${listRows(pinned).filter(id => id !== "dm_03")}`);
+  await context.close();
+});
+
+await check("a refresh in the middle of a drag or a drop moves nothing: the row stays under the pointer, the rows glide once", async () => {
+  const seed = structuredClone(baseConvs);
+  const { page, context } = await open({ dms: seed });
+  for (const name of ["Cat 01", "Cat 04", "Cat 06"]) await pinBy(page, name);
+  await frameReader(page);
+  // Each refresh brings another row's newest message, so the workspace does render (one with nothing new is dropped).
+  let note = 0;
+  const refresh = () => { seed.find(c => c.id === "dm_09").last_message.content = `Synthetic note ${++note}`; return page.evaluate(() => { window.dispatchEvent(new Event("focus")); }); };
+  for (const [what, pick, target] of [["list row", () => rowFor(page, "Cat 03"), () => rowFor(page, "Cat 05")], ["pin", () => rowFor(page, "Cat 03"), () => page.locator(".pin-frame")], ["reorder", () => tileFor(page, "Cat 03"), () => tileFor(page, "Cat 01")], ["unpin", () => tileFor(page, "Cat 04"), () => rowFor(page, "Cat 05")]]) {
+    const from = await centre(pick()), id = await pick().getAttribute("data-dnd-id");
+    await page.mouse.move(from.x, from.y);
+    await watchMoves(page);
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(from.x, from.y + i * 2); await sleep(16); if (i === 4) await refresh(); }
+    const to = await centre(target());
+    for (let i = 1; i <= 14; i++) { await page.mouse.move(from.x, from.y + 12 + (to.y - from.y - 12) * i / 14); await sleep(16); }
+    await sleep(250);
+    await refresh();
+    await sleep(120);
+    await page.mouse.up();
+    for (let i = 0; i < 3; i++) { await sleep(50); await refresh(); }
+    await settled(page);
+    await refresh();
+    await sleep(400);
+    const frames = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+    const off = frames.filter(frame => frame.rows[id]?.held).map(frame => Math.abs(frame.rows[id].y - frame.py));
+    assert.ok(off.length > 5, `${what}: the row was lifted`);
+    assert.ok(Math.max(...off) <= 2, `${what}: the held row is under the pointer in every frame (${Math.max(...off).toFixed(1)} px off)`);
+    assert.deepEqual(moveSteps(frames), [], `${what}: no row steps`);
+    assert.deepEqual(mixedNames(frames), [], `${what}: no name is drawn through another, a label or the hint`);
+  }
+  // A scroll is not a move: the next render plays nothing.
+  await page.evaluate(() => { document.querySelector(".contact-section").scrollTop = 400; });
+  await sleep(100);
+  await watchMoves(page);
+  await refresh();
+  await sleep(500);
+  const still = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+  assert.ok(still.length > 5, "frames were sampled after the scroll");
+  assert.deepEqual(still.flatMap(frame => Object.values(frame.rows).flatMap(row => row.moves)), [], "a render after a scroll animates no row");
+  await context.close();
+});
+
+await check("a row that changes while it is held, or while it makes room, keeps the drag: unread, and a new order", async () => {
+  const seed = structuredClone(baseConvs);
+  const { page, context } = await open({ dms: seed });
+  for (const name of ["Cat 01", "Cat 04", "Cat 06"]) await pinBy(page, name);
+  await frameReader(page);
+  const refresh = async (id, change) => { Object.assign(seed.find(c => c.id === id), change); await page.evaluate(() => { window.dispatchEvent(new Event("focus")); }); };
+  const unread = (page, id) => page.waitForFunction(x => document.querySelector(`[data-dnd-id="${x}"]`)?.classList.contains("is-unread"), id, { timeout: 4000 });
+  const lifted = () => page.evaluate(() => { const el = document.querySelector("[data-dnd-dragging]"); if (!el) return null; const s = getComputedStyle(el); return { id: el.dataset.dndId, z: s.zIndex, shadow: s.boxShadow !== "none", pointer: s.pointerEvents }; });
+  // 1. The held row turns unread; then it moves up the list, as it does when the message is new.
+  const from = await centre(rowFor(page, "Cat 05"));
+  await page.mouse.move(from.x, from.y);
+  await watchMoves(page);
+  await page.mouse.down();
+  for (let i = 1; i <= 8; i++) { await page.mouse.move(from.x, from.y + i * 2); await sleep(16); }
+  await refresh("dm_05", { unread_count: 2, last_message: { ...seed.find(c => c.id === "dm_05").last_message, seq: 2 } });
+  await unread(page, "dm_05");
+  assert.deepEqual(await lifted(), { id: "dm_05", z: "110", shadow: true, pointer: "none" }, "the row is still lifted after it turned unread");
+  await refresh("dm_05", { updated_at: iso(5000), last_message: { id: "m_new", seq: 3, role: "assistant", content: "New", created_at: iso(5000) } });
+  await until(async () => (await names(page))[0] === "Cat 05", "the new order");
+  await sleep(300);
+  assert.deepEqual(await lifted(), { id: "dm_05", z: "110", shadow: true, pointer: "none" }, "and after the list took a new order");
+  for (let i = 8; i <= 14; i++) { await page.mouse.move(from.x, from.y + i * 2); await sleep(16); }
+  let frames = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+  const off = frames.filter(frame => frame.rows.dm_05?.held).map(frame => Math.abs(frame.rows.dm_05.y - frame.py));
+  assert.ok(off.length > 10 && Math.max(...off) <= 2, `the held row stays under the pointer (${Math.max(...off).toFixed(1)} px off)`);
+  assert.deepEqual(moveSteps(frames), [], "no other row steps");
+  await page.mouse.up();
+  await settled(page);
+  // 2. A neighbour turns unread while it makes room: its move goes on.
+  const tile = await centre(tileFor(page, "Cat 06")), first = await centre(tileFor(page, "Cat 01"));
+  await page.mouse.move(tile.x, tile.y);
+  await page.mouse.down();
+  for (let i = 1; i <= 3; i++) { await page.mouse.move(tile.x, tile.y - i * 3); await sleep(16); }
+  await watchMoves(page);
+  await page.mouse.move(tile.x, first.y);
+  await refresh("dm_01", { unread_count: 1, last_message: { ...seed.find(c => c.id === "dm_01").last_message, seq: 2 } });
+  await unread(page, "dm_01");
+  await sleep(300);
+  frames = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+  assert.deepEqual(moveSteps(frames), [], "the neighbour glides on");
+  const room = await page.evaluate(() => { const el = document.querySelector('[data-dnd-id="dm_01"]'); return { live: el.hasAttribute("data-dnd-live"), y: new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 }; });
+  assert.ok(room.live && Math.abs(room.y - 52) <= 1, `the neighbour has made room (${JSON.stringify(room)})`);
+  await page.mouse.up();
+  await settled(page);
+  assert.deepEqual(await pinnedNames(page), ["Cat 06", "Cat 01", "Cat 04"]);
+  await context.close();
+});
+
+await check("lifting a row in a scrolled list shows the top of the list at once: nothing flies, no names cross, the row stays under the pointer", async () => {
+  const { page, context } = await open();
+  for (const name of ["Cat 01", "Cat 04", "Cat 06"]) await pinBy(page, name);
+  await frameReader(page);
+  await page.evaluate(() => { document.querySelector(".contact-section").scrollTop = 400; });
+  await sleep(200);
+  const id = await page.evaluate(() => { const box = document.querySelector(".contact-section").getBoundingClientRect(); return [...document.querySelectorAll(".conversation-row")].find(row => row.getBoundingClientRect().top > box.top + 260).dataset.dndId; });
+  const from = await centre(page.locator(`[data-dnd-id="${id}"]`));
+  await page.mouse.move(from.x, from.y);
+  await watchMoves(page);
+  await page.mouse.down();
+  for (let i = 1; i <= 20; i++) { await page.mouse.move(from.x, from.y + i * 2); await sleep(16); }
+  const frames = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+  const held = frames.filter(frame => frame.rows[id]?.held);
+  assert.ok(held.length > 10, "the row was lifted");
+  const off = Math.max(...held.map(frame => Math.abs(frame.rows[id].y - frame.py)));
+  assert.ok(off <= 2, `the row stays under the pointer (${off.toFixed(1)} px off)`);
+  assert.deepEqual(held.flatMap(frame => Object.entries(frame.rows).filter(([row, at]) => row !== id && at.moves.length).map(([row]) => row)), [], "no row flies to its new place");
+  assert.deepEqual(mixedNames(frames), [], "no names cross");
+  await page.keyboard.press("Escape");
+  await settled(page);
   await context.close();
 });
 
@@ -716,8 +918,8 @@ await check("reduced motion: neighbours do not glide, but the row still follows 
     const from = await centre(rowFor(page, "Cat 03"));
     await dragTo(page, from, { x: from.x, y: from.y - 100 }, { hold: true });
     const probe = await page.evaluate(() => {
-      const other = document.querySelector(".conversation-row:not(.is-dnd-dragging)");
-      const drag = document.querySelector(".is-dnd-dragging");
+      const other = document.querySelector(".conversation-row:not([data-dnd-dragging])");
+      const drag = document.querySelector("[data-dnd-dragging]");
       return { neighbour: getComputedStyle(other).transitionDuration, dragged: new DOMMatrixReadOnly(getComputedStyle(drag).transform).m42 };
     });
     const longest = Math.max(...probe.neighbour.split(",").map(part => parseFloat(part) * (part.includes("ms") ? 1 : 1000)));
@@ -807,8 +1009,7 @@ for (const rate of engine === "chromium" ? [1, 4] : []) await check(`frame timin
   // Frame intervals (stalls, p95, dropped frames, long tasks) are printed above for a person to read but not asserted: they read the
   // wall clock, so they fail when anything else runs on the machine (main and a quiet laptop disagreed; 2026-11-26, owner rule on flaky
   // tests). What stays is CPU time, which a busy machine does not change: script and layouts per frame over the idle page's.
-  // 0.75 ms per frame per CPU step over idle: dnd-kit measured +0.34 to +0.63 at 1x and +1.0 to +1.7 at 4x (2026-11-19).
-  // The hand-rolled engine this replaced was judged only by script < 4 ms per frame.
+  // 0.75 ms per frame per CPU step over idle is the limit set for dnd-kit (2026-11-19); the engine is held to the same one.
   assert.ok(median.scriptDelta <= 0.75 * rate, `a drag adds ${median.scriptDelta.toFixed(2)} ms of script per frame to the idle ${median.idleScript.toFixed(2)}`);
   assert.ok(median.layoutsDelta <= 1.5, `a drag adds at most a layout or so per frame to the idle ${median.idleLayouts.toFixed(2)} (got +${median.layoutsDelta.toFixed(2)})`);
 });
@@ -828,14 +1029,14 @@ for (const _ of engine === "chromium" ? [0] : []) await check("touch: a long pre
   await touch(cdp, "touchEnd");
   await sleep(500);
   assert.equal(puts.length, 0);
-  assert.equal(await page.locator(".is-dnd-dragging").count(), 0);
+  assert.equal(await page.locator("[data-dnd-dragging]").count(), 0);
   if (process.env.DEBUG_TOUCH) await page.evaluate(() => { window.__ev = []; for (const t of ["pointerdown","pointermove","pointerup","pointercancel","touchmove","contextmenu","click","touchstart","touchend"]) window.addEventListener(t, e => window.__ev.push(t + (e.cancelable === false ? "!" : "")), true); });
   // Long press, then drag Cat 03 to the top: it lifts, but a row does not take a new place in the list.
   await page.evaluate(() => document.querySelector(".contact-section").scrollTo(0, 0));
   p = await centre(rowFor(page, "Cat 03"));
   await touch(cdp, "touchStart", p.x, p.y);
   await sleep(520);
-  await until(async () => (await page.locator(".is-dnd-dragging").count()) === 1, "the long press to lift the row");
+  await until(async () => (await page.locator("[data-dnd-dragging]").count()) === 1, "the long press to lift the row");
   await sleep(300);
   const top = await centre(rowFor(page, "Cat 00")); // the pin zone opened above the list: Cat 00 is lower than before the lift
   if (shots) await page.screenshot({ path: join(shots, "touch-lifted-390.png") });
@@ -854,7 +1055,7 @@ for (const _ of engine === "chromium" ? [0] : []) await check("touch: a long pre
   await touch(cdp, "touchEnd");
   if (process.env.DEBUG_TOUCH) { await sleep(300); console.log("menu", await page.locator(".sidebar-context-menu").count(), await page.evaluate(() => window.__ev.slice(-12).join(" "))); }
   await page.getByRole("menuitem", { name: "Pin", exact: true }).waitFor({ timeout: 4000 });
-  await until(async () => (await page.locator(".is-dnd-dragging").count()) === 0, "the lifted row to settle back");
+  await until(async () => (await page.locator("[data-dnd-dragging]").count()) === 0, "the lifted row to settle back");
   await sleep(450); // the release's own click is ignored for a moment so it cannot hit the menu that just opened under the finger
   await page.getByRole("menuitem", { name: "Pin", exact: true }).tap();
   await until(() => puts.length === 1, "pin saved");
