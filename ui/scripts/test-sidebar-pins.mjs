@@ -320,7 +320,7 @@ await check("dragging a row lifts it, but the list stays in recency order: nothi
   assert.ok(moved.every(y => Math.abs(y) < 1.5), `rows do not glide aside for a drag inside the list: ${moved}`);
   // The held row is over the selected one, which keeps its fill (the rows around a drag do not light up, but it is not emptied either).
   const under = await page.evaluate(() => { const el = document.querySelector(".conversation-row.is-active"); return { hover: el.matches(":hover"), fill: getComputedStyle(el).backgroundColor }; });
-  assert.ok(under.hover, "the pointer is over the selected row");
+  if (engine === "chromium") assert.ok(under.hover, "the pointer is over the selected row"); // WebKit may keep the old hover while a button is down
   assert.ok(!/rgba\(.*, 0\)|transparent/.test(under.fill), `the selected row keeps its fill under a drag (${under.fill})`);
   if (shots) await page.screenshot({ path: join(shots, "drag-reorder.png") });
   await page.mouse.up();
