@@ -43,17 +43,22 @@ const MOUSE_SLOP = 4;
 const TOUCH_SLOP = 9;
 const LIFT = 1.02;
 const EDGE = 44;
-const DRAGGING = "is-dnd-dragging";
-const SETTLING = "is-dnd-settling";
+// Attributes, not classes: React owns a row's class and writes it whole when the row turns unread or selected, which would drop the
+// drag's classes in the middle of it. It leaves attributes it does not know alone.
+const DRAGGING = "data-dnd-dragging";
+const SETTLING = "data-dnd-settling";
 // Every row gets this while a drag is live; the neighbours' glide is keyed on it. Nothing in the CSS depends on an attribute
 // of an ancestor of the list: such a selector makes the browser restyle every element under it (all the cats) on pickup.
-const LIVE = "dnd-live";
+const LIVE = "data-dnd-live";
 // The dropped element keeps the drag layer while it flies to its slot, so the rows it passes cannot paint over it.
-const LANDING = "is-dnd-landing";
+const LANDING = "data-dnd-landing";
 
 /** What the hook owns across renders and hands to the engine. */
-export type DndContext = { live: MutableRefObject<Options>; pending: MutableRefObject<Pending | null>; settleTimer: MutableRefObject<number | undefined> };
+export type DndContext = { live: MutableRefObject<Options>; pending: MutableRefObject<Pending | null>; settleTimer: MutableRefObject<number | undefined>; relayout: MutableRefObject<(() => void) | null> };
 
+const unmark = (el: Element, ...names: string[]) => names.forEach(name => el.removeAttribute(name));
+/** The row's place in the list's layout: transforms, glides and the scroll do not change it. */
+function layoutTop(list: HTMLElement, el: HTMLElement) { let top = 0; for (let node: HTMLElement | null = el; node && node !== list && list.contains(node); node = node.offsetParent as HTMLElement | null) top += node.offsetTop; return top; }
 const sameWhere = (a: Where, b: Where) => a.dock.join("\n") === b.dock.join("\n") && a.list.join("\n") === b.list.join("\n");
 /** Where the visible direct children of the list are on screen now; `skip` leaves out the element that has its own motion.
  *  `inside` adds the pinned rows, which are one level down: a drop that lands before they finished gliding lets them glide on. */
@@ -69,18 +74,22 @@ function flowTops(scroller: HTMLElement, skip: Array<Element | null>, inside: El
   return tops;
 }
 
-const glides = new WeakMap<HTMLElement, Animation>();
+const glides = new WeakMap<HTMLElement, Animation[]>();
+function glide(el: HTMLElement, delta: number) {
+  const animation = el.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], { duration: MOTION.base, easing: EASE.out, composite: "add" });
+  glides.set(el, [...(glides.get(el) ?? []), animation]);
+}
 /** The layout moved under what was on screen (the pin zone opened or closed, rows closed a gap): each child glides from where it was seen. */
 function glideFrom(tops: Tops, reduced: boolean) {
   if (reduced) return;
   // Added to the row's own transform, not in its place: a row can be told to make room (an inline transform and its transition) while the
   // pickup's glide still runs, and a glide that replaced it would hide that move and then snap.
   // A glide still under way (a drop right behind the pickup) would be read as part of the new place: its end is what counts.
-  tops.forEach((_top, child) => glides.get(child)?.cancel());
+  tops.forEach((_top, child) => { glides.get(child)?.forEach(animation => animation.cancel()); glides.delete(child); });
   tops.forEach((top, child) => {
     if (!child.isConnected) return;
     const delta = top - child.getBoundingClientRect().top;
-    if (Math.abs(delta) > 1) glides.set(child, child.animate([{ transform: `translateY(${delta}px)` }, { transform: "translateY(0)" }], { duration: MOTION.base, easing: EASE.out, composite: "add" }));
+    if (Math.abs(delta) > 1) glide(child, delta);
   });
 }
 
@@ -94,7 +103,7 @@ export function settleSidebarDnd(scroller: HTMLElement, ctx: DndContext) {
   const items = Array.from(scroller.querySelectorAll<HTMLElement>("[data-dnd-id]"));
   // The rows carry a CSS transition on transform, background and shadow. Clearing the drag's inline transform with it live
   // would start a transition from the lifted pose, and the rect read below would be the lifted pose instead of the slot.
-  items.forEach(el => { el.style.transition = "none"; el.style.transform = ""; el.classList.remove(DRAGGING, SETTLING, LIVE); });
+  items.forEach(el => { el.style.transition = "none"; el.style.transform = ""; unmark(el, DRAGGING, SETTLING, LIVE); });
   scroller.closest<HTMLElement>(".contact-pane")?.querySelector("[data-dnd-dropzone]")?.removeAttribute("data-dnd");
   const find = (id: string) => scroller.querySelector<HTMLElement>(`[data-dnd-id="${CSS.escape(id)}"]`);
   const el = p ? find(p.id) : null;
@@ -121,15 +130,16 @@ export function settleSidebarDnd(scroller: HTMLElement, ctx: DndContext) {
   if (!el || !to || p.reduced || !p.from) return;
   const dx = p.from.left + p.from.width / 2 - (to.left + to.width / 2);
   const dy = p.from.top + p.from.height / 2 - (to.top + to.height / 2);
-  el.classList.add(LANDING);
-  const landed = () => el.classList.remove(LANDING);
+  el.setAttribute(LANDING, "");
   // A pinned row and a list row are the same size: one that changed group (a new element) lands like one that did not.
-  const flight = el.animate([
-    { transform: `translate(${dx}px,${dy}px) scale(${LIFT})`, boxShadow: "var(--shadow)", backgroundColor: p.background ?? resting },
+  // It stays opaque until it is in its slot, so no other name is ever seen through it; only then does its fill go.
+  const background = p.background ?? resting, total = MOTION.panelIn + MOTION.quick;
+  el.animate([
+    { transform: `translate(${dx}px,${dy}px) scale(${LIFT})`, boxShadow: "var(--shadow)", backgroundColor: background, easing: EASE.settle },
+    { transform: "none", boxShadow: "0 0 0 transparent", backgroundColor: background, offset: MOTION.panelIn / total, easing: EASE.out },
     { transform: "none", boxShadow: "0 0 0 transparent", backgroundColor: resting },
-  ], { duration: MOTION.panelIn, easing: EASE.settle });
-  flight.addEventListener("finish", landed);
-  flight.addEventListener("cancel", landed);
+  ], { duration: total });
+  window.setTimeout(() => el.removeAttribute(LANDING), MOTION.panelIn);
 }
 
 
@@ -145,7 +155,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     id: string; source: Zone; el: HTMLElement; pointerId: number;
     startX: number; startY: number; startScroll: number; px: number; py: number;
     srect: DOMRect; rects: Map<string, Rect>; els: Map<string, HTMLElement>;
-    orig: Where; hyp: Where; key: string; dockBox: Rect | null; shown: Map<string, string>;
+    orig: Where; hyp: Where; key: string; dockBox: Rect | null; shown: Map<string, string>; offs: Map<string, number>;
     /** Layout shift the pin zone's opening put under the lifted row: the row's transform takes it back out. */
     shift: number; zoneBottom: number;
     type: string; reduced: boolean;
@@ -230,7 +240,8 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     // once, and the list is taken back to the top so the whole frame is on screen under the search bar (it scrolls with the
     // list, so nothing is ever laid over it). The lifted row cancels the shift with its own transform, the rest glide from
     // where they were seen.
-    const seen = source === "list" && zone ? flowTops(scroller!, [el, zone]) : null;
+    const scrolled = source === "list" && scroller!.scrollTop > 0;
+    const seen = source === "list" && zone && !scrolled ? flowTops(scroller!, [el, zone]) : null;
     const elBefore = el.getBoundingClientRect().top;
     if (source === "list") { zone?.setAttribute("data-dnd", "row"); if (scroller!.scrollTop) scroller!.scrollTop = 0; }
     const srect = scroller!.getBoundingClientRect();
@@ -249,14 +260,16 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     let dockBox: Rect | null = null;
     if (dock) { const r = dock.getBoundingClientRect(); dockBox = { left: r.left - srect.left, top: r.top - srect.top + scrollTop, width: r.width, height: r.height }; }
     if (seen) glideFrom(seen, reducedMotion());
+    // A jump to the top is another part of the list: rows are shown in their new places at once (a short fade, never blank), not flown over the pinned ones.
+    if (scrolled && !reducedMotion()) flowTops(scroller!, [el]).forEach((_top, child) => child.animate([{ opacity: .35 }, { opacity: 1 }], { duration: MOTION.quick, easing: EASE.out }));
     drag = {
       id: down.id, source, el, pointerId: down.pointerId, startX: down.x, startY: down.y, startScroll: scrollTop,
       px: down.x, py: down.y, srect, rects, els, orig, hyp: { dock: [...orig.dock], list: [...orig.list] }, key: "",
-      dockBox, shown: new Map(), shift, zoneBottom, type: down.type, reduced: reducedMotion(),
+      dockBox, shown: new Map(), offs: new Map([...els].map(([id, item]) => [id, layoutTop(scroller!, item)])), shift, zoneBottom, type: down.type, reduced: reducedMotion(),
     };
     if (down.timer) window.clearTimeout(down.timer);
-    el.classList.add(DRAGGING);
-    els.forEach(item => item.classList.add(LIVE));
+    el.setAttribute(DRAGGING, "");
+    els.forEach(item => item.setAttribute(LIVE, ""));
     if (source === "dock") zone?.setAttribute("data-dnd", "tile");
     window.addEventListener("selectstart", noSelect);
     window.addEventListener("keydown", onEscape, true);
@@ -343,6 +356,31 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     }
   }
 
+  /** React drew another order while a row is held (a message moved a conversation up): take the new places in, with the held row still
+   *  under the pointer and the others gliding to where they now are. */
+  function relayout() {
+    const d = drag;
+    if (!d) return;
+    const orig = idsOf();
+    if (!d.el.isConnected || zoneOf(orig, d.id) !== d.source) { finish(false); return; }
+    const rects = new Map<string, Rect>(), els = new Map<string, HTMLElement>(), offs = new Map<string, number>();
+    scroller!.querySelectorAll<HTMLElement>("[data-dnd-id]").forEach(item => {
+      const id = item.dataset.dndId!, top = layoutTop(scroller!, item), known = d.els.get(id) === item;
+      const r = item.getBoundingClientRect(), delta = known ? top - d.offs.get(id)! : 0;
+      rects.set(id, known ? { ...d.rects.get(id)!, top: d.rects.get(id)!.top + delta } : { left: r.left - d.srect.left, top: r.top - d.srect.top + scroller!.scrollTop, width: r.width, height: r.height });
+      els.set(id, item);
+      offs.set(id, top);
+      item.setAttribute(LIVE, "");
+      if (item === d.el) d.shift += delta;
+      else if (Math.abs(delta) > 1 && !d.reduced) glide(item, -delta);
+    });
+    const at = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left - d.srect.left, top: r.top - d.srect.top + scroller!.scrollTop, width: r.width, height: r.height }; };
+    const dock = scroller!.querySelector("[data-dnd-dock]");
+    const box = zone && d.source === "list" ? at(zone) : null;
+    Object.assign(d, { rects, els, offs, orig, hyp: { dock: [...orig.dock], list: [...orig.list] }, key: "", dockBox: dock ? at(dock) : null, zoneBottom: box ? box.top + box.height : 0 });
+    update();
+  }
+
   function finish(commit: boolean) {
     const d = drag, press = down;
     if (raf) { cancelAnimationFrame(raf); raf = 0; }
@@ -375,14 +413,17 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
 
   function revert(d: Drag) {
     zone?.removeAttribute("data-dnd-over");
-    d.el.classList.add(SETTLING);
+    d.el.setAttribute(SETTLING, "");
     d.els.forEach(el => { el.style.transform = ""; });
     // The pane stays in drag mode for the glide back: the frame keeps its hint so the rows glide to slots that do not move;
     // the hint closes after, with the rows gliding up behind it.
     const close = () => {
       window.clearTimeout(timer);
       closeRevert = null;
-      d.els.forEach(el => el.classList.remove(DRAGGING, SETTLING, LIVE));
+      const lifted = getComputedStyle(d.el).backgroundColor;
+      d.els.forEach(el => unmark(el, DRAGGING, SETTLING, LIVE));
+      // It is in its slot and covers no other row: only now does its fill go.
+      if (!d.reduced) d.el.animate([{ backgroundColor: lifted }, { backgroundColor: getComputedStyle(d.el).backgroundColor }], { duration: MOTION.quick, easing: EASE.out });
       const seen = flowTops(scroller!, [zone]);
       zone?.removeAttribute("data-dnd");
       glideFrom(seen, d.reduced);
@@ -432,6 +473,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     settleTimer.current = window.setTimeout(() => { if (pending.current && scroller) settle(scroller); }, 400);
   }
 
+  ctx.relayout.current = relayout;
   scroller.addEventListener("pointerdown", onDown);
   window.addEventListener("click", onClickCapture, true);
   scroller.addEventListener("contextmenu", onContextMenuCapture, true);
@@ -440,6 +482,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
   scroller.dataset.dndReady = "1";
   return () => {
     delete scroller.dataset.dndReady;
+    ctx.relayout.current = null;
     scroller.removeEventListener("pointerdown", onDown);
     window.removeEventListener("click", onClickCapture, true);
     scroller.removeEventListener("contextmenu", onContextMenuCapture, true);
@@ -448,7 +491,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     if (down?.timer) window.clearTimeout(down.timer);
     if (raf) cancelAnimationFrame(raf);
     removeListeners();
-    if (drag) { drag.el.style.transform = ""; drag.el.classList.remove(DRAGGING); drag.els.forEach(el => { el.style.transform = ""; }); }
+    if (drag) { drag.el.style.transform = ""; drag.els.forEach(el => { el.style.transform = ""; unmark(el, DRAGGING, LIVE); }); }
     zone?.removeAttribute("data-dnd");
   };
 

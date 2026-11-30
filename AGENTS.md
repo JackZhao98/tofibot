@@ -439,7 +439,9 @@ into the pinned area (list order is recency); a pinned row dragged below the doc
 nothing is pinned) as the first block of the list, no sticky or positioned layer over it; a row drag sets `data-dnd` on it (dashed outline and hint, rows move down, the list goes to the
 top), the lifted row cancels that shift in its transform and the rows glide from where they were seen. `settleSidebarDnd` runs in the commit of the drop (layout effect on `signature`): it
 clears the transforms, closes the area, measures the final layout and flies the row in from the lifted pose at full size and opacity (a pinned row and a list row are the same size).
-`is-dnd-settling` is the glide back of a drag that changed nothing. The dragged and landing element sit on `--z-drag`.
+The landing row is opaque until it is in its slot, and the frame stays dashed while it fades: no name is drawn through another. A pickup in a scrolled list shows the top at once with a short fade, no
+glide; the hint fades in after the rows have left its place. The drag's state on a row is attributes (`data-dnd-dragging`, `-live`, `-settling`, `-landing`), not classes, because React writes a row's class whole;
+an order that changes while a row is held goes through `relayout`. `data-dnd-settling` is the glide back of a drag that changed nothing. The dragged and landing element sit on `--z-drag`.
 The list's own move animation (the FLIP effect in `Workspace.tsx`, after `useSidebarDnd`) stands down while `[data-dnd-dropzone][data-dnd]` is set and compares layout places (`offsetTop`), never painted
 ones: the workspace renders at any moment (a message, the five-second refresh), and with `getBoundingClientRect` such a render in a drag, a settle or after a scroll played a second move over every row. Do not
 put a style that depends on an attribute or custom property of an ancestor of the list on pickup (it restyles every cat; measured +60 ms at 4x CPU). Keep `MemoRow`: without it a drop renders every row.

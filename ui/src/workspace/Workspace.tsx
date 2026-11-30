@@ -1195,7 +1195,9 @@ export function Workspace() {
     const list = sidebarListRef.current;
     // The drag owns every row's motion until it is over: while the pinned area is open the rows are displaced, and a render in the
     // middle (a message, the five-second refresh) must neither play a move over it nor remember the displaced places.
-    if (isDesktop || !list || list.querySelector("[data-dnd-dropzone][data-dnd]")) return;
+    if (isDesktop || !list) return;
+    // (The engine shows an order that changed meanwhile itself, so the first render after the drag only takes the places in.)
+    if (list.querySelector("[data-dnd-dropzone][data-dnd]")) { sidebarSkipFlip.current = true; return; }
     const skipFlip = sidebarSkipFlip.current;
     sidebarSkipFlip.current = false;
     const next = new Map<string, number>();

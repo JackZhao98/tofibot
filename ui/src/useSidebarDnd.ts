@@ -14,7 +14,7 @@ export function useSidebarDnd(options: Options) {
   const pending = useRef<Pending | null>(null);
   const settleTimer = useRef<number | undefined>(undefined);
   const engine = useRef<typeof import("./sidebarDndEngine") | null>(null);
-  const ctx = useRef<DndContext>({ live, pending, settleTimer }).current;
+  const ctx = useRef<DndContext>({ live, pending, settleTimer, relayout: useRef<(() => void) | null>(null) }).current;
 
   // The list mounts after the boot screen: follow the element rather than the ref object.
   const [mounted, setMounted] = useState<HTMLElement | null>(null);
@@ -22,6 +22,7 @@ export function useSidebarDnd(options: Options) {
 
   useLayoutEffect(() => {
     if (mounted && pending.current) engine.current?.settleSidebarDnd(mounted, ctx);
+    else ctx.relayout.current?.();
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [options.signature]);
 
