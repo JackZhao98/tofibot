@@ -328,9 +328,16 @@ const sendScenario = (reduced, scrollUp) => async () => {
   assert.ok(Math.max(...tops) - Math.min(...tops) <= 1, `bubble moved ${Math.max(...tops) - Math.min(...tops)}px after it appeared`);
   const scrolls = settled.map(frame => frame.scrollTop);
   assert.ok(Math.max(...scrolls) - Math.min(...scrolls) <= 1, `list scrolled ${Math.max(...scrolls) - Math.min(...scrolls)}px after the bubble appeared`);
-  // No flight: the bubble is never hidden and nothing is animated on it; the arrival is the block glide alone.
+  // Nothing is animated on the bubble itself. With full motion a clone flies in its place (motion/sendFlight.ts), so the bubble hides once and
+  // comes back for good; with reduced motion it never hides.
   assert.equal(animations, 0, `${animations} animations ran on the bubble`);
-  assert.ok(shown.every(frame => !frame.bubble.hidden), "the bubble is never hidden");
+  const hidden = shown.map(frame => Boolean(frame.bubble.hidden));
+  if (reduced) assert.ok(!hidden.includes(true), "the bubble is never hidden");
+  else {
+    assert.ok(hidden.includes(true), "the flight stands in for the bubble");
+    assert.ok(!hidden.at(-1), "the bubble is visible when the flight ends");
+    assert.ok(hidden.slice(hidden.indexOf(true), hidden.lastIndexOf(true) + 1).every(Boolean), "the bubble hides once");
+  }
   // Frame continuity: nothing blocks the main thread for long while the message goes out (150 mounted messages).
   const worst = Math.max(0, ...stalls.map(stall => stall.ms));
   assert.ok(worst <= LONG_TASK_MS, `main thread blocked for ${worst} ms during the send (limit ${LONG_TASK_MS} ms): ${JSON.stringify(stalls)}`);
