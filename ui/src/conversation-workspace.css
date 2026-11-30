@@ -1,4 +1,4 @@
-/* The chat pane: layout only (V3 PR 3.1). The column is --chat-max wide, centred; the dot ground, the two ProgressiveBlur bands and the
+/* The chat pane: layout only (V3 PR 3.1). The column is --chat-max wide, centred; the dot ground, the top ProgressiveBlur band and the
    jump button are kit elements that this sheet only places.
    Below the pane layout, the same block holds what other PRs still own: the composer (4.1), the tool rows (4.3), the
    widget column (5.3), the read-only trace and the narrow-width rules. Everything is in @layer legacy: the kit takes its own look and
@@ -15,14 +15,14 @@
 .workspace .chat-top-mark { height: 64px; flex: none; pointer-events: none; }
 /* The macOS window-drag strip (desktop-system.css); nothing on the web. It never takes the pointer (wheel scrolls the list under the header). */
 .workspace .chat-header > .chat-header-drag { display:none; pointer-events:none; }
-/* Edge seals: the top band covers the header and a ramp (height set in ChatPane), the bottom band the composer and a ramp. Both stop at the scrollbar. */
+/* Edge seal: the top band covers the header and a ramp (height set in ChatPane) and stops at the scrollbar. There is no bottom band. */
 .workspace .chat-pane { --pblur-inset-right: var(--scroll-bar-w, 0px); }
 /* The top band is `above` (the chrome layer), one above the widget column and (by coming first in the DOM) below the header, so the cards that
    scroll up under the header are blurred too, with no layer of their own. */
 /* Date and unread lines breathe: a marker is a pause in the list. */
 .workspace .message-list { --divider-gap: 22px; }
-/* Back to latest: centred on the message column, above the composer; it moves left with the column when the widgets open. */
-.workspace .chat-body > .jump-latest { position: absolute; z-index: var(--z-pill); left: 0; right: var(--context-room, 0px); margin-inline: auto; bottom: calc(var(--composer-height, 90px) + 12px); }
+/* Back to latest: centred on the message column, 8px above the composer (which has 14px of top padding); it moves left with the column when the widgets open. */
+.workspace .chat-body > .jump-latest { position: absolute; z-index: var(--z-pill); left: 0; right: var(--context-room, 0px); margin-inline: auto; bottom: calc(var(--composer-height, 90px) - 6px); }
 @media (min-width: 1100px) {
   .workspace .chat-body > .jump-latest { transition: right var(--m-panel-out) var(--ease-settle), transform var(--m-press) var(--ease-out); }
   .workspace .workspace-grid:is(.context-open, .sidebar-open) .chat-body > .jump-latest { transition-duration: var(--sidebar-dur); transition-timing-function: var(--ease-out); }
@@ -286,7 +286,7 @@
 .workspace .conversation-empty h2 { color:var(--ink); font:600 20px/1.3 var(--font-display); }
 /* Composer remains a single semantic form, now the preview's two-level object. */
 .workspace .composer { padding:14px clamp(16px,4vw,32px) max(18px,env(safe-area-inset-bottom)); background:transparent; }
-/* No fade or blur above the composer (owner, 2026-10-26); the field has its own frosted glass. */
+/* No fade, band or blur around the composer (owner, 2026-11-30); the field keeps its own frosted glass. */
 .workspace .composer .composer-row {
   position:relative; z-index:3; min-height:104px; grid-template-rows:minmax(52px,auto) 40px;
   grid-template-columns:40px minmax(0,1fr) 40px 42px; column-gap:8px;

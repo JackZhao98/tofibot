@@ -1,10 +1,9 @@
-// Live-preview fixes: the centred screens are centred, the bottom of the message pane is a progressive blur (not a veil) that
+// Live-preview fixes: the centred screens are centred, nothing around the composer blurs, the top band
 // costs little to scroll under, and the "new message" pill is the topmost thing at its own centre.
 //  - login card, boot logo and startup-failure card sit on the vertical centre of the viewport (desktop and phone);
-//  - the strip above the composer is stacked backdrop-filter layers, each masked by a gradient band, with the -webkit- pair;
-//    no flat veil remains on the composer; the blur strengthens toward the composer;
+//  - there is no band or veil around the composer; its field keeps its frosted glass;
 //  - scrolling under the blur stays inside the frame budget, next to the same scroll without it;
-//  - the pill renders above the blur and the composer chrome, is hit-testable at its centre and clicks through to the latest.
+//  - the pill sits 8px above the composer field, is hit-testable at its centre and clicks through to the latest.
 // Synthetic data. Run: PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs npm run test:live-fixes
 // LIVE_FIXES_ENGINE=webkit runs the same checks in WebKit.
 import assert from "node:assert/strict";
@@ -64,19 +63,20 @@ for (const size of sizes) {
     await page.evaluate(({ WHOLE }) => window.__emit("message", { id: "m_w", conversation_id: "dm_a", seq: 41, role: "assistant", sender_bot_id: "bot_a", run_id: "run_w", content: WHOLE, created_at: new Date().toISOString() }), { WHOLE: fixture.WHOLE });
     await page.locator(".jump-latest").waitFor();
     await page.waitForTimeout(600);
-    // PLAN R2: at most 6 backdrop-filter layers on the chat screen, the jump button showing. V3 bands are two stacked blurs each (the kit ProgressiveBlur:
-    // 4 layers), plus the header cat's halo and the composer field; nothing else.
+    // PLAN R2: at most 4 backdrop-filter layers on the chat screen, the jump button showing. The V3 top band is two stacked blurs (the kit ProgressiveBlur:
+    // 2 layers), plus the header cat's halo and the composer field; nothing around the field blurs (owner 2026-11-30).
     const layers = await page.evaluate(() => { const has = cs => { const v = cs.backdropFilter || cs.webkitBackdropFilter || "none"; return v !== "none"; }; const found = []; for (const el of document.querySelectorAll(".chat-pane, .chat-pane *")) for (const pseudo of [null, "::before", "::after"]) if (has(getComputedStyle(el, pseudo))) found.push(`${el.tagName.toLowerCase()}.${String(el.className).split(" ")[0]}${pseudo ?? ""}`); return found; });
     report[`blurLayers ${size.name}`] = layers;
-    assert.ok(layers.length <= 6, `${layers.length} backdrop-filter layers in the chat pane (limit 6): ${layers.join(", ")}`);
+    assert.ok(layers.length <= 4, `${layers.length} backdrop-filter layers in the chat pane (limit 4): ${layers.join(", ")}`);
     const hit = await page.evaluate(() => {
       const pill = document.querySelector(".jump-latest"); const r = pill.getBoundingClientRect();
       const at = (x, y) => { const el = document.elementFromPoint(x, y); return Boolean(el && pill.contains(el)); };
-      return { centre: at(r.left + r.width / 2, r.top + r.height / 2), inside: [[8, 8], [r.width - 8, 8], [8, r.height - 8], [r.width - 8, r.height - 8]].map(([dx, dy]) => at(r.left + dx, r.top + dy)), within: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, text: pill.textContent };
+      return { centre: at(r.left + r.width / 2, r.top + r.height / 2), inside: [[8, 8], [r.width - 8, 8], [8, r.height - 8], [r.width - 8, r.height - 8]].map(([dx, dy]) => at(r.left + dx, r.top + dy)), within: r.left >= 0 && r.right <= innerWidth && r.top >= 0 && r.bottom <= innerHeight, gap: document.querySelector(".composer .composer-row").getBoundingClientRect().top - r.bottom, text: pill.textContent };
     });
     report[`pill ${size.name}`] = hit;
     assert.ok(hit.centre, "the pill is not the topmost element at its centre (elementFromPoint)");
     assert.ok(hit.inside.every(Boolean), "part of the pill is covered");
+    assert.ok(Math.abs(hit.gap - 8) <= 1, `the pill sits ${hit.gap}px above the composer field (want 8)`);
     assert.ok(hit.within, "the pill is not fully inside the viewport");
     await page.screenshot({ path: process.env.LIVE_FIXES_SHOTS ? `${process.env.LIVE_FIXES_SHOTS}/pill-${size.name}.png` : undefined });
     await page.locator(".jump-latest").click();
@@ -88,23 +88,23 @@ for (const size of sizes) {
   });
 }
 
-await check("both edges of the message pane are ProgressiveBlur bands (owner 2026-11-16); the pane itself is not masked", async () => {
+await check("only the top edge of the message pane blurs; the composer field keeps its frosted glass (owner 2026-11-30); the pane itself is not masked", async () => {
   const { page, context } = await fixture.open({ viewport: { width: 1440, height: 1028 } });
   const info = await page.evaluate(() => {
     const scroll = getComputedStyle(document.querySelector(".message-scroll"));
     const band = edge => { const el = document.querySelector(`.chat-pane > .tb-pblur--${edge}`); if (!el) return null; const r = el.getBoundingClientRect(); const cs = getComputedStyle(el), before = getComputedStyle(el, "::before"), after = getComputedStyle(el, "::after"); const blur = c => parseFloat((c.backdropFilter || c.webkitBackdropFilter || "").replace(/.*blur\(([\d.]+)px\).*/, "$1")) || 0; return { z: cs.zIndex, pointer: cs.pointerEvents, blurs: [blur(before), blur(after)], masks: [before, after].map(c => c.maskImage || c.webkitMaskImage || "none"), top: r.top, bottom: r.bottom, height: r.height }; };
     const composer = document.querySelector(".composer").getBoundingClientRect(), pane = document.querySelector(".chat-pane").getBoundingClientRect();
-    return { top: band("top"), bottom: band("bottom"), mask: scroll.maskImage || scroll.webkitMaskImage || "none", composerTop: composer.top, paneBottom: pane.bottom, veil: getComputedStyle(document.querySelector(".composer"), "::before").content, ground: Boolean(document.querySelector(".chat-pane > .tb-dots.tb-ground")) };
+    return { top: band("top"), bottom: band("bottom"), field: (cs => cs.backdropFilter || cs.webkitBackdropFilter || "none")(getComputedStyle(document.querySelector(".composer .composer-row"))), mask: scroll.maskImage || scroll.webkitMaskImage || "none", composerTop: composer.top, paneBottom: pane.bottom, veil: getComputedStyle(document.querySelector(".composer"), "::before").content, ground: Boolean(document.querySelector(".chat-pane > .tb-dots.tb-ground")) };
   });
   report.edges = info;
-  for (const edge of ["top", "bottom"]) {
+  for (const edge of ["top"]) {
     assert.ok(info[edge], `the ${edge} band is rendered`);
     assert.ok(info[edge].blurs.every(blur => blur > 0) && info[edge].blurs[1] > info[edge].blurs[0], `the ${edge} band has two strengthening blur layers`);
     assert.ok(info[edge].masks.every(mask => /gradient/.test(mask)), `the ${edge} band fades out through gradient masks`);
     assert.equal(info[edge].pointer, "none", `the ${edge} band never takes the pointer`);
   }
-  assert.ok(info.bottom.top <= info.composerTop, "the bottom band reaches up over the composer's top edge");
-  assert.ok(Math.abs(info.bottom.bottom - info.paneBottom) <= 1, "the bottom band sits on the pane's bottom edge");
+  assert.equal(info.bottom, null, "there is no bottom band");
+  assert.match(info.field, /blur\(/, "the composer field keeps its frosted glass");
   assert.equal(info.mask, "none", "the message pane has no mask");
   assert.ok(info.veil === "none" || info.veil === "normal", `no veil pseudo-element on the composer (${info.veil})`);
   assert.ok(info.ground, "the dot ground is its own layer in the pane");
@@ -164,8 +164,8 @@ await check("the top band is see-through frosted glass: content runs under the h
 });
 
 await check("scrolling under the blur stays inside the frame budget", async () => {
-  // "off" is the pane without its two bands, the composer field on its own frosted glass.
-  const OFF = ".tb-pblur{display:none!important}.composer-row{-webkit-backdrop-filter:var(--glass-blur)!important;backdrop-filter:var(--glass-blur)!important}";
+  // "off" is the pane without its top band, the composer field on its own frosted glass.
+  const OFF = ".tb-pblur{display:none!important}";
   const once = async hide => {
     const { page, context } = await fixture.open({ viewport: { width: 1180, height: 820 } });
     if (hide) await page.addStyleTag({ content: OFF });
