@@ -108,8 +108,8 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
     if (path === "/api/mail-drafts") return json({ drafts: [] });
     return json({});
   });
-  // holdChunk delays the drag library's chunk, so a test can act while the rows are still the plain ones.
-  if (holdChunk) await page.route(/SortableList-[\w-]+\.js/, async route => { await sleep(holdChunk); await route.continue(); });
+  // holdChunk delays the drag engine's chunk, so a test can act while nothing listens yet.
+  if (holdChunk) await page.route(/sidebarDndEngine-[\w-]+\.js/, async route => { await sleep(holdChunk); await route.continue(); });
   await page.goto(origin + "/");
   await page.locator(".conversation-row").first().waitFor();
   if (holdChunk) return { page, context, errors, puts, layout };
@@ -143,6 +143,22 @@ const paneAttr = (page, name) => page.evaluate(attr => document.querySelector("[
 const dropZoneVisible = page => page.locator(".pin-frame-hint").isVisible();
 const live = page => page.locator(".contact-section [role=status]").innerText();
 const settled = async page => { await page.waitForFunction(() => !document.querySelector(".is-dnd-dragging") && !document.querySelector("[data-dnd-dropzone][data-dnd]"), null, { timeout: 4000 }); await sleep(350); };
+
+/** Adds window.__eachFrame(read): `read` runs once per frame after every frame callback and the layout, before the paint (a ResizeObserver on a probe
+ *  that changes size each frame), until the returned function is called. A message or timer after the frame can see an event the frame has not drawn yet. */
+const frameReader = page => page.evaluate(() => {
+  window.__eachFrame = read => {
+    const probe = document.createElement("div");
+    probe.style.cssText = "position:fixed;left:0;top:0;width:1px;height:1px;visibility:hidden;contain:strict";
+    document.body.append(probe);
+    let on = true, width = 1;
+    const observer = new ResizeObserver(() => { if (on) read(); });
+    observer.observe(probe);
+    const tick = () => { if (!on) return; probe.style.width = `${width = 3 - width}px`; requestAnimationFrame(tick); };
+    requestAnimationFrame(tick);
+    return () => { on = false; observer.disconnect(); probe.remove(); };
+  };
+});
 
 /** Samples the rect of [data-dnd-id=id] (and the running animations on it) every animation frame; call before the pointer is released. */
 const sampleStart = (page, id) => page.evaluate(sampleId => {
@@ -500,11 +516,15 @@ await check("a drop does not flash: rows keep their size, opacity and cat, and t
   // Unpin the first pinned row: it becomes a list row, and the pinned rows under it close the gap.
   const tile = await centre(tileFor(page, "Cat 05"));
   const below = await centre(rowFor(page, "Cat 04"));
+  // Recorded from before the press: the pinned rows close the gap while the row is held outside the dock, so the drop itself moves none of them.
+  // (Until the drop the pointer moves the dragged row: its size, opacity and cat are checked, its steps are not.)
+  await watchRows(page); await sleep(80);
   await dragTo(page, tile, { x: below.x, y: below.y + 10 }, { hold: true });
   await sleep(250);
-  await watchRows(page); await sleep(80); await page.mouse.up(); await sleep(600);
+  const dropAt = await page.evaluate(() => window.__rows.length);
+  await page.mouse.up(); await sleep(600);
   const frames = await stopRows(page);
-  assertNoFlash(frames, "unpin");
+  assertNoFlash(frames.map((rows, i) => i < dropAt ? rows.map(row => row.id === "dm_05" ? { ...row, animating: true } : row) : rows), "unpin");
   // The pinned row under the unpinned one glides up: it passes through places between its old and new slot.
   const ys = frames.map(rows => rows.find(row => row.id === "dm_07")?.y).filter(y => y !== undefined);
   const [start, end] = [ys[0], ys.at(-1)];
@@ -552,16 +572,12 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   // Drag the last pinned row to the top. From the frame it is lifted, it is where the pointer carries it: no frame leaves it behind or ahead.
   const from = await centre(tileFor(page, "Cat 06"));
   const first = await centre(tileFor(page, "Cat 01"));
+  await frameReader(page);
   await page.evaluate(({ y }) => {
-    window.__pick = { frames: [], py: y, on: true };
+    window.__pick = { frames: [], py: y };
     window.addEventListener("mousemove", event => { window.__pick.py = event.clientY; }, true);
     const el = () => document.querySelector('[data-dnd-id="dm_06"]');
-    const tick = () => {
-      // Read after this frame's callbacks ran: what is on screen, not what was there before the frame's updates.
-      setTimeout(() => { const r = el()?.getBoundingClientRect(); if (r) window.__pick.frames.push({ cy: r.top + r.height / 2, h: r.height, py: window.__pick.py }); }, 0);
-      if (window.__pick.on) requestAnimationFrame(tick);
-    };
-    requestAnimationFrame(tick);
+    window.__pick.stop = window.__eachFrame(() => { const r = el()?.getBoundingClientRect(); if (r) window.__pick.frames.push({ cy: r.top + r.height / 2, h: r.height, py: window.__pick.py }); });
     window.__rowRenders.on = true;
   }, { y: from.y });
   await page.mouse.move(from.x, from.y);
@@ -571,7 +587,7 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   for (let i = 0; i < 12; i++) { y -= 2; await page.mouse.move(from.x, y); await animationFrames(); }
   for (let i = 1; i <= 20; i++) { await page.mouse.move(from.x, y + (first.y - 4 - y) * i / 20); await animationFrames(); }
   await sleep(250);
-  const pick = await page.evaluate(() => { window.__pick.on = false; return window.__pick.frames; });
+  const pick = await page.evaluate(() => { window.__pick.stop(); return window.__pick.frames; });
   const base = pick[0];
   const lifted = pick.findIndex(f => f.h / base.h > 1.01);
   assert.ok(lifted > 0, "the row was lifted");
@@ -600,6 +616,86 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   assert.ok((await pinnedNames(page)).includes("Cat 03"), "Cat 03 is pinned");
   const pinned = await page.evaluate(() => Object.keys(window.__rowRenders.ids));
   assert.deepEqual(listRows(pinned).filter(id => id !== "dm_03"), [], `list rows rendered while pinning: ${listRows(pinned).filter(id => id !== "dm_03")}`);
+  await context.close();
+});
+
+await check("a refresh in the middle of a drag or a drop moves nothing: the row stays under the pointer, the rows glide once", async () => {
+  const { page, context } = await open();
+  for (const name of ["Cat 01", "Cat 04", "Cat 06"]) await pinBy(page, name);
+  await frameReader(page);
+  const refresh = () => page.evaluate(() => { window.dispatchEvent(new Event("focus")); });
+  // Per frame and row: the painted place, the slot under its transform, and the transform animations on it (with their first keyframe).
+  const watch = () => page.evaluate(() => {
+    const seen = new WeakMap(); let count = 0;
+    const ty = value => !value || value === "none" ? 0 : new DOMMatrixReadOnly(value).m42;
+    const run = window.__w = { frames: [], py: 0 };
+    window.addEventListener("pointermove", event => { run.py = event.clientY; }, true);
+    run.stop = window.__eachFrame(() => {
+      const box = document.querySelector(".contact-section").getBoundingClientRect(), rows = {};
+      for (const el of document.querySelectorAll(".contact-section [data-dnd-id]")) {
+        const r = el.getBoundingClientRect();
+        if (r.bottom < box.top || r.top > box.bottom) continue;
+        const shift = ty(getComputedStyle(el).transform), centre = r.top + r.height / 2;
+        const moves = el.getAnimations().filter(a => a.playState === "running" && a.effect.getKeyframes().some(k => "transform" in k)).map(a => {
+          if (!seen.has(a)) seen.set(a, ++count);
+          return { id: seen.get(a), from: ty(a.effect.getKeyframes()[0].transform), to: ty(a.effect.getKeyframes().at(-1).transform), t: Number(a.currentTime), d: Number(a.effect.getComputedTiming().duration) };
+        });
+        rows[el.dataset.dndId] = { y: centre, slot: centre - shift, shift, moves, held: el.classList.contains("is-dnd-dragging") && !el.classList.contains("is-dnd-settling") };
+      }
+      run.frames.push({ t: performance.now(), py: run.py, rows });
+    });
+  });
+  // A step: an unanimated move, a layout shift under a running animation, or an animation that does not start where the row was.
+  // Where two moves meet on one row (a retarget, a glide added to a transition), the row may go no further in the frame than both carry it.
+  const steps = frames => {
+    const bad = [];
+    for (let i = 1; i < frames.length; i++) for (const [id, now] of Object.entries(frames[i].rows)) {
+      const before = frames[i - 1].rows[id];
+      if (!before || now.held) continue;
+      const fresh = now.moves.filter(move => !before.moves.some(old => old.id === move.id)), last = before.moves.at(-1);
+      const step = fresh.length ? now.slot + fresh.at(-1).from - before.y : now.moves.length ? now.slot - before.slot : now.y - before.y;
+      const moves = [...before.moves, ...fresh];
+      if (moves.length > 1) {
+        const reach = moves.reduce((sum, move) => sum + Math.abs(move.to - move.from) * easeProgress((frames[i].t - frames[i - 1].t) / move.d), 2);
+        if (Math.abs(now.y - before.y) > reach) bad.push(`${id} ${(now.y - before.y).toFixed(1)} px at frame ${i} of ${frames.length} (${reach.toFixed(1)} allowed)`);
+        continue;
+      }
+      const ended = !now.moves.length && last && last.t + frames[i].t - frames[i - 1].t >= last.d - 1 && Math.abs(Math.abs(step) - Math.abs(before.shift)) < 2;
+      if (Math.abs(step) > 2 && !ended) bad.push(`${id} ${step.toFixed(1)} px at frame ${i} of ${frames.length}`);
+    }
+    return bad;
+  };
+  for (const [what, pick, target] of [["list row", () => rowFor(page, "Cat 03"), () => rowFor(page, "Cat 05")], ["pin", () => rowFor(page, "Cat 03"), () => page.locator(".pin-frame")], ["reorder", () => tileFor(page, "Cat 03"), () => tileFor(page, "Cat 01")], ["unpin", () => tileFor(page, "Cat 04"), () => rowFor(page, "Cat 05")]]) {
+    const from = await centre(pick()), id = await pick().getAttribute("data-dnd-id");
+    await page.mouse.move(from.x, from.y);
+    await watch();
+    await page.mouse.down();
+    for (let i = 1; i <= 6; i++) { await page.mouse.move(from.x, from.y + i * 2); await sleep(16); if (i === 4) await refresh(); }
+    const to = await centre(target());
+    for (let i = 1; i <= 14; i++) { await page.mouse.move(from.x, from.y + 12 + (to.y - from.y - 12) * i / 14); await sleep(16); }
+    await sleep(250);
+    await refresh();
+    await sleep(120);
+    await page.mouse.up();
+    for (let i = 0; i < 3; i++) { await sleep(50); await refresh(); }
+    await settled(page);
+    await refresh();
+    await sleep(400);
+    const frames = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+    const off = frames.filter(frame => frame.rows[id]?.held).map(frame => Math.abs(frame.rows[id].y - frame.py));
+    assert.ok(off.length > 5, `${what}: the row was lifted`);
+    assert.ok(Math.max(...off) <= 2, `${what}: the held row is under the pointer in every frame (${Math.max(...off).toFixed(1)} px off)`);
+    assert.deepEqual(steps(frames), [], `${what}: no row steps`);
+  }
+  // A scroll is not a move: the next render plays nothing.
+  await page.evaluate(() => { document.querySelector(".contact-section").scrollTop = 400; });
+  await sleep(100);
+  await watch();
+  await refresh();
+  await sleep(500);
+  const still = await page.evaluate(() => { window.__w.stop(); return window.__w.frames; });
+  assert.ok(still.length > 5, "frames were sampled after the scroll");
+  assert.deepEqual(still.flatMap(frame => Object.values(frame.rows).flatMap(row => row.moves)), [], "a render after a scroll animates no row");
   await context.close();
 });
 
@@ -807,8 +903,7 @@ for (const rate of engine === "chromium" ? [1, 4] : []) await check(`frame timin
   // Frame intervals (stalls, p95, dropped frames, long tasks) are printed above for a person to read but not asserted: they read the
   // wall clock, so they fail when anything else runs on the machine (main and a quiet laptop disagreed; 2026-11-26, owner rule on flaky
   // tests). What stays is CPU time, which a busy machine does not change: script and layouts per frame over the idle page's.
-  // 0.75 ms per frame per CPU step over idle: dnd-kit measured +0.34 to +0.63 at 1x and +1.0 to +1.7 at 4x (2026-11-19).
-  // The hand-rolled engine this replaced was judged only by script < 4 ms per frame.
+  // 0.75 ms per frame per CPU step over idle is the limit set for dnd-kit (2026-11-19); the engine is held to the same one.
   assert.ok(median.scriptDelta <= 0.75 * rate, `a drag adds ${median.scriptDelta.toFixed(2)} ms of script per frame to the idle ${median.idleScript.toFixed(2)}`);
   assert.ok(median.layoutsDelta <= 1.5, `a drag adds at most a layout or so per frame to the idle ${median.idleLayouts.toFixed(2)} (got +${median.layoutsDelta.toFixed(2)})`);
 });
