@@ -253,7 +253,7 @@ const watchMoves = page => page.evaluate(() => {
       });
       rows[el.dataset.dndId] = { y: centre, slot: centre - shift, shift, moves, held: el.hasAttribute("data-dnd-dragging") && !el.hasAttribute("data-dnd-settling") };
     }
-    run.frames.push({ t: performance.now(), py: run.py, rows, mixed: mixed() });
+    run.frames.push({ t: document.timeline.currentTime, py: run.py, rows, mixed: mixed() });
   });
 });
 // A step: an unanimated move, a layout shift under a running animation, or an animation that does not start where the row was.
@@ -318,6 +318,10 @@ await check("dragging a row lifts it, but the list stays in recency order: nothi
   await sleep(300);
   const moved = await page.evaluate(() => [...document.querySelectorAll(".conversation-row:not([data-dnd-dragging])")].slice(0, 4).map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
   assert.ok(moved.every(y => Math.abs(y) < 1.5), `rows do not glide aside for a drag inside the list: ${moved}`);
+  // The held row is over the selected one, which keeps its fill (the rows around a drag do not light up, but it is not emptied either).
+  const under = await page.evaluate(() => { const el = document.querySelector(".conversation-row.is-active"); return { hover: el.matches(":hover"), fill: getComputedStyle(el).backgroundColor }; });
+  assert.ok(under.hover, "the pointer is over the selected row");
+  assert.ok(!/rgba\(.*, 0\)|transparent/.test(under.fill), `the selected row keeps its fill under a drag (${under.fill})`);
   if (shots) await page.screenshot({ path: join(shots, "drag-reorder.png") });
   await page.mouse.up();
   await settled(page);

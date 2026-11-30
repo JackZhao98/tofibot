@@ -19,7 +19,7 @@ html[data-desktop="darwin"][data-window-focused="false"] .tb-srow.is-active { ba
 /* Repeated on purpose: it is opaque over the selected row's fill too (translucent in the Mac app), or names show through it. */
 .tb-srow[data-dnd-dragging][data-dnd-dragging][data-dnd-dragging][data-dnd-dragging] { background: var(--surface); box-shadow: var(--shadow); }
 .tb-srow[data-dnd-dragging][data-dnd-dragging][data-dnd-dragging][data-dnd-dragging][data-dnd-settling] { box-shadow: 0 0 0 transparent; }
-.tb-srow[data-dnd-live]:not([data-dnd-dragging]):hover { background: transparent; }
+.tb-srow[data-dnd-live]:not([data-dnd-dragging], .is-active):hover { background: transparent; }
 /* Lead only, for the collapsed rail (72 px, from tablet width up): the name is the hint and one status sits on the lead's corner. */
 @media (min-width: 768px) {
   .tb-srow--lead { position: relative; width: 52px; height: 48px; min-height: 0; padding: 0; gap: 0; justify-content: center; }
