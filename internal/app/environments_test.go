@@ -291,7 +291,8 @@ func TestTheE2BChoiceSurvivesARestart(t *testing.T) {
 		t.Fatal(err)
 	}
 	providerRequest(t, s, http.MethodPut, "/api/environments/e2b", `{"api_key":"`+testE2BKey+`"}`)
-	envWait(t, "the E2B computer to attach", s.botComputerIsE2B)
+	// The computer attaches just before the choice is saved, so wait for both before the restart.
+	envWait(t, "the E2B choice to be saved", func() bool { return s.botComputerIsE2B() && s.botComputerChoice() == envKindE2B })
 	s.Close()
 
 	s2, err := NewServer(Config{DataDir: dir})

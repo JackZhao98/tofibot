@@ -63,13 +63,13 @@ case $arch in
     base_args=(--build-arg COMPUTER_BASE=mirror.gcr.io/library/debian:trixie-slim)
     ;;
 esac
-curl --retry 3 -fsSL "https://github.com/firecracker-microvm/firecracker/releases/download/$firecracker_version/firecracker-$firecracker_version-$arch.tgz" -o "$scratch/firecracker.tgz"
+curl --retry 5 --retry-all-errors -fsSL "https://github.com/firecracker-microvm/firecracker/releases/download/$firecracker_version/firecracker-$firecracker_version-$arch.tgz" -o "$scratch/firecracker.tgz"
 echo "$firecracker_sha  $scratch/firecracker.tgz" | sha256sum --check
 tar -xzf "$scratch/firecracker.tgz" -C "$scratch"
 install -m 755 "$scratch/release-$firecracker_version-$arch/firecracker-$firecracker_version-$arch" "$build_dir/bin/firecracker"
 install -m 755 "$scratch/release-$firecracker_version-$arch/jailer-$firecracker_version-$arch" "$build_dir/bin/jailer"
-curl --retry 3 -fsSL "https://s3.amazonaws.com/spec.ccfc.min/$kernel_key" -o "$build_dir/vmlinux"
-curl --retry 3 -fsSL "https://s3.amazonaws.com/spec.ccfc.min/$kernel_key.config" -o "$info_dir/kernel.config"
+curl --retry 5 --retry-all-errors -fsSL "https://s3.amazonaws.com/spec.ccfc.min/$kernel_key" -o "$build_dir/vmlinux"
+curl --retry 5 --retry-all-errors -fsSL "https://s3.amazonaws.com/spec.ccfc.min/$kernel_key.config" -o "$info_dir/kernel.config"
 docker build --pull ${base_args[@]+"${base_args[@]}"} -t "tofi-computer:$(basename "$release_dir")" "$source_dir"
 container_id=$(docker create "tofi-computer:$(basename "$release_dir")")
 mkdir "$scratch/rootfs"
