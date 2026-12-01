@@ -9,6 +9,7 @@ import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { build } from "vite";
 import react from "@vitejs/plugin-react";
+import { cssLayerOrderPlugin } from "../../cssLayerOrderPlugin.ts";
 
 export async function createFixture({ engineName = "chromium", throttle = 1 } = {}) {
 const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
@@ -17,7 +18,7 @@ const THROTTLE = throttle;
 const ui = dirname(dirname(dirname(fileURLToPath(import.meta.url))));
 // Frame budgets only mean something against the production bundle: React's development build alone stalls a frame for 150 ms.
 const outDir = mkdtempSync(join(tmpdir(), "tofi-fixture-"));
-await build({ configFile: false, root: ui, plugins: [react()], build: { outDir, emptyOutDir: true }, logLevel: "error" });
+await build({ configFile: false, root: ui, plugins: [react(), cssLayerOrderPlugin()], build: { outDir, emptyOutDir: true }, logLevel: "error" });
 const mime = { ".js": "text/javascript", ".css": "text/css", ".html": "text/html", ".svg": "image/svg+xml", ".json": "application/json", ".woff2": "font/woff2", ".png": "image/png" };
 const server = http.createServer((req, res) => {
   let file = join(outDir, new URL(req.url, "http://x").pathname);
