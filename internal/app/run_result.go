@@ -25,7 +25,7 @@ const (
 	sayFollowUpsDescription = "With purpose answer, when the answer finishes a task: one to three next steps that follow from what this run found or left open, each written in the person's voice as the message they would type to you, so they can send it as it stands. Each is specific to this result and is work you can do. They show as buttons under the reply. Leave it out of conversation, acknowledgements, and when no step you can name would help."
 
 	// sayResultFieldsLine names the optional answer fields at the point of decision.
-	sayResultFieldsLine = " When the answer finishes a task, give follow_ups: the next steps that follow from this run; give facts when the run found figures or named results the person asked for. Next steps you would offer go in follow_ups, never in the reply text. Conversational replies carry neither."
+	sayResultFieldsLine = " When a task is finished, next steps go in follow_ups, not in the reply; figures or named results found go in facts. Conversation carries neither."
 )
 
 // ResultFact is one labelled key fact of a finished run.
