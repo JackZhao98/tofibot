@@ -1816,7 +1816,17 @@
     "bot_label": "Freigabemodus für {{name}}",
     "reviewer_title": "Modell für automatische Prüfung",
     "reviewer_label": "Prüfmodell",
-    "reviewer_description": "Prüft Tool-Aufrufe für Bots im Modus „Auto“. Es ist auch das Hintergrundmodell, das leichte Aufgaben wie das Routing übernimmt."
+    "reviewer_description": "Prüft Tool-Aufrufe für Bots im Modus „Auto“. Es ist auch das Hintergrundmodell, das leichte Aufgaben wie das Routing übernimmt.",
+    "autoallow": {
+      "label": "Wie viel automatisch erlauben",
+      "description": "Wie weit Aufrufe, die die Prüfung außerhalb Ihrer Anfrage sieht, selbst laufen dürfen. Gilt im Automatikmodus.",
+      "cautious": "Vorsichtig",
+      "balanced": "Ausgewogen",
+      "hands_off": "Freie Hand",
+      "cautious_hint": "Jeder solche Aufruf fragt auf einer vollständigen Freigabekarte.",
+      "balanced_hint": "Aufrufe mit geringer Wirkung, die sich umkehren lassen, fragen in einer Zeile. Aufrufe nach außen, nicht umkehrbare oder kostenpflichtige fragen auf einer vollständigen Karte.",
+      "hands_off_hint": "Aufrufe mit geringer Wirkung, die sich umkehren lassen, laufen ohne Rückfrage. Aufrufe nach außen, nicht umkehrbare oder kostenpflichtige fragen weiterhin auf einer vollständigen Karte."
+    }
   },
   "changes": {
     "title": "Änderungen durch Bots",

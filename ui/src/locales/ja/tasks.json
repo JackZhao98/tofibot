@@ -695,5 +695,16 @@
       "skipped": "スキップ",
       "blocked": "ブロック中"
     }
+  },
+  "tier": {
+    "allow": "許可",
+    "not_now": "今はしない",
+    "outward": "ワークスペースの外に出ます",
+    "recipient": "宛先",
+    "amount": "金額",
+    "affects": "影響範囲",
+    "reversible": "元に戻せる",
+    "reversible_yes": "はい",
+    "reversible_no": "いいえ（元に戻せません）"
   }
 }

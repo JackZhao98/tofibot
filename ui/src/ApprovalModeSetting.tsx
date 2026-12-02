@@ -13,6 +13,8 @@ import {Button} from "./ds/Button/Button";
 import "./approval-mode.css";
 import { Note } from "./ds/Notice/Notice";
 
+type AutoAllowLevel = "cautious" | "balanced" | "hands_off";
+const autoAllowLevels: readonly AutoAllowLevel[] = ["cautious", "balanced", "hands_off"];
 type Top = ApprovalChoice | "bot";
 const modeOf = (bot: Bot): ApprovalChoice => (bot.approval_mode === "auto" ? "auto" : "ask");
 
@@ -26,6 +28,7 @@ export function ApprovalModeSetting() {
   const active = useSettingsActive();
   const [bots, setBots] = useState<Bot[] | null>(null);
   const [account, setAccount] = useState<ReviewMode | null>(null);
+  const [level, setLevel] = useState<AutoAllowLevel | null>(null);
   const [unlocked, setUnlocked] = useState(false);
   const [busy, setBusy] = useState(false);
   const [savedTop, flashTop] = useSavedFlash();
@@ -37,8 +40,8 @@ export function ApprovalModeSetting() {
   useEffect(() => {
     if (!active || writing.current) return;
     const controller = new AbortController();
-    Promise.all([api.bots(false), request<{mode: ReviewMode}>("/api/auto-review-settings", {signal: controller.signal})])
-      .then(([found, settings]) => { setBots(found.bots.filter(bot => !bot.archived)); setAccount(settings.mode); setError(""); })
+    Promise.all([api.bots(false), request<{mode: ReviewMode; auto_allow_level?: AutoAllowLevel}>("/api/auto-review-settings", {signal: controller.signal})])
+      .then(([found, settings]) => { setBots(found.bots.filter(bot => !bot.archived)); setAccount(settings.mode); setLevel(settings.auto_allow_level ?? "balanced"); setError(""); })
       .catch(cause => { if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : t("action.save_failed")); });
     return () => controller.abort();
   }, [active, version, t]);
@@ -76,12 +79,20 @@ export function ApprovalModeSetting() {
       setBots(current => current && current.map(item => item.id === bot.id ? {...item, approval_mode: saved.approval_mode ?? next} : item));
     }, flashBots);
   };
+  const chooseLevel = (next: AutoAllowLevel) => {
+    if (busy || level === null || next === level) return;
+    void run(async () => {
+      await request("/api/auto-review-settings", {method: "PUT", body: JSON.stringify({auto_allow_level: next})});
+      setLevel(next);
+    }, flashTop);
+  };
   const options = (["auto", "ask"] as const).map(value => ({value, label: t(`approval.${value}`)}));
   const topOptions: {value: Top; label: string}[] = [...options, {value: "bot", label: t("approval.bot")}];
 
   return <div className="settings-stack">
     <SettingsCard>
       <SettingsRow label={t("approval.label")} control={bots === null ? <span className="muted">{t("action.loading_settings")}</span> : <><SavedNote show={savedTop}/><Segmented label={t("approval.label")} value={top} disabled={busy} options={topOptions} onChange={chooseTop}/></>}/>
+      {level !== null && <SettingsRow label={t("approval.autoallow.label")} description={t(`approval.autoallow.${level}_hint`)} control={<Segmented label={t("approval.autoallow.label")} value={level} disabled={busy} options={autoAllowLevels.map(value => ({value, label: t(`approval.autoallow.${value}`)}))} onChange={chooseLevel}/>}/>}
     </SettingsCard>
     {error && <Note tone="error" role="alert">{error}{bots === null && <Button variant="ghost" size="sm" onClick={() => setVersion(current => current + 1)}>{t("action.retry")}</Button>}</Note>}
     {bots !== null && <SettingsSection title={t("approval.bots_title")} hint={<SavedNote show={savedBots}/>} description={locked ? t("approval.bots_locked") : t("approval.bots_description")}>

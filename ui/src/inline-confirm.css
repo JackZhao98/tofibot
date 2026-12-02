@@ -1,0 +1,8 @@
+@layer legacy {
+.inline-confirm { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; max-width: var(--chat-max, 720px); margin: 8px 0; color: var(--ink-soft, var(--muted)); font: 400 14px/1.5 var(--font-body); }
+.inline-confirm-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--status-needs, var(--muted)); }
+.inline-confirm-summary { flex: 1 1 220px; min-width: 0; overflow-wrap: anywhere; }
+.inline-confirm-actions { display: inline-flex; gap: 6px; margin-left: auto; }
+.inline-confirm-error { flex-basis: 100%; margin: 0; color: var(--danger-text, var(--danger)); font-size: 13px; }
+@media (max-width: 560px) { .inline-confirm-actions { flex-basis: 100%; justify-content: flex-end; } .inline-confirm-actions .tb-btn { min-height: 44px; } }
+}

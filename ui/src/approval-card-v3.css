@@ -12,3 +12,6 @@
 /* Resolved: the folded rows take no grid gap, so the card is the title and its stamp. */
 .approval-card.tb-approval.is-resolved > .approval-fold { display: none; }
 }
+@layer legacy {
+.approval-card .approval-outward { margin: 0 0 6px; }
+}

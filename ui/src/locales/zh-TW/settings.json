@@ -1801,7 +1801,17 @@
     "bot_label": "{{name}} 的審批模式",
     "reviewer_title": "自動覆核模型",
     "reviewer_label": "覆核模型",
-    "reviewer_description": "負責覆核「自動」模式 Bot 的工具呼叫。它同時是背景模型，也承擔分流等輕量工作。"
+    "reviewer_description": "負責覆核「自動」模式 Bot 的工具呼叫。它同時是背景模型，也承擔分流等輕量工作。",
+    "autoallow": {
+      "label": "自動放行範圍",
+      "description": "複核判斷超出你請求範圍的呼叫，可以自行放行到什麼程度。僅在自動模式下生效。",
+      "cautious": "謹慎",
+      "balanced": "平衡",
+      "hands_off": "放手",
+      "cautious_hint": "這類呼叫一律用完整審批卡詢問。",
+      "balanced_hint": "低影響、可撤銷的呼叫以一行確認；對外、不可撤銷或涉及付費的呼叫以完整審批卡詢問。",
+      "hands_off_hint": "低影響、可撤銷的呼叫直接執行；對外、不可撤銷或涉及付費的呼叫仍以完整審批卡詢問。"
+    }
   },
   "changes": {
     "title": "Bot 所做的變更",

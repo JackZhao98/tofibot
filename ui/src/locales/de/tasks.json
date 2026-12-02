@@ -709,5 +709,16 @@
       "skipped": "Übersprungen",
       "blocked": "Blockiert"
     }
+  },
+  "tier": {
+    "allow": "Erlauben",
+    "not_now": "Jetzt nicht",
+    "outward": "Verlässt Ihren Arbeitsbereich",
+    "recipient": "Empfänger",
+    "amount": "Betrag",
+    "affects": "Betrifft",
+    "reversible": "Umkehrbar",
+    "reversible_yes": "Ja",
+    "reversible_no": "Nein, nicht rückgängig zu machen"
   }
 }
