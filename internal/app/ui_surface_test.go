@@ -10,7 +10,7 @@ func TestUISurfaceAcceptsEveryCatalogComponent(t *testing.T) {
 	spec := `{"title":"Synthetic","components":[
 	{"type":"table","columns":[{"label":"Name"},{"label":"Qty","align":"end"}],"rows":[["a",1],["b",2.5]]},
 	{"type":"key_value","items":[{"label":"k","value":"v"}]},
-	{"type":"choice","id":"c1","mode":"multi","options":[{"id":"x","label":"X"},{"id":"y","label":"Y","description":"d"}]},
+	{"type":"choice","id":"c1","mode":"multi","options":[{"id":"x","label":"X"},{"id":"y","label":"Y"}]},
 	{"type":"chart","kind":"line","series":[{"name":"s","points":[{"x":"1","y":2},{"x":"2","y":3}]}]},
 	{"type":"checklist","items":[{"label":"one","state":"done"},{"label":"two","state":"active"}]},
 	{"type":"comparison","options":[{"name":"A","recommended":true},{"name":"B"}],"rows":[{"label":"r","values":["1",2]}]}]}`

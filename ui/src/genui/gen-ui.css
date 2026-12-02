@@ -10,7 +10,6 @@
 .tb-gen-foot { display:flex; justify-content:flex-end; padding-top:var(--space-2); }
 /* table: the DS table without its own frame, flush with the card */
 .tb-gen-table { margin:0 calc(var(--space-4) * -1) calc(var(--space-4) * -1); }
-.tb-gen-table .tb-gen-caption { padding:var(--space-3) var(--space-4) 0; }
 .tb-gen-table .tb-table-wrap { border:0; border-radius:0; border-top:var(--border-1,1px) solid var(--line); }
 .tb-gen-table.is-open .tb-table-wrap { max-height:360px; overflow:auto; }
 .tb-gen-table td { max-width:28ch; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font-variant-numeric:tabular-nums; }
@@ -30,7 +29,6 @@
 .tb-gen-opt .tb-check { width:100%; }
 .tb-gen-opt-text { display:flex; flex-direction:column; gap:2px; min-width:0; }
 .tb-gen-opt-label { font:var(--type-row-title); color:var(--ink); }
-.tb-gen-opt-desc { font:var(--type-meta); color:var(--muted); }
 .tb-gen-radio { all:unset; box-sizing:border-box; flex:none; width:18px; height:18px; margin-top:1px; border:2px solid var(--edge); border-radius:50%; background:var(--surface); display:grid; place-items:center; cursor:pointer; }
 .tb-gen-radio:focus-visible { outline:var(--focus-width,2px) solid var(--focus); outline-offset:var(--focus-offset,2px); }
 .tb-gen-radio-dot { width:8px; height:8px; border-radius:50%; background:var(--ink); }

@@ -40,8 +40,7 @@ function GenTable({ block }: { block: Of<"table"> }) {
   });
   const data = rows.map((r, ri) => Object.fromEntries([["id", ri], ...r.map((c, i) => [String(i), typeof c === "number" ? c.toLocaleString() : cellText(c)])]));
   return <div className={`tb-gen-table${all ? " is-open" : ""}${columns.length > 3 ? " is-wide" : ""}`}>
-    {block.caption && <p className="tb-gen-caption">{block.caption}</p>}
-    <DataTable columns={columns} rows={data} label={block.caption || t("genui.table")} empty={t("genui.no_rows")} />
+    <DataTable columns={columns} rows={data} label={t("genui.table")} empty={t("genui.no_rows")} />
     {block.rows.length > FOLD_ROWS && <div className="tb-gen-foot"><Button variant="ghost" size="sm" aria-expanded={all} onClick={() => setAll(v => !v)}>{all ? t("genui.show_fewer") : t("genui.show_all", { count: block.rows.length })}</Button></div>}
   </div>;
 }
@@ -64,7 +63,7 @@ function GenChoice({ block, conversationId }: { block: Of<"choice">; conversatio
       setState("sent");
     } catch (cause) { setState(cause instanceof ApiError || cause instanceof Error ? "error" : "error"); }
   }
-  const label = (o: Of<"choice">["options"][number]) => <><span className="tb-gen-opt-label">{o.label}</span>{o.description && <span className="tb-gen-opt-desc">{o.description}</span>}</>;
+  const label = (o: Of<"choice">["options"][number]) => <span className="tb-gen-opt-label">{o.label}</span>;
   return <div className={`tb-gen-choice${done ? " is-done" : ""}`}>
     {block.prompt && <p className="tb-gen-prompt" id={`gen-${block.id}`}>{block.prompt}</p>}
     {block.mode === "single"
@@ -112,11 +111,11 @@ function GenComparison({ block }: { block: Of<"comparison"> }) {
   const recommended = <Tag className="tb-gen-rec">{t("genui.recommended")}</Tag>;
   if (narrow) {
     const tabs = block.options.map((o, i) => ({ value: String(i), label: o.name }));
-    return <div className="tb-gen-compare">{block.caption && <p className="tb-gen-caption">{block.caption}</p>}
-      <Tabs tabs={tabs} label={block.caption || t("genui.comparison")}>{v => { const i = Number(v); return <>{block.options[i]?.recommended && recommended}<dl className="tb-gen-kv">{block.rows.map((r, ri) => <div key={ri}><dt>{r.label}</dt><dd>{cellText(r.values[i])}</dd></div>)}</dl></>; }}</Tabs></div>;
+    return <div className="tb-gen-compare">
+      <Tabs tabs={tabs} label={t("genui.comparison")}>{v => { const i = Number(v); return <>{block.options[i]?.recommended && recommended}<dl className="tb-gen-kv">{block.rows.map((r, ri) => <div key={ri}><dt>{r.label}</dt><dd>{cellText(r.values[i])}</dd></div>)}</dl></>; }}</Tabs></div>;
   }
-  return <div className="tb-gen-compare">{block.caption && <p className="tb-gen-caption">{block.caption}</p>}
-    <div className="tb-gen-scroll" role="region" aria-label={block.caption || t("genui.comparison")} tabIndex={0}>
+  return <div className="tb-gen-compare">
+    <div className="tb-gen-scroll" role="region" aria-label={t("genui.comparison")} tabIndex={0}>
       <table className="tb-gen-cmp"><thead><tr><td />{block.options.map((o, i) => <th key={i} scope="col" className={o.recommended ? "is-rec" : undefined}>{o.recommended && recommended}<span>{o.name}</span></th>)}</tr></thead>
         <tbody>{block.rows.map((r, ri) => <tr key={ri}><th scope="row">{r.label}</th>{block.options.map((o, i) => <td key={i} className={o.recommended ? "is-rec" : undefined}>{cellText(r.values[i])}</td>)}</tr>)}</tbody></table>
     </div></div>;

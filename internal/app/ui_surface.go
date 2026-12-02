@@ -36,7 +36,6 @@ type uiSurface struct {
 
 type uiTable struct {
 	Type    string       `json:"type"`
-	Caption string       `json:"caption,omitempty"`
 	Columns []uiColumn   `json:"columns"`
 	Rows    [][]uiScalar `json:"rows"`
 }
@@ -90,9 +89,8 @@ type uiChoice struct {
 	SubmitLabel string     `json:"submit_label,omitempty"`
 }
 type uiOption struct {
-	ID          string `json:"id"`
-	Label       string `json:"label"`
-	Description string `json:"description,omitempty"`
+	ID    string `json:"id"`
+	Label string `json:"label"`
 }
 
 type uiChart struct {
@@ -125,7 +123,6 @@ type uiCheckItem struct {
 
 type uiComparison struct {
 	Type    string      `json:"type"`
-	Caption string      `json:"caption,omitempty"`
 	Options []uiCompOpt `json:"options"`
 	Rows    []uiCompRow `json:"rows"`
 }
@@ -222,9 +219,6 @@ func normalizeUIBlock(kind string, raw []byte, text *strings.Builder, choiceIDs 
 		if len(b.Columns) == 0 || len(b.Columns) > uiMaxColumns || len(b.Rows) > uiMaxRows {
 			return nil, fmt.Errorf("a table holds 1 to %d columns and at most %d rows", uiMaxColumns, uiMaxRows)
 		}
-		if err := uiText("caption", b.Caption, false); err != nil {
-			return nil, err
-		}
 		heads := make([]string, len(b.Columns))
 		for i, c := range b.Columns {
 			if err := uiText("column label", c.Label, true); err != nil {
@@ -300,9 +294,6 @@ func normalizeUIBlock(kind string, raw []byte, text *strings.Builder, choiceIDs 
 			if err := uiText("option label", o.Label, true); err != nil {
 				return nil, err
 			}
-			if err := uiText("option description", o.Description, false); err != nil {
-				return nil, err
-			}
 			text.WriteString("- " + o.ID + ": " + o.Label + "\n")
 		}
 		return b, nil
@@ -372,9 +363,6 @@ func normalizeUIBlock(kind string, raw []byte, text *strings.Builder, choiceIDs 
 		if len(b.Options) < 2 || len(b.Options) > 5 || len(b.Rows) == 0 || len(b.Rows) > uiMaxRows {
 			return nil, fmt.Errorf("a comparison holds 2 to 5 options and 1 to %d rows", uiMaxRows)
 		}
-		if err := uiText("caption", b.Caption, false); err != nil {
-			return nil, err
-		}
 		names := make([]string, len(b.Options))
 		for i, o := range b.Options {
 			if err := uiText("option name", o.Name, true); err != nil {
@@ -407,12 +395,12 @@ func normalizeUIBlock(kind string, raw []byte, text *strings.Builder, choiceIDs 
 const showUIDescription = "Show structured information to the human as a card built from a fixed catalog of components: table, key_value, choice, chart, checklist, comparison. The client renders it; you never write markup, and the shape of spec is in its parameter description. Use it when a table, chart, checklist or comparison reads better than prose, or when the person should pick from options. Display-only except choice: the selection stays on the person's screen until they press submit, then arrives as their next message. This call does not wait for it, so finish your turn after showing a choice. Do not repeat the card content in prose."
 
 const showUISpecDescription = "{title?, components:[1 to 8 objects, each with a type]}. " +
-	"table {columns:[{label,align?:start|end}], rows:[[cell,...]], caption?}; " +
+	"table {columns:[{label,align?:start|end}], rows:[[cell,...]]}; " +
 	"key_value {items:[{label,value}]}; " +
-	"choice {id, mode:single|multi, prompt?, options:[{id,label,description?}], submit_label?}; " +
+	"choice {id, mode:single|multi, prompt?, options:[{id,label}], submit_label?}; " +
 	"chart {kind:line|bar, title?, x_label?, y_label?, series:[{name, points:[{x:text, y:number}]}]}; " +
 	"checklist {title?, items:[{label, state:done|active|pending, note?}]}; " +
-	"comparison {caption?, options:[{name, recommended?}], rows:[{label, values:[cell,...]}]}. Cells are text or numbers. Unknown types or properties are rejected."
+	"comparison {options:[{name, recommended?}], rows:[{label, values:[cell,...]}]}. Cells are text or numbers. Unknown types or properties are rejected."
 
 func (s *Server) uiSurfaceTools(c Conversation, r Run) []Tool {
 	return []Tool{{Name: "show_ui", Description: showUIDescription, Parameters: objectSchema(map[string]any{

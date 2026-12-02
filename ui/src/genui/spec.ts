@@ -2,12 +2,12 @@
  *  narrows defensively because a stored surface may come from an older or newer server. */
 export type Cell = string | number | null;
 export type GenComponent =
-  | { type: "table"; caption?: string; columns: { label: string; align?: "start" | "end" }[]; rows: Cell[][] }
+  | { type: "table"; columns: { label: string; align?: "start" | "end" }[]; rows: Cell[][] }
   | { type: "key_value"; items: { label: string; value: string }[] }
-  | { type: "choice"; id: string; prompt?: string; mode: "single" | "multi"; options: { id: string; label: string; description?: string }[]; submit_label?: string }
+  | { type: "choice"; id: string; prompt?: string; mode: "single" | "multi"; options: { id: string; label: string }[]; submit_label?: string }
   | { type: "chart"; kind: "line" | "bar"; title?: string; x_label?: string; y_label?: string; series: { name: string; points: { x: string; y: number }[] }[] }
   | { type: "checklist"; title?: string; items: { label: string; state: "done" | "active" | "pending"; note?: string }[] }
-  | { type: "comparison"; caption?: string; options: { name: string; recommended?: boolean }[]; rows: { label: string; values: Cell[] }[] };
+  | { type: "comparison"; options: { name: string; recommended?: boolean }[]; rows: { label: string; values: Cell[] }[] };
 export type GenSpec = { title?: string; components: GenComponent[] };
 
 export const cellText = (cell: Cell | undefined): string => cell == null ? "" : String(cell);
