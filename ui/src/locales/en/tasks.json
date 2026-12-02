@@ -709,5 +709,16 @@
       "skipped": "Skipped",
       "blocked": "Blocked"
     }
+  },
+  "tier": {
+    "allow": "Allow",
+    "not_now": "Not now",
+    "outward": "Leaves your workspace",
+    "recipient": "Recipient",
+    "amount": "Amount",
+    "affects": "Affects",
+    "reversible": "Reversible",
+    "reversible_yes": "Yes",
+    "reversible_no": "No, it can't be undone"
   }
 }

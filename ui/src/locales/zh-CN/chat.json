@@ -474,7 +474,10 @@
     "backup_reason_interrupted": "备份期间服务器重启，因此没有生成还原点。",
     "backup_reason_object_damaged": "已存储的备份对象已损坏。",
     "backup_reason_object_missing": "已存储的备份对象缺失。",
-    "backup_reason_generic": "原因请在“备份”卡片中查看。"
+    "backup_reason_generic": "原因请在“备份”卡片中查看。",
+    "outcome_done": "完成",
+    "outcome_failed": "失败",
+    "failed_body": "运行在完成前中止"
   },
   "onboarding": {
     "greeting_setup": "正在准备一切…",
@@ -917,5 +920,13 @@
         "message": "告诉我一个日文名字怎么念，先问我名字是什么。"
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "完成",
+      "needs_you": "待确认"
+    },
+    "next_title": "下一步",
+    "facts_label": "关键数据"
   }
 }

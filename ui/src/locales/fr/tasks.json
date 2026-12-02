@@ -723,5 +723,16 @@
       "skipped": "Ignoré",
       "blocked": "Bloqué"
     }
+  },
+  "tier": {
+    "allow": "Autoriser",
+    "not_now": "Pas maintenant",
+    "outward": "Sort de votre espace de travail",
+    "recipient": "Destinataire",
+    "amount": "Montant",
+    "affects": "Concerne",
+    "reversible": "Réversible",
+    "reversible_yes": "Oui",
+    "reversible_no": "Non, impossible à annuler"
   }
 }

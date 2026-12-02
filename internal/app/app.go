@@ -118,6 +118,9 @@ type Message struct {
 	CreatedAt       string         `json:"created_at"`
 	Notice          *HandoffNotice `json:"notice,omitempty"`
 	Card            *DisplayCard   `json:"card,omitempty"`
+	// Result is the Bot's own card data for its answer (facts, follow-ups).
+	// Derived from the stored answer when read, never stored on the message.
+	Result *RunResult `json:"result,omitempty"`
 	// Delivery is "queued" while a working Bot has not read the person's message
 	// yet and "read" once it has (queued steering, decision 0062).
 	Delivery string `json:"delivery,omitempty"`
@@ -1604,6 +1607,7 @@ func (s *Store) Messages(conv string, before, limit int64) ([]Message, bool, err
 	if err := s.hydrateMessageDelivery(out); err != nil {
 		return nil, false, err
 	}
+	s.hydrateMessageResults(out)
 	if err := s.hydrateMessagePartTasks(out); err != nil {
 		return nil, false, err
 	}
@@ -2399,6 +2403,9 @@ func (s *Store) SetRunStatus(id, status, msg string) (bool, error) {
 	var failureReturned bool
 	if n == 1 && status == "failed" {
 		noteFinalOriginDefault(tx, id, finalOriginNone)
+		if e = recordRunFailedTx(tx, id); e != nil {
+			return false, e
+		}
 	}
 	if n == 1 && terminal {
 		// Close live presentation atomically with the durable terminal state. Keep
@@ -2669,7 +2676,7 @@ func (s *Store) finishRunOpts(id, conv, bot, content string, silent bool, failur
 		if _, err = tx.Exec(`INSERT INTO messages(id,conversation_id,seq,role,kind,sender_bot_id,run_id,content,created_at) VALUES(?,?,?,?,?,?,?,?,?)`, m.ID, conv, seq, m.Role, m.Kind, bot, id, content, m.CreatedAt); err != nil {
 			return Message{}, false, err
 		}
-		if err = recordMessageAttentionTx(tx, m); err != nil {
+		if err = recordMessageAttentionDetailTx(tx, m, failure == "" && m.Kind == ""); err != nil {
 			return Message{}, false, err
 		}
 		if err = bindRunAttachmentsTx(tx, id, m.ID); err != nil {
@@ -2679,9 +2686,16 @@ func (s *Store) finishRunOpts(id, conv, bot, content string, silent bool, failur
 		if err != nil {
 			return Message{}, false, err
 		}
+		if m.Kind == "" {
+			bindRunResultTx(tx, id, m.ID)
+			m.Result = runResult(tx, id)
+		}
 	} else {
 		// A restated final answer leaves the segment it repeats as the result.
 		m = repeatedSegment
+		if m.ID != "" {
+			bindRunResultTx(tx, id, m.ID)
+		}
 	}
 	terminal := "done"
 	if failure != "" {

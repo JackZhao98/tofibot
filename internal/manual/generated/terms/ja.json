@@ -128,7 +128,7 @@
   "settings:chats.chat_notifications": "チャットの通知",
   "settings:chats.needs_you_notifications": "あなたの回答を待っている質問",
   "settings:chats.spend_alert_notifications": "利用上限のアラート",
-  "settings:chats.task_notifications": "タスク結果の通知",
+  "settings:chats.task_notifications": "タスク結果と失敗の通知",
   "settings:computer.keys_row": "環境変数と SSH キー",
   "settings:general.activity_title": "チャットにアクティビティを表示",
   "settings:language.label": "表示言語",

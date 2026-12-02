@@ -2,6 +2,7 @@ import { useId, type ReactNode } from "react";
 import { TofiIcon } from "./icons";
 import { useTranslation } from "./i18n";
 import { Button } from "./ds/Button/Button";
+import { Badge } from "./ds/Badge/Badge";
 import "./ds/ApprovalCard/ApprovalCard.css";
 import "./approval-card.css";
 import "./approval-card-v3.css";
@@ -16,6 +17,9 @@ export interface ApprovalCardProps {
   /** Facts the server built from the exact payload; shown above everything the Bot wrote. */
   verified?: { label: string; value: ReactNode }[];
   verifiedTitle?: string;
+  /** The call leaves the workspace: a chip above the title, and no standing or remembered allowance is offered. */
+  outward?: boolean;
+  outwardLabel?: string;
   /** Names the Bot-written rows in `facts` when `verified` is shown. */
   factsCaption?: string;
   /** Exact external-tool arguments, rendered only as inert text on demand. */
@@ -40,7 +44,7 @@ export interface ApprovalCardProps {
 }
 
 /** Shared visual card. Only the caller's confirmed result can resolve it. */
-export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verified = [], verifiedTitle, factsCaption, payload, acceptLabel: acceptText, declineLabel: declineText, onAnswer, onRemember, rememberHint, onAlwaysAllow, alwaysAllowHint, manage, resolution, busy, disabled, error, note, secondaryAction }: ApprovalCardProps) {
+export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verified = [], verifiedTitle, factsCaption, outward, outwardLabel, payload, acceptLabel: acceptText, declineLabel: declineText, onAnswer, onRemember, rememberHint, onAlwaysAllow, alwaysAllowHint, manage, resolution, busy, disabled, error, note, secondaryAction }: ApprovalCardProps) {
   const { t } = useTranslation("tasks");
   const acceptLabel = acceptText ?? t("approval.accept");
   const declineLabel = declineText ?? t("approval.decline");
@@ -53,6 +57,7 @@ export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verif
         {time && <time title={exactTime}>{time}</time>}
       </header>}</div>
     </div>
+    {outward && pending && <div className="approval-outward"><Badge tone="info">{outwardLabel}</Badge></div>}
     <div id={heading} className="approval-title tb-approval-title">{title}</div>
     <div className="approval-fold approval-content-fold" aria-hidden={!pending} inert={!pending}>
       <div className="approval-fold-inner">
