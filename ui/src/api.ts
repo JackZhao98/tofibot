@@ -129,6 +129,10 @@ export const api = {
   uploadAttachment: async (id: string, file: File) => { const body = new FormData(); body.append("file", file); return request<Attachment>(`/api/conversations/${encodeURIComponent(id)}/attachments`, { method: "POST", body }); },
   // The newest page of runs plus every active one; `before` (an ISO time) asks for the page of runs created earlier, to go with an older page of messages.
   runs: (id: string, before?: string) => request<{ runs: Run[] | null; has_more?: boolean }>(`/api/conversations/${encodeURIComponent(id)}/runs${before ? `?before=${encodeURIComponent(before)}` : ""}`).then((result) => ({ runs: result.runs ?? [], has_more: Boolean(result.has_more) })),
+  /** Takes back a queued (or Stop-dropped) message of the person's: it is deleted, its text returned. 409 already_read when the run read it first. */
+  withdrawQueued: (conversationId: string, messageId: string) => request<{ message_id: string; content: string }>(`/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/withdraw`, { method: "POST" }),
+  /** "Send now": the run's tool call in flight is interrupted so the run reads this message at once. */
+  steerQueued: (conversationId: string, messageId: string) => request<{ message_id: string; interrupted: boolean }>(`/api/conversations/${encodeURIComponent(conversationId)}/messages/${encodeURIComponent(messageId)}/steer`, { method: "POST" }),
   cancelRun: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}/cancel`, { method: "POST" }),
   retryRun: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   memories: (id: string) => request<{ memories: Memory[] | null }>(`/api/conversations/${encodeURIComponent(id)}/memories`).then((result) => ({ memories: result.memories ?? [] })),

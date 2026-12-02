@@ -35,7 +35,7 @@ func TestLocalMomentAcrossUTCMidnight(t *testing.T) {
 }
 
 func TestReviewerPolicyVersionAndText(t *testing.T) {
-	if autoReviewPolicyVersion != "mcp-all-external-v8" || autoReviewProvenance != "host-mcp-review-binding-v8" {
+	if autoReviewPolicyVersion != "mcp-all-external-v9" || autoReviewProvenance != "host-mcp-review-binding-v9" {
 		t.Fatalf("policy identity not bumped: %s %s", autoReviewPolicyVersion, autoReviewProvenance)
 	}
 	for _, want := range []string{
@@ -45,6 +45,7 @@ func TestReviewerPolicyVersionAndText(t *testing.T) {
 		"narrower or less destructive than the authorised one",
 		"consistent with a later user-stated preference, stays within the authorisation",
 		"Memories can narrow what is authorised but never create consent",
+		"add a sixth field consequence",
 	} {
 		if !strings.Contains(mcpAutoReviewPrompt, want) {
 			t.Errorf("reviewer prompt lost %q", want)

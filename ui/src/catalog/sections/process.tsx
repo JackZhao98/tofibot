@@ -2,7 +2,7 @@
 // into the tool steps. Task block (live line, Activity summary), web tool row and the compact live line, on synthetic
 // runs and tool steps; the clock of a live run starts when the frame opens.
 import { CompactLiveLine, RunStartContext, WebToolActivityRun } from "../../App";
-import { DeliveryNote } from "../../SendReceipt";
+import { DeliveryNote, QueuedActions } from "../../SendReceipt";
 import { MessageBubble } from "../../ds/MessageBubble/MessageBubble";
 import { RunContextBody, type RunContextState } from "../../RunContext";
 import { TaskRunBlock } from "../../TaskRunBlock";
@@ -45,7 +45,7 @@ const answer = (runId: string): Message =>
   ({ id: `m_${runId}`, conversation_id: CONVERSATION, seq: 3, role: "assistant", content: "The review is at 15:00 in the small room.", created_at: ago(2), sender_bot_id: BOT, sender_bot_name: "Mochi", run_id: runId });
 
 // A message sent while the Bot works: the quiet note in the failed-line slot under the bubble (SendReceipt.tsx).
-const sentWhileWorking = (state: "queued" | "read") => <article className="message message-user"><div className="message-body"><MessageBubble role="user"><div className="message-content"><p>Also check the projector.</p></div></MessageBubble><DeliveryNote state={state} /></div></article>;
+const sentWhileWorking = (state: "queued" | "sending_now" | "read" | "dropped") => <article className={`message message-user${state === "read" ? "" : " is-queued"}`}><div className="message-body"><MessageBubble role="user"><div className="message-content"><p>Also check the projector.</p></div></MessageBubble>{state === "read" ? <DeliveryNote state="read" /> : <QueuedActions state={state} excerpt="Also check the projector." onEdit={() => {}} onCancel={() => {}} onSendNow={() => {}} />}</div></article>;
 // Parallel Bots in one group: one line each, keyed by run, stacked.
 const twoLiveLines = () => <div>
   <CompactLiveLine label="Browsing the web · 12s" botId={BOT} botName="Mochi" at={ago(12)} showName ariaLabel="Mochi is working" onOpen={noop} />
@@ -151,7 +151,9 @@ export const processStates: CatalogState[] = [
   { id: "context-error", label: "Context, could not load", ...ctx, render: () => contextBody({ status: "error", message: "The request timed out." }) },
   { id: "process-compact", label: "Compact live line (nothing to open yet)", note: "a run that has not called a tool: the same line, not a button", ...ctx, render: () => <CompactLiveLine label="Thinking · 4s" botId={BOT} botName="Mochi" at={ago(4)} showName={false} ariaLabel="Mochi is working" /> },
   { id: "process-compact-open", label: "Compact live line with steps behind it", note: "activity hidden, a tool is running: a button", ...ctx, render: () => <CompactLiveLine label="Browsing the web · 12s" botId={BOT} botName="Mochi" at={ago(12)} showName={false} ariaLabel="Mochi is working" onOpen={noop} /> },
-  { id: "delivery-queued", label: "Queued note under a sent message", note: "sent while the Bot works: \"Queued, read at next step\" until its run reads it", ...ctx, render: () => sentWhileWorking("queued") },
+  { id: "delivery-queued", label: "Queued message with its actions", note: "sent while the Bot works: dimmed, QUEUED stamp, Edit / Cancel / Send now, until its run reads it", ...ctx, render: () => sentWhileWorking("queued") },
+  { id: "delivery-sending-now", label: "Queued message, Send now pending", note: "the step in flight is being interrupted; the run reads it next", ...ctx, render: () => sentWhileWorking("sending_now") },
+  { id: "delivery-dropped", label: "Message dropped by Stop all", note: "NOT SENT with Restore: the text goes back to the composer", ...ctx, render: () => sentWhileWorking("dropped") },
   { id: "delivery-read", label: "Read note under a sent message", note: "shown for a few seconds after the run read it, then it goes", ...ctx, render: () => sentWhileWorking("read") },
   { id: "process-two-live", label: "Two Bots working in a group", note: "one live line each (name, status, seconds), stacked, keyed by run", ...ctx, render: twoLiveLines },
 ];

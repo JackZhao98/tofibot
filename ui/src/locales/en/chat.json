@@ -274,7 +274,6 @@
     "note_group_no_computer": "This can't be undone in the app."
   },
   "delivery": {
-    "queued": "Queued, read at next step",
     "read": "Read"
   },
   "detail": {
@@ -954,5 +953,21 @@
     },
     "next_title": "Next",
     "facts_label": "Key facts"
+  },
+  "queued": {
+    "stamp": "Queued",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "send_now": "Send now",
+    "send_now_aria": "Send now: {{excerpt}}",
+    "sending": "Sending",
+    "actions_label": "Queued message actions",
+    "send_now_failed": "Couldn't send now",
+    "already_read": "Already read",
+    "not_sent": "Not sent",
+    "restore": "Restore",
+    "stopped": "Stopped",
+    "partial_kept": "Partial reply kept",
+    "withdraw_failed": "Couldn't take the message back"
   }
 }
