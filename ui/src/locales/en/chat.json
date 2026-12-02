@@ -943,5 +943,24 @@
         "message": "Tell me how to pronounce a name written in Japanese. Ask me for the name."
       }
     }
+  },
+  "memoryMarker": {
+    "saved": "Remembered: {{title}}",
+    "undone": "Undone. {{title}} was removed.",
+    "removed": "{{title}} was removed.",
+    "changed": "{{title}} has changed since.",
+    "open": "Open",
+    "open_aria": "Open {{title}} in Memory",
+    "undo": "Undo",
+    "undo_aria": "Undo: {{title}}",
+    "retry": "Try again",
+    "undo_failed": "Couldn't undo.",
+    "many_one": "Remembered {{count}} thing",
+    "many_other": "Remembered {{count}} things",
+    "scope": {
+      "bot": "This Bot only",
+      "shared": "Shared across Bots",
+      "group": "This group only"
+    }
   }
 }

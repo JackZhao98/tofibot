@@ -37,6 +37,7 @@ import { ToolActivityList, type ToolDetailState } from "./RunActivity";
 import { MessageBubble as KitBubble, type BubbleTone } from "../ds/MessageBubble/MessageBubble";
 import { useBotGround } from "../useBotGround";
 import { getBotGround } from "../avatarStore";
+import { MemoryMarker } from "./MemoryMarker";
 import "./message-bubble.css";
 
 // Shown only before the first Bot exists.
@@ -202,6 +203,8 @@ export interface RowModel {
   ownsNext?: boolean;
   /** Task cards under this message: plain models whose identity holds until the task changes. */
   taskCards?: TaskCardModel[];
+  /** Set on the last reply of a run: the memory marker for that run draws under it. */
+  memoryRunId?: string;
 }
 /** Stable entry points a row calls; each forwards to the workspace's newest closure, so they never change identity. */
 export interface RowHandlers {
@@ -265,6 +268,7 @@ export const MessageRow = memo(function MessageRow({ model: m, h, stream }: { mo
     {m.canReact && <MessageReactions message={message} botNames={m.botNames} onReply={m.hasBar && m.canReply ? () => h.reply(message) : undefined} onCopy={m.copyText ? () => void writeClipboard(m.copyText!) : undefined} menuPosition={m.menuPosition} onCloseMenu={h.closeMenu} onActivity={m.activityToggle && m.activityRunId ? () => h.toggleActivity(m.activityRunId!) : undefined} activityOpen={m.activityOpen} onSet={(emoji, present) => h.setReaction(message, emoji, present)} />}
     {m.traceRun && <div className="message-work-trace"><Suspense fallback={null}><WorkTrace run={m.traceRun} /></Suspense></div>}
     {m.ownerNodes}
+    {m.memoryRunId && <MemoryMarker runId={m.memoryRunId} />}
     {m.taskCards && <Suspense fallback={null}>{m.taskCards.map(card => <TaskCard key={card.id} card={card} />)}</Suspense>}
     {m.afterTools ? <ToolActivityList activities={m.afterTools} summaries={m.afterSummaries} summaryErrors={m.afterSummaryErrors} summaryLoading={m.afterSummaryLoading} details={m.toolLists!.details} onLoadDetails={h.loadDetails} onRetrySummary={h.retrySummary} botById={m.toolLists!.botById} activeRunIds={m.toolLists!.activeRunIds} group={m.isGroup} /> : null}
   </div>;

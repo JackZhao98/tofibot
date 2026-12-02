@@ -969,5 +969,25 @@
         "message": "Dis-moi comment prononcer un nom écrit en japonais. Demande-moi le nom."
       }
     }
+  },
+  "memoryMarker": {
+    "saved": "Mémorisé : {{title}}",
+    "undone": "Annulé. {{title}} a été retiré.",
+    "removed": "{{title}} a été retiré.",
+    "changed": "{{title}} a été modifié depuis.",
+    "open": "Ouvrir",
+    "open_aria": "Ouvrir {{title}} dans la mémoire",
+    "undo": "Annuler",
+    "undo_aria": "Annuler : {{title}}",
+    "retry": "Réessayer",
+    "undo_failed": "Annulation impossible.",
+    "many_one": "{{count}} chose mémorisée",
+    "many_many": "{{count}} choses mémorisées",
+    "many_other": "{{count}} choses mémorisées",
+    "scope": {
+      "bot": "Ce Bot uniquement",
+      "shared": "Partagé entre les Bots",
+      "group": "Ce groupe uniquement"
+    }
   }
 }

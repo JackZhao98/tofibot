@@ -917,5 +917,23 @@
         "message": "일본어로 쓴 이름을 어떻게 읽는지 알려 주세요. 이름은 저에게 물어봐 주세요."
       }
     }
+  },
+  "memoryMarker": {
+    "saved": "기억함: {{title}}",
+    "undone": "되돌렸습니다. {{title}}을(를) 삭제했습니다.",
+    "removed": "{{title}}이(가) 삭제되었습니다.",
+    "changed": "{{title}}이(가) 이후 변경되었습니다.",
+    "open": "열기",
+    "open_aria": "메모리에서 {{title}} 열기",
+    "undo": "되돌리기",
+    "undo_aria": "되돌리기: {{title}}",
+    "retry": "다시 시도",
+    "undo_failed": "되돌리지 못했습니다.",
+    "many_other": "{{count}}개를 기억함",
+    "scope": {
+      "bot": "이 Bot만",
+      "shared": "Bot 간 공유",
+      "group": "이 그룹만"
+    }
   }
 }

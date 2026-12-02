@@ -46,7 +46,38 @@
       "bot": "這個 Bot 儲存的記憶會顯示在這裡。"
     },
     "cat_name": "糯米",
-    "add": "新增記憶"
+    "add": "新增記憶",
+    "page": {
+      "lede": "你的 Bot 在這個工作區裡記住的內容。",
+      "loading": "正在載入記憶…",
+      "load_error": "無法載入記憶",
+      "retry": "重試",
+      "empty_title": "還沒有記住任何內容",
+      "empty_body": "Bot 儲存值得留下的內容後，會出現在這裡。",
+      "no_match": "沒有符合的記憶。",
+      "clear": "清除篩選",
+      "filter": "依範圍篩選",
+      "count_other": "{{count}} 則記憶",
+      "unnamed": "未命名",
+      "change_scope": "變更範圍",
+      "scope_error": "無法變更範圍",
+      "delete_question": "刪除「{{title}}」？Bot 將不再記得它。",
+      "all_link": "檢視所有 Bot 的記憶"
+    },
+    "scope": {
+      "all": "全部範圍",
+      "bot": "僅限此 Bot",
+      "shared": "所有 Bot 共享",
+      "group": "僅限此群組"
+    },
+    "origin": {
+      "user": "你寫下的",
+      "bot": "{{bot}} 儲存的"
+    },
+    "source": {
+      "link": "來自一段對話",
+      "gone": "來源對話已無法使用"
+    }
   },
   "apiError": {
     "archive_busy": "還有未完成的任務，請等它結束或先停止後再還原。",

@@ -1,6 +1,6 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { api } from "./api";
-import { ArchivePanel, ArtifactsPanel, ArtifactsWidget, chunk, MemoryPanel, WorkPanel } from "./lazyPanels";
+import { ArchivePanel, ArtifactsPanel, ArtifactsWidget, chunk, MemoriesPage, MemoryPanel, WorkPanel } from "./lazyPanels";
 import { BotCard, type BotCardCtx } from "./BotCard";
 import { GroupSettingsPanel } from "./GroupSettingsPanel";
 import { NewGroupDialog } from "./NewGroupDialog";
@@ -69,7 +69,7 @@ export function SidebarView({ id, ctx }: { id: SidebarId; ctx: SurfaceCtx }) {
   if (id === "memory") {
     if (!active) return <div className="detail-empty"><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18} /></button><EmptyState name="memory-pick" look={CATS.azuki} pose="curious" size={56}><p>{t("detail.memory_pick")}</p></EmptyState></div>;
     if (ctx.memoriesReady === false) return <div className="detail-content"><div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18}/></button></div>{ctx.memoriesError ? <Note tone="error" as="div" role="alert">{ctx.memoriesError} <Button type="button" variant="link" onClick={ctx.retryMemories}>{t("common:action.retry")}</Button></Note> : <SurfaceSkeleton/>}</div>;
-    return <Suspense fallback={<div className="detail-content"><div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18}/></button></div><SurfaceSkeleton/></div>}><MemoryPanel key={active.id} memories={ctx.memories} conversationId={active.id} scope={active.kind === "group" ? "group" : "bot"} onClose={close}
+    return <Suspense fallback={<div className="detail-content"><div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18}/></button></div><SurfaceSkeleton/></div>}><MemoryPanel key={active.id} memories={ctx.memories} conversationId={active.id} scope={active.kind === "group" ? "group" : "bot"} onClose={close} onOpenAll={() => ctx.surf(current => openCover(current, "memories"))}
       onCreate={async input => { const memory = await api.createMemory(active.id, input); ctx.setMemories(current => [...current.filter(item => item.id !== memory.id), memory]); }}
       onUpdate={async (memoryId, input) => { const memory = await api.updateMemory(memoryId, input); ctx.setMemories(current => current.map(item => item.id === memoryId ? memory : item)); }}
       onDelete={async memoryId => { await api.deleteMemory(memoryId); ctx.setMemories(current => current.filter(item => item.id !== memoryId)); }} /></Suspense>;
@@ -105,6 +105,7 @@ export function CoverView({ id, ctx }: { id: CoverId; ctx: SurfaceCtx }) {
   }
   if (id === "new-group") return <NewGroupDialog bots={ctx.bots.filter(bot => !bot.archived)} onCreate={ctx.createGroup} />;
   if (id === "group-settings") return active?.kind === "group" ? <GroupSettingsPanel key={active.id} conversation={active} bots={ctx.bots} onSaved={ctx.updateGroup} onReload={ctx.reloadGroup} onOpenMemory={() => ctx.surf(current => openSidebar(current, "memory"))} onDelete={() => ctx.confirmDelete(active)} /> : null;
+  if (id === "memories") return <Suspense fallback={null}><MemoriesPage onOpenMessage={(conversationId, messageId) => { close(); ctx.openMessage(conversationId, messageId); }} /></Suspense>;
   if (id === "artifacts") {
     const scopes = active ? [
       { mode: "artifacts-group" as const, label: t(active.kind === "group" ? "header.artifacts_scope_group" : "header.artifacts_scope_chat") },

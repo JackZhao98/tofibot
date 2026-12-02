@@ -943,5 +943,24 @@
         "message": "Sag mir, wie man einen japanisch geschriebenen Namen ausspricht. Frag mich nach dem Namen."
       }
     }
+  },
+  "memoryMarker": {
+    "saved": "Gemerkt: {{title}}",
+    "undone": "Rückgängig gemacht. {{title}} wurde entfernt.",
+    "removed": "{{title}} wurde entfernt.",
+    "changed": "{{title}} wurde seitdem geändert.",
+    "open": "Öffnen",
+    "open_aria": "{{title}} im Gedächtnis öffnen",
+    "undo": "Rückgängig",
+    "undo_aria": "Rückgängig: {{title}}",
+    "retry": "Erneut versuchen",
+    "undo_failed": "Rückgängig machen fehlgeschlagen.",
+    "many_one": "{{count}} Sache gemerkt",
+    "many_other": "{{count}} Dinge gemerkt",
+    "scope": {
+      "bot": "Nur dieser Bot",
+      "shared": "Für alle Bots",
+      "group": "Nur diese Gruppe"
+    }
   }
 }

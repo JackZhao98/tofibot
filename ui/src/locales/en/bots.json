@@ -46,7 +46,39 @@
       "bot": "Memories this Bot saves will appear here."
     },
     "cat_name": "Mochi",
-    "add": "Add memory"
+    "add": "Add memory",
+    "page": {
+      "lede": "What your Bots remember across this workspace.",
+      "loading": "Loading memory…",
+      "load_error": "Couldn't load memory",
+      "retry": "Retry",
+      "empty_title": "Nothing remembered yet",
+      "empty_body": "When a Bot saves something worth keeping, it shows up here.",
+      "no_match": "No memories match.",
+      "clear": "Clear filters",
+      "filter": "Filter by scope",
+      "count_one": "{{count}} memory",
+      "count_other": "{{count}} memories",
+      "unnamed": "Unnamed",
+      "change_scope": "Change scope",
+      "scope_error": "Couldn't change the scope",
+      "delete_question": "Delete \"{{title}}\"? Bots will no longer remember it.",
+      "all_link": "All memory across Bots"
+    },
+    "scope": {
+      "all": "All scopes",
+      "bot": "This Bot only",
+      "shared": "Shared across Bots",
+      "group": "This group only"
+    },
+    "origin": {
+      "user": "You wrote this",
+      "bot": "{{bot}} saved this"
+    },
+    "source": {
+      "link": "From a conversation",
+      "gone": "Source conversation no longer available"
+    }
   },
   "apiError": {
     "archive_busy": "Some tasks are still running. Wait for them to finish or stop them, then restore.",

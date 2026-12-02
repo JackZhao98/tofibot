@@ -46,7 +46,38 @@
       "bot": "이 Bot이 저장한 메모리가 여기에 표시됩니다."
     },
     "cat_name": "찹쌀이",
-    "add": "기억 추가"
+    "add": "기억 추가",
+    "page": {
+      "lede": "이 워크스페이스에서 Bot이 기억하는 내용입니다.",
+      "loading": "메모리를 불러오는 중…",
+      "load_error": "메모리를 불러오지 못했습니다",
+      "retry": "다시 시도",
+      "empty_title": "아직 기억한 내용이 없습니다",
+      "empty_body": "Bot이 남길 만한 내용을 저장하면 여기에 표시됩니다.",
+      "no_match": "일치하는 메모리가 없습니다.",
+      "clear": "필터 지우기",
+      "filter": "범위로 필터링",
+      "count_other": "메모리 {{count}}개",
+      "unnamed": "이름 없음",
+      "change_scope": "범위 변경",
+      "scope_error": "범위를 변경하지 못했습니다",
+      "delete_question": "\"{{title}}\"을(를) 삭제할까요? Bot이 더 이상 기억하지 않습니다.",
+      "all_link": "모든 Bot의 메모리 보기"
+    },
+    "scope": {
+      "all": "모든 범위",
+      "bot": "이 Bot만",
+      "shared": "Bot 간 공유",
+      "group": "이 그룹만"
+    },
+    "origin": {
+      "user": "직접 작성함",
+      "bot": "{{bot}}이(가) 저장함"
+    },
+    "source": {
+      "link": "대화에서",
+      "gone": "원본 대화를 사용할 수 없습니다"
+    }
   },
   "apiError": {
     "archive_busy": "아직 끝나지 않은 작업이 있습니다. 끝날 때까지 기다리거나 중지한 뒤 복원하세요.",

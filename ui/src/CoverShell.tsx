@@ -19,7 +19,7 @@ export function CoverShell({ id, leaving = false, wide = false, returnFocus, onC
   id: CoverId; leaving?: boolean; wide?: boolean; returnFocus?: HTMLElement | null; onClose: () => void; children: ReactNode;
 }) {
   const { t } = useTranslation("chat");
-  const title = t(id === "bot-settings" ? "contextCard.title.bot-edit" : id === "group-settings" ? "header.group_settings" : id === "new-group" ? "contextCard.title.group-create" : id === "artifacts" ? "contextCard.title.artifacts" : "header.remembered_approvals");
+  const title = t(id === "bot-settings" ? "contextCard.title.bot-edit" : id === "group-settings" ? "header.group_settings" : id === "new-group" ? "contextCard.title.group-create" : id === "artifacts" ? "contextCard.title.artifacts" : id === "memories" ? "contextCard.title.memory" : "header.remembered_approvals");
   const state = { leaving, close: onClose, returnFocus };
   if (id === "new-group") return <CoverContext.Provider value={state}>{children}</CoverContext.Provider>;
   const close = () => requestCoverClose(onClose);
