@@ -270,7 +270,6 @@
     "note_group_no_computer": "앱에서는 되돌릴 수 없어요."
   },
   "delivery": {
-    "queued": "대기 중, 다음 단계에서 읽음",
     "read": "읽음"
   },
   "detail": {
@@ -917,5 +916,22 @@
         "message": "일본어로 쓴 이름을 어떻게 읽는지 알려 주세요. 이름은 저에게 물어봐 주세요."
       }
     }
+  },
+  "queued": {
+    "stamp": "대기 중",
+    "stamp_desc": "다음 단계에서 읽음",
+    "edit": "편집",
+    "cancel": "취소",
+    "send_now": "지금 보내기",
+    "send_now_aria": "지금 보내기: {{excerpt}}",
+    "sending": "보내는 중",
+    "actions_label": "대기 메시지 작업",
+    "send_now_failed": "지금 보내지 못했습니다",
+    "already_read": "이미 읽었습니다",
+    "not_sent": "보내지 않음",
+    "restore": "복원",
+    "stopped": "중지됨",
+    "partial_kept": "작성 중이던 답변을 보존했습니다",
+    "withdraw_failed": "메시지를 되돌리지 못했습니다"
   }
 }

@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { TofiIcon as Icon } from "./icons";
 import { useTranslation } from "./i18n";
 import type { Receipt } from "./sendReceipts";
 import type { DeliveryState } from "./messageDelivery";
@@ -39,7 +40,32 @@ export function SendReceipt({ receipt, onRetry, onEdit, onDelete }: { receipt: R
  * A message sent while the Bot was working: one quiet line under the bubble. "Queued, read at next step" holds until the
  * run reads it, then "Read" shows for a moment (the owner removes it, messageDelivery.ts). Same slot as the failed line.
  */
-export function DeliveryNote({ state }: { state: DeliveryState }) {
+export function DeliveryNote({ state }: { state: "read" }) {
   const { t } = useTranslation("chat");
   return <div className="send-receipt send-receipt-note" data-state={state} role="status">{t(`delivery.${state}`)}</div>;
+}
+
+/**
+ * The line under a message the Bot has not read yet (steering): a QUEUED stamp and three actions. Edit takes the message back
+ * into the composer, Cancel withdraws it, Send now interrupts the step in flight so the run reads it at once. A message that
+ * Stop all dropped shows NOT SENT and Restore (the same take-back). The state is told to assistive tech by a hidden live region.
+ */
+export function QueuedActions({ state, excerpt, onEdit, onCancel, onSendNow }: { state: Extract<DeliveryState, "queued" | "sending_now" | "dropped">; excerpt: string; onEdit: () => void; onCancel: () => void; onSendNow: () => void }) {
+  const { t } = useTranslation("chat");
+  if (state === "dropped") {
+    return <div className="send-receipt send-receipt-queued is-dropped" role="group" aria-label={t("queued.not_sent")}>
+      <span className="queued-stamp is-dropped"><Icon name="error" size={11} />{t("queued.not_sent")}</span>
+      <button type="button" className="queued-action" onClick={onEdit}>{t("queued.restore")}</button>
+    </div>;
+  }
+  const pending = state === "sending_now";
+  return <div className="send-receipt send-receipt-queued" data-state={state} role="group" aria-label={t("queued.actions_label")}>
+    <span className="queued-stamp" title={t("queued.stamp_desc")}>{pending ? t("queued.sending") : t("queued.stamp")}</span>
+    <span className="sr-only" role="status">{pending ? t("queued.sending") : t("queued.stamp")}</span>
+    {!pending && <>
+      <button type="button" className="queued-action" onClick={onEdit}>{t("queued.edit")}</button>
+      <button type="button" className="queued-action" onClick={onCancel}>{t("queued.cancel")}</button>
+      <button type="button" className="queued-action is-primary" aria-label={t("queued.send_now_aria", { excerpt })} onClick={onSendNow}>{t("queued.send_now")}</button>
+    </>}
+  </div>;
 }

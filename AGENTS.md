@@ -581,7 +581,8 @@ return runs (`group_followup`), not inbox reads.
 
 Two stop levels: `POST /api/runs/{id}/interrupt-step` cancels only the tool call in flight (`runtime.Request.BeginStep`, per-call context, typed outcome `step_interrupted`; 409 `no_step_in_flight`
 when only the model is running) and the run goes on; `POST /api/runs/{id}/cancel` is Stop all (`CancelRunTree`, tasks and waits too). The composer is always enabled; its Stop button is in the entry (Stop all by itself when the menu chunk is not loaded) and opens the lazy two-item
-`ComposerStopMenu` (`ui/src/ComposerStopMenu.tsx`; the step item only for a running run with a tool call in flight); the queued/read note is `DeliveryNote`, applied from the `inbox` event by `applyInbox` (`ui/src/messageDelivery.ts`).
+`ComposerStopMenu` (`ui/src/ComposerStopMenu.tsx`; the step item only for a running run with a tool call in flight); the queued message is the dimmed bubble with `QueuedActions` under it (`ui/src/SendReceipt.tsx`; delivery `queued | sending_now | read | dropped`), applied from the `inbox` event by `applyInbox` (`ui/src/messageDelivery.ts`; `withdrawn` removes the message).
+A queued message can be taken back or sent now: `POST /api/conversations/{id}/messages/{mid}/withdraw` deletes a message no run has read (or one Stop all dropped) and returns its text (409 `already_read`, `not_queued`); the UI puts the text in the composer (Edit, Restore) or just removes it (Cancel). `POST .../messages/{mid}/steer` ("Send now") interrupts the tool call in flight so the run reads the message at its next model request; with no call in flight it still answers 200 (`interrupted:false`). Stop all drops unread messages and now says so: an `inbox` event `dropped` per message, and history lists them as `delivery:"dropped"` (NOT SENT, Restore). The partial reply of a stopped run is kept as before and shows `StoppedNote` (STOPPED, "Partial reply kept") under it.
 
 # Task continuity
 

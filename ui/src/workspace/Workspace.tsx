@@ -1877,6 +1877,31 @@ export function Workspace() {
   const retrySend = (clientMessageId: string) => { void outboxController().then(c => c.retrySend(clientMessageId)); };
   const deleteUnsent = (clientMessageId: string) => { void outboxController().then(c => c.deleteUnsent(clientMessageId)); };
   const editUnsent = (clientMessageId: string) => { void outboxController().then(c => c.editUnsent(clientMessageId)); };
+  // Steering: a message the Bot has not read yet can be taken back into the composer (Edit, Restore), withdrawn, or sent now.
+  const withdrawQueued = async (message: Message, intoComposer: boolean) => {
+    try {
+      const { content } = await api.withdrawQueued(message.conversation_id, message.id);
+      setMessages(current => current.filter(item => item.id !== message.id));
+      if (intoComposer) {
+        const text = readReplyMarker(content).body;
+        updateComposerDraft(message.conversation_id, draft => ({ ...draft, content: draft.content.trim() ? `${text}\n\n${draft.content}` : text }));
+        requestAnimationFrame(() => { const box = document.querySelector<HTMLTextAreaElement>(".composer textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); });
+      }
+    } catch (cause) {
+      if (cause instanceof ApiError && cause.code === "already_read") setMessages(current => current.map(item => item.id === message.id ? { ...item, delivery: "read" as const } : item));
+      setError(cause instanceof ApiError && cause.code === "already_read" ? t("queued.already_read") : t("queued.withdraw_failed"));
+    }
+  };
+  const sendQueuedNow = async (message: Message) => {
+    setMessages(current => current.map(item => item.id === message.id ? { ...item, delivery: "sending_now" as const } : item));
+    try {
+      await api.steerQueued(message.conversation_id, message.id);
+    } catch (cause) {
+      const read = cause instanceof ApiError && cause.code === "already_read";
+      setMessages(current => current.map(item => item.id === message.id && item.delivery === "sending_now" ? { ...item, delivery: read ? "read" as const : "queued" as const } : item));
+      if (!read) setError(t("queued.send_now_failed"));
+    }
+  };
   /** The first attempt of a message. If the chunk cannot load (no connection, never cached) the bubble fails like any other send. */
   const deliver = (clientMessageId: string, conversationId: string) => void outboxController().then(c => c.deliver(clientMessageId), () => {
     outbox.current = outbox.current.map(entry => entry.clientMessageId === clientMessageId ? { ...entry, reason: "network" as const } : entry); saveOutbox();
@@ -2358,6 +2383,9 @@ export function Workspace() {
     retrySend: clientMessageId => void retrySend(clientMessageId),
     editUnsent: clientMessageId => void editUnsent(clientMessageId),
     deleteUnsent: clientMessageId => deleteUnsent(clientMessageId),
+    queuedEdit: message => void withdrawQueued(message, true),
+    queuedCancel: message => void withdrawQueued(message, false),
+    queuedSendNow: message => void sendQueuedNow(message),
     retryRun: runId => retryRun(runId),
     loadDetails: (runId, offset) => loadToolDetails(runId, offset),
     retrySummary: runId => retryToolSummary(runId),
@@ -2385,7 +2413,7 @@ export function Workspace() {
   useEffect(() => attachMessageLongPress(document, (id, x, y) => rowApi.current.openMenu(id, x, y)), []);
   const rowHandlers = useMemo<RowHandlers>(() => {
     const call = <K extends keyof RowHandlers>(key: K) => ((...args: unknown[]) => (rowApi.current[key] as (...a: unknown[]) => unknown)(...args)) as unknown as RowHandlers[K];
-    return { openMenu: call("openMenu"), closeMenu: call("closeMenu"), react: call("react"), toggleActivity: call("toggleActivity"), reply: call("reply"), retrySend: call("retrySend"), editUnsent: call("editUnsent"), deleteUnsent: call("deleteUnsent"), retryRun: call("retryRun"), loadDetails: call("loadDetails"), retrySummary: call("retrySummary"), navigate: call("navigate"), openRelated: call("openRelated"), draftReply: call("draftReply"), mention: call("mention"), setReaction: call("setReaction") };
+    return { openMenu: call("openMenu"), closeMenu: call("closeMenu"), react: call("react"), toggleActivity: call("toggleActivity"), reply: call("reply"), retrySend: call("retrySend"), editUnsent: call("editUnsent"), deleteUnsent: call("deleteUnsent"), queuedEdit: call("queuedEdit"), queuedCancel: call("queuedCancel"), queuedSendNow: call("queuedSendNow"), retryRun: call("retryRun"), loadDetails: call("loadDetails"), retrySummary: call("retrySummary"), navigate: call("navigate"), openRelated: call("openRelated"), draftReply: call("draftReply"), mention: call("mention"), setReaction: call("setReaction") };
   }, []);
   // Sender marks change the gaps between rows after the scroll position was set: the position is taken again once they are in.
   useLayoutEffect(() => { markSenderGroups(messageListRef.current); viewport.reposition(); }, [viewport.reposition, conversationItems, timelineFrom, taskOwners, toolTimeline, pendingRuns, drafts, loadingMessages, active?.id, active?.kind, active?.archived, viewport.unreadSeq, error, historyError, hasMore, runs, toolSummaryAnchors, toolSummaryErrorAnchors, toolSummaryLoadingAnchors, toolDetailState, toolSummaryState, loadedToolActivities, terminalToolSummaries, questions.items, mailDrafts.items, activityView, bots, conversations, messageRecords]);

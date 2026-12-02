@@ -274,7 +274,6 @@
     "note_group_no_computer": "Das lässt sich in der App nicht rückgängig machen."
   },
   "delivery": {
-    "queued": "In Warteschlange, wird beim nächsten Schritt gelesen",
     "read": "Gelesen"
   },
   "detail": {
@@ -943,5 +942,22 @@
         "message": "Sag mir, wie man einen japanisch geschriebenen Namen ausspricht. Frag mich nach dem Namen."
       }
     }
+  },
+  "queued": {
+    "stamp": "In Warteschlange",
+    "stamp_desc": "Wird im nächsten Schritt gelesen",
+    "edit": "Bearbeiten",
+    "cancel": "Zurückziehen",
+    "send_now": "Jetzt senden",
+    "send_now_aria": "Jetzt senden: {{excerpt}}",
+    "sending": "Wird gesendet",
+    "actions_label": "Aktionen für wartende Nachricht",
+    "send_now_failed": "Konnte nicht sofort gesendet werden",
+    "already_read": "Bereits gelesen",
+    "not_sent": "Nicht gesendet",
+    "restore": "Wiederherstellen",
+    "stopped": "Gestoppt",
+    "partial_kept": "Teilantwort behalten",
+    "withdraw_failed": "Nachricht konnte nicht zurückgezogen werden"
   }
 }

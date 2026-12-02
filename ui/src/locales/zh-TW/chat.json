@@ -270,7 +270,6 @@
     "note_group_no_computer": "刪除後無法在 App 中復原。"
   },
   "delivery": {
-    "queued": "已排隊,下一步時讀取",
     "read": "已讀"
   },
   "detail": {
@@ -917,5 +916,22 @@
         "message": "告訴我一個日文名字怎麼唸，先問我名字是什麼。"
       }
     }
+  },
+  "queued": {
+    "stamp": "已排隊",
+    "stamp_desc": "下一步讀取",
+    "edit": "編輯",
+    "cancel": "撤回",
+    "send_now": "立即傳送",
+    "send_now_aria": "立即傳送:{{excerpt}}",
+    "sending": "傳送中",
+    "actions_label": "排隊訊息操作",
+    "send_now_failed": "沒能立即傳送",
+    "already_read": "已被讀取",
+    "not_sent": "未傳送",
+    "restore": "恢復",
+    "stopped": "已停止",
+    "partial_kept": "已保留部分回覆",
+    "withdraw_failed": "沒能撤回這則訊息"
   }
 }

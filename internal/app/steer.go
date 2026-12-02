@@ -97,7 +97,26 @@ func (s *Store) hydrateMessageDelivery(msgs []Message) error {
 		}
 		msgs[idx[anchor]].Delivery = "queued"
 	}
-	return rows.Err()
+	if err = rows.Err(); err != nil {
+		return err
+	}
+	rows.Close()
+	// A message the run ended without reading (Stop all) stays visible as not sent.
+	dropped, err := s.db.Query(`SELECT DISTINCT anchor FROM bot_inbox WHERE kind='user_message' AND consumed_by_run=? AND anchor IN (`+strings.TrimSuffix(strings.Repeat("?,", len(args)), ",")+`)`, append([]any{inboxReadByNoRun}, args...)...)
+	if err != nil {
+		return err
+	}
+	defer dropped.Close()
+	for dropped.Next() {
+		var anchor string
+		if err = dropped.Scan(&anchor); err != nil {
+			return err
+		}
+		if msgs[idx[anchor]].Delivery == "" {
+			msgs[idx[anchor]].Delivery = "dropped"
+		}
+	}
+	return dropped.Err()
 }
 
 // inboxReadEvent tells open clients that a queued message has been read.
@@ -285,6 +304,10 @@ func continueUnreadInboxTx(tx *sql.Tx, runID, endStatus string) (Run, bool, erro
 	drop := func() (Run, bool, error) {
 		for _, p := range list {
 			if _, err := tx.Exec(`UPDATE bot_inbox SET consumed_by_run=?,consumed_at=? WHERE id=? AND consumed_at=''`, inboxReadByNoRun, t, p.id); err != nil {
+				return Run{}, false, err
+			}
+			// Tell open clients, so a message that will never be read stops showing as queued.
+			if err := insertEventTx(tx, p.conv, "inbox", map[string]any{"conversation_id": p.conv, "message_id": p.anchor, "run_id": runID, "bot_id": p.bot, "state": "dropped"}, t); err != nil {
 				return Run{}, false, err
 			}
 		}

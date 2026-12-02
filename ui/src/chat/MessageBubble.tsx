@@ -21,7 +21,8 @@ import { TofiIcon as Icon } from "../icons";
 import { lazy, memo, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { MessageMarkdown } from "../MessageMarkdown";
 import { BotAvatar } from "../BotAvatar";
-import { DeliveryNote, SendReceipt } from "../SendReceipt";
+import { DeliveryNote, QueuedActions, SendReceipt } from "../SendReceipt";
+import { StoppedNote } from "./StoppedNote";
 import { receiptFor } from "../sendReceipts";
 import { DraftStream, useLiveDraft } from "../draftStream";
 import { rowModelEqual } from "../timelineRow";
@@ -178,7 +179,7 @@ export function MessageBubble({ receipt, message, replyTarget, replyTargetName, 
   const author = showIdentity && !isUser && (!compact || showAvatar) ? label : undefined;
   const botAttachments = !isUser && hasAttachments ? <div className="message-attachments bot-attachments"><AttachmentList attachments={message.attachments} /></div> : null;
   const bubble = mediaOnly ? undefined : <div className="message-content" ref={answerRef}><SmoothStreamMarkdown content={body} mention={inlineMention} active={draft !== undefined && !isDesktop} streaming={draft !== undefined} />{draft !== undefined && isDesktop && <span className="typing-cursor tb-caret" />}</div>;
-  return <article data-sender={grouped ? message.sender_bot_id : undefined} data-from={isUser ? "user" : message.sender_bot_id || "bot"} data-at={message.created_at} className={`message ${isUser ? "message-user" : "message-bot"}${sending ? " is-sending" : ""}${mediaOnly ? " is-media-only" : ""}${grouped ? " is-group" : !isUser ? " is-dm" : ""} ${message.kind === "segment" ? "message-segment" : ""} ${message.kind === "forward_result" ? "message-forward-result" : ""} ${compact ? "message-compact" : ""}`} title={isDesktop ? `${formatExactTime(message.created_at, timezone)} · ${timezone}` : undefined}><div className={`message-body${tools && !isDesktop ? ` web-tool-body ${toolsRunning ? "is-tools-live" : "is-tools-done"}` : ""}`}>{scheduled && <div className={`message-meta ${hideMeta ? "compact" : ""}`}><span>{t("message.scheduled")}</span></div>}{(toolsRunning || !isDesktop) && toolRow}{userAttachments}<KitBubble role={isUser ? "user" : "bot"} botColor={!isUser && message.sender_bot_id && message.sender_bot_id !== "system" ? ground ?? "tomato" : undefined} author={author} avatar={avatar} avatarColumn={grouped} hangAvatar={grouped} quote={quote} sending={sending} actions={actions} showActions={Boolean(actions)} attachments={mediaOnly ? (isUser ? <div className="message-attachments"><AttachmentList attachments={message.attachments} /></div> : botAttachments) : undefined}>{bubble}</KitBubble>{!isUser && hasAttachments && !mediaOnly && botAttachments}{receipt}{!toolsRunning && isDesktop && toolRow}{relatedChat && onOpenRelatedChat && <RelatedMessageLink target={relatedChat} onOpen={onOpenRelatedChat} />}</div></article>;
+  return <article data-sender={grouped ? message.sender_bot_id : undefined} data-from={isUser ? "user" : message.sender_bot_id || "bot"} data-at={message.created_at} className={`message ${isUser ? "message-user" : "message-bot"}${sending ? " is-sending" : ""}${isUser && (message.delivery === "queued" || message.delivery === "sending_now" || message.delivery === "dropped") ? " is-queued" : ""}${mediaOnly ? " is-media-only" : ""}${grouped ? " is-group" : !isUser ? " is-dm" : ""} ${message.kind === "segment" ? "message-segment" : ""} ${message.kind === "forward_result" ? "message-forward-result" : ""} ${compact ? "message-compact" : ""}`} title={isDesktop ? `${formatExactTime(message.created_at, timezone)} · ${timezone}` : undefined}><div className={`message-body${tools && !isDesktop ? ` web-tool-body ${toolsRunning ? "is-tools-live" : "is-tools-done"}` : ""}`}>{scheduled && <div className={`message-meta ${hideMeta ? "compact" : ""}`}><span>{t("message.scheduled")}</span></div>}{(toolsRunning || !isDesktop) && toolRow}{userAttachments}<KitBubble role={isUser ? "user" : "bot"} botColor={!isUser && message.sender_bot_id && message.sender_bot_id !== "system" ? ground ?? "tomato" : undefined} author={author} avatar={avatar} avatarColumn={grouped} hangAvatar={grouped} quote={quote} sending={sending} actions={actions} showActions={Boolean(actions)} attachments={mediaOnly ? (isUser ? <div className="message-attachments"><AttachmentList attachments={message.attachments} /></div> : botAttachments) : undefined}>{bubble}</KitBubble>{!isUser && hasAttachments && !mediaOnly && botAttachments}{receipt}{!toolsRunning && isDesktop && toolRow}{relatedChat && onOpenRelatedChat && <RelatedMessageLink target={relatedChat} onOpen={onOpenRelatedChat} />}</div></article>;
 }
 /** Everything one timeline row draws, derived by the workspace. Plain data only: the row is skipped when none of it changed. */
 export interface RowModel {
@@ -213,6 +214,10 @@ export interface RowHandlers {
   retrySend: (clientMessageId: string) => void;
   editUnsent: (clientMessageId: string) => void;
   deleteUnsent: (clientMessageId: string) => void;
+  /** A queued message (not read yet): take it back into the composer, withdraw it, or deliver it now. */
+  queuedEdit: (message: Message) => void;
+  queuedCancel: (message: Message) => void;
+  queuedSendNow: (message: Message) => void;
   retryRun: (runId: string) => Promise<void>;
   loadDetails: (runId: string, offset: number) => Promise<void>;
   retrySummary: (runId: string) => void;
@@ -236,7 +241,7 @@ export const MessageRow = memo(function MessageRow({ model: m, h, stream }: { mo
   const failedHere = m.receipt?.state === "failed" && message.role === "user" && Boolean(message.client_message_id);
   useEffect(() => { if (!failedHere) setUnsentMenu(null); }, [failedHere]);
   const tools = m.processTools ? <ToolActivityList activities={m.processTools} progress={m.processProgress} summaries={m.processSummaries} summaryErrors={m.processSummaryErrors} summaryLoading={m.processSummaryLoading} details={m.toolLists!.details} onLoadDetails={h.loadDetails} onRetrySummary={h.retrySummary} botById={m.toolLists!.botById} activeRunIds={m.toolLists!.activeRunIds} /> : undefined;
-  const receipt = m.receipt && (m.receipt.state === "failed" || m.receipt.state === "sending" || m.receipt.state === "retrying") ? <SendReceipt receipt={m.receipt} onRetry={m.canRetryReceipt ? () => h.retrySend(message.client_message_id!) : undefined} onEdit={() => h.editUnsent(message.client_message_id!)} onDelete={() => h.deleteUnsent(message.client_message_id!)} /> : message.delivery ? <DeliveryNote state={message.delivery} /> : undefined;
+  const receipt = m.receipt && (m.receipt.state === "failed" || m.receipt.state === "sending" || m.receipt.state === "retrying") ? <SendReceipt receipt={m.receipt} onRetry={m.canRetryReceipt ? () => h.retrySend(message.client_message_id!) : undefined} onEdit={() => h.editUnsent(message.client_message_id!)} onDelete={() => h.deleteUnsent(message.client_message_id!)} /> : message.delivery === "read" ? <DeliveryNote state="read" /> : message.delivery ? <QueuedActions state={message.delivery} excerpt={previewText(readReplyMarker(message.content).body).slice(0, 40)} onEdit={() => h.queuedEdit(message)} onCancel={() => h.queuedCancel(message)} onSendNow={() => h.queuedSendNow(message)} /> : undefined;
   const actions = m.hasBar ? <MessageActionsSlot id={message.id}><MessageHoverActions message={message} timezone={m.timezone} copyText={m.copyText}
       onReact={anchor => h.react(message.id, anchor)} onMore={anchor => h.react(message.id, anchor)}
       onActivity={m.activityToggle && m.activityRunId ? () => h.toggleActivity(m.activityRunId!) : undefined} activityOpen={m.activityOpen}
@@ -263,6 +268,7 @@ export const MessageRow = memo(function MessageRow({ model: m, h, stream }: { mo
     </div>
     {unsentMenu && failedHere && message.client_message_id && <Suspense fallback={null}><UnsentMenu x={unsentMenu.x} y={unsentMenu.y} t={t} onEdit={() => h.editUnsent(message.client_message_id!)} onDelete={() => h.deleteUnsent(message.client_message_id!)} close={() => setUnsentMenu(null)} /></Suspense>}
     {m.canReact && <MessageReactions message={message} botNames={m.botNames} onReply={m.hasBar && m.canReply ? () => h.reply(message) : undefined} onCopy={m.copyText ? () => void writeClipboard(m.copyText!) : undefined} menuPosition={m.menuPosition} onCloseMenu={h.closeMenu} onActivity={m.activityToggle && m.activityRunId ? () => h.toggleActivity(m.activityRunId!) : undefined} activityOpen={m.activityOpen} onSet={(emoji, present) => h.setReaction(message, emoji, present)} />}
+    {m.run?.status === "cancelled" && message.role !== "user" && message.run_id === m.run.id && message.content.trim() !== "" && <StoppedNote />}
     {m.traceRun && <div className="message-work-trace"><Suspense fallback={null}><WorkTrace run={m.traceRun} /></Suspense></div>}
     {m.ownerNodes}
     {m.taskCards && <Suspense fallback={null}>{m.taskCards.map(card => <TaskCard key={card.id} card={card} />)}</Suspense>}
