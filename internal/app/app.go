@@ -202,7 +202,22 @@ type Memory struct {
 	Revision       int64  `json:"revision"`
 	CreatedAt      string `json:"created_at"`
 	UpdatedAt      string `json:"updated_at"`
+	// Scope is how far the memory reaches: "bot" (this Bot only), "group" (this
+	// group only) or "shared" (every Bot). ConversationID stays the place it
+	// was written, so a shared memory keeps its origin.
+	Scope string `json:"scope"`
+	// SourceMessageID and SourceRunID name the turn that caused a Bot save.
+	SourceMessageID string `json:"source_message_id,omitempty"`
+	SourceRunID     string `json:"source_run_id,omitempty"`
 }
+
+const memoryCols = "id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id"
+
+const (
+	memoryScopeBot    = "bot"
+	memoryScopeGroup  = "group"
+	memoryScopeShared = "shared"
+)
 
 type Config struct {
 	BrowserInstanceID   string                   // Root instance identity, supplied by the gateway.
@@ -843,10 +858,20 @@ CREATE INDEX IF NOT EXISTS events_delta ON events(conversation_id,id) WHERE type
 	for _, col := range []struct{ name, ddl string }{
 		{"title", `ALTER TABLE memories ADD COLUMN title TEXT NOT NULL DEFAULT ''`},
 		{"description", `ALTER TABLE memories ADD COLUMN description TEXT NOT NULL DEFAULT ''`},
+		{"scope", `ALTER TABLE memories ADD COLUMN scope TEXT NOT NULL DEFAULT ''`},
+		{"source_message_id", `ALTER TABLE memories ADD COLUMN source_message_id TEXT NOT NULL DEFAULT ''`},
+		{"source_run_id", `ALTER TABLE memories ADD COLUMN source_run_id TEXT NOT NULL DEFAULT ''`},
 	} {
 		if err = ensureColumn(s.db, "memories", col.name, col.ddl); err != nil {
 			return err
 		}
+	}
+	// Rows written before scopes existed: a memory in a group is group-only,
+	// every other one belongs to its Bot. Matches only rows still unset, so
+	// it is safe to run on every start.
+	if _, err = s.db.Exec(`UPDATE memories SET scope='group' WHERE scope='' AND conversation_id IN (SELECT id FROM conversations WHERE kind='group');
+UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memories_shared ON memories(created_at) WHERE scope='shared'`); err != nil {
+		return err
 	}
 	for _, col := range []struct{ name, ddl string }{
 		{"source", `ALTER TABLE run_wakes ADD COLUMN source TEXT NOT NULL DEFAULT 'wake'`},
@@ -1100,7 +1125,7 @@ func scanRun(r interface{ Scan(...any) error }) (Run, error) {
 func scanMemory(r interface{ Scan(...any) error }) (Memory, error) {
 	var m Memory
 	var b sql.NullString
-	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Title, &m.Description, &m.Revision, &m.CreatedAt, &m.UpdatedAt)
+	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Title, &m.Description, &m.Revision, &m.CreatedAt, &m.UpdatedAt, &m.Scope, &m.SourceMessageID, &m.SourceRunID)
 	m.BotID = b.String
 	return m, err
 }
@@ -1706,6 +1731,17 @@ func (s *Store) AddMemoryWithMetadata(conv, bot string, input MemoryInput) (Memo
 // addMemoryWithOrigin records who the memory came from beside the row. An
 // empty origin writes no provenance, which readers report as unrecorded.
 func (s *Store) addMemoryWithOrigin(conv, bot string, input MemoryInput, origin string) (Memory, error) {
+	scope := memoryScopeBot
+	var kind string
+	if s.db.QueryRow(`SELECT kind FROM conversations WHERE id=?`, conv).Scan(&kind) == nil && kind == "group" {
+		scope = memoryScopeGroup
+	}
+	return s.addMemoryScoped(conv, bot, scope, "", "", input, origin)
+}
+
+// addMemoryScoped is the one insert. srcMessage and srcRun name the turn that
+// caused a Bot save; they stay empty for a memory the person typed.
+func (s *Store) addMemoryScoped(conv, bot, scope, srcMessage, srcRun string, input MemoryInput, origin string) (Memory, error) {
 	title, description, err := normalizeDisplayMetadata(input.Title, input.Description, false)
 	if err != nil {
 		return Memory{}, err
@@ -1714,13 +1750,13 @@ func (s *Store) addMemoryWithOrigin(conv, bot string, input MemoryInput, origin 
 		return Memory{}, errors.New("content required")
 	}
 	t := now()
-	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: input.Content, Title: title, Description: description, Revision: 1, CreatedAt: t, UpdatedAt: t}
+	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: input.Content, Title: title, Description: description, Revision: 1, CreatedAt: t, UpdatedAt: t, Scope: scope, SourceMessageID: srcMessage, SourceRunID: srcRun}
 	tx, e := s.db.Begin()
 	if e != nil {
 		return Memory{}, e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), m.Content, m.Title, m.Description, 1, t, t); e != nil {
+	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), m.Content, m.Title, m.Description, 1, t, t, scope, srcMessage, srcRun); e != nil {
 		return Memory{}, e
 	}
 	if origin != "" {
@@ -1737,7 +1773,7 @@ func (s *Store) addMemoryWithOrigin(conv, bot string, input MemoryInput, origin 
 	return m, nil
 }
 func (s *Store) Memories(conv, bot string) ([]Memory, error) {
-	q := `SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND (bot_id IS NULL OR bot_id=?) ORDER BY created_at,id`
+	q := `SELECT ` + memoryCols + ` FROM memories WHERE conversation_id=? AND scope<>'shared' AND (bot_id IS NULL OR bot_id=?) ORDER BY created_at,id`
 	rows, e := s.db.Query(q, conv, bot)
 	if e != nil {
 		return nil, e
@@ -1753,11 +1789,42 @@ func (s *Store) Memories(conv, bot string) ([]Memory, error) {
 	}
 	return out, rows.Err()
 }
+
+// MemoriesForConversation is what a conversation's Bot reads: its own scope
+// plus every shared memory, oldest first.
 func (s *Store) MemoriesForConversation(id string, c Conversation) ([]Memory, error) {
+	var base []Memory
+	var e error
 	if c.Kind == "dm" {
-		return s.Memories(id, c.BotID)
+		base, e = s.Memories(id, c.BotID)
+	} else {
+		base, e = s.queryMemories(`SELECT `+memoryCols+` FROM memories WHERE conversation_id=? AND scope<>'shared' AND bot_id IS NULL ORDER BY created_at,id`, id)
 	}
-	rows, e := s.db.Query(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND bot_id IS NULL ORDER BY created_at,id`, id)
+	if e != nil {
+		return nil, e
+	}
+	return s.withSharedMemories(base)
+}
+
+// withSharedMemories adds the memories every Bot shares, keeping creation order.
+func (s *Store) withSharedMemories(base []Memory) ([]Memory, error) {
+	shared, e := s.queryMemories(`SELECT ` + memoryCols + ` FROM memories WHERE scope='shared' ORDER BY created_at,id`)
+	if e != nil || len(shared) == 0 {
+		return base, e
+	}
+	out := append(append(make([]Memory, 0, len(base)+len(shared)), base...), shared...)
+	sort.SliceStable(out, func(i, j int) bool { return out[i].CreatedAt < out[j].CreatedAt })
+	return out, nil
+}
+
+// AllMemories lists every memory in the workspace, newest first, for the
+// memory page.
+func (s *Store) AllMemories() ([]Memory, error) {
+	return s.queryMemories(`SELECT ` + memoryCols + ` FROM memories ORDER BY created_at DESC,id`)
+}
+
+func (s *Store) queryMemories(q string, args ...any) ([]Memory, error) {
+	rows, e := s.db.Query(q, args...)
 	if e != nil {
 		return nil, e
 	}
@@ -1773,15 +1840,18 @@ func (s *Store) MemoriesForConversation(id string, c Conversation) ([]Memory, er
 	return out, rows.Err()
 }
 func (s *Store) GetMemory(id string) (Memory, error) {
-	return scanMemory(s.db.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	return scanMemory(s.db.QueryRow(`SELECT `+memoryCols+` FROM memories WHERE id=?`, id))
 }
 func (s *Store) UpdateMemory(id, content string) (Memory, error) {
 	return s.PatchMemory(id, MemoryPatch{Content: &content})
 }
 
 func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
-	if patch.Title == nil && patch.Description == nil && patch.Content == nil {
-		return Memory{}, errors.New("provide title, description or content")
+	if patch.Title == nil && patch.Description == nil && patch.Content == nil && patch.Scope == nil {
+		return Memory{}, errors.New("provide title, description, content or scope")
+	}
+	if patch.Scope != nil && *patch.Scope != memoryScopeBot && *patch.Scope != memoryScopeShared {
+		return Memory{}, errors.New("scope must be bot or shared")
 	}
 	if err := validateMetadataPatch(patch.Title, patch.Description); err != nil {
 		return Memory{}, err
@@ -1797,7 +1867,7 @@ func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
 		return Memory{}, e
 	}
 	defer tx.Rollback()
-	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	m, e := scanMemory(tx.QueryRow(`SELECT `+memoryCols+` FROM memories WHERE id=?`, id))
 	if e != nil {
 		return Memory{}, e
 	}
@@ -1807,15 +1877,41 @@ func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
 	if patch.Content != nil {
 		m.Content = *patch.Content
 	}
+	original := m.Scope
+	if patch.Scope != nil {
+		if *patch.Scope == memoryScopeShared {
+			m.Scope = memoryScopeShared
+		} else {
+			// Back to where it was written: a group keeps it for the group,
+			// anywhere else it returns to the Bot that wrote it.
+			var kind, convBot string
+			var cb sql.NullString
+			if e = tx.QueryRow(`SELECT kind,bot_id FROM conversations WHERE id=?`, m.ConversationID).Scan(&kind, &cb); e != nil {
+				return Memory{}, e
+			}
+			convBot = cb.String
+			if kind == "group" {
+				m.Scope = memoryScopeGroup
+			} else {
+				m.Scope = memoryScopeBot
+				if m.BotID == "" {
+					m.BotID = convBot
+				}
+			}
+		}
+	}
 	if patch.Title != nil {
 		m.Title = compactWhitespace(*patch.Title)
 	}
 	if patch.Description != nil {
 		m.Description = compactWhitespace(*patch.Description)
 	}
+	if patch.Scope != nil && patch.Title == nil && patch.Description == nil && patch.Content == nil && m.Scope == original {
+		return m, nil // already there: no write, no new revision
+	}
 	m.Revision++
 	m.UpdatedAt = now()
-	if _, e = tx.Exec(`UPDATE memories SET content=?,title=?,description=?,revision=?,updated_at=? WHERE id=?`, m.Content, m.Title, m.Description, m.Revision, m.UpdatedAt, id); e != nil {
+	if _, e = tx.Exec(`UPDATE memories SET content=?,title=?,description=?,revision=?,updated_at=?,scope=?,bot_id=? WHERE id=?`, m.Content, m.Title, m.Description, m.Revision, m.UpdatedAt, m.Scope, nullString(m.BotID), id); e != nil {
 		return Memory{}, e
 	}
 	if e = insertEventTx(tx, m.ConversationID, "memory", m, m.UpdatedAt); e != nil {
@@ -1832,7 +1928,7 @@ func (s *Store) DeleteMemory(id string) error {
 		return e
 	}
 	defer tx.Rollback()
-	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	m, e := scanMemory(tx.QueryRow(`SELECT `+memoryCols+` FROM memories WHERE id=?`, id))
 	if e != nil {
 		return e
 	}
@@ -3525,6 +3621,8 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 		s.conversations(w, r)
 	case strings.HasPrefix(p, "conversations/"):
 		s.conversation(w, r, strings.TrimPrefix(p, "conversations/"))
+	case p == "memories":
+		s.memoryIndex(w, r)
 	case strings.HasPrefix(p, "memories/"):
 		s.memory(w, r, strings.TrimPrefix(p, "memories/"))
 	case strings.HasPrefix(p, "runs/"):
@@ -5316,7 +5414,11 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 		if m, ok := duplicateMemory(existing, x.Content); ok {
 			return "already saved; existing memory id " + m.ID, nil
 		}
-		m, e := s.store.addMemoryWithOrigin(s.memoryConversationID(c, r.BotID), memoryBot, x, s.botMemoryOrigin(r, x.Source))
+		scope := memoryScopeBot
+		if memoryBot == "" {
+			scope = memoryScopeGroup
+		}
+		m, e := s.store.addMemoryScoped(s.memoryConversationID(c, r.BotID), memoryBot, scope, r.TriggerMessageID, r.ID, x, s.botMemoryOrigin(r, x.Source))
 		return m.ID, e
 	}}, {Name: "search_history", ApprovalExpiryReadOnly: true, Description: "Search this conversation's full stored history for messages containing the given text. Your context holds only recent turns plus a summary of older ones, so use this when the person refers to something said earlier that you do not see in the visible conversation, the summary or the memory, before you answer from general knowledge or say you do not know. The match is on literal text, case-insensitive: query with a distinctive word or short phrase the person is likely to have used, and try another wording if nothing comes back. Returns a window of matching messages with total and next_offset; pass next_offset as offset for the following window. order is newest (default) or oldest.", Parameters: objectSchema(map[string]any{"query": map[string]any{"type": "string"}, "offset": map[string]any{"type": "integer", "minimum": 0, "description": "Matches to skip; use next_offset from the previous window."}, "order": map[string]any{"type": "string", "enum": []string{"newest", "oldest"}}}, []string{"query"}), Execute: func(ctx context.Context, b json.RawMessage) (string, error) {
 		var x struct {
@@ -5603,30 +5705,22 @@ func (s *Server) memory(w http.ResponseWriter, r *http.Request, id string) {
 		writeErr(w, 404, "not_found", "memory not found")
 		return
 	}
-	c, e := s.store.GetConversation(m.ConversationID)
-	if e != nil {
-		writeErr(w, 404, "not_found", "conversation not found")
-		return
-	}
 	if r.Method == http.MethodGet {
-		v, _ := s.store.Memories(c.ID, m.BotID)
-		for _, x := range v {
-			if x.ID == m.ID {
-				writeJSON(w, 200, x)
-				return
-			}
-		}
-		writeErr(w, 404, "not_found", "memory not found")
+		writeJSON(w, 200, m)
 		return
 	}
 	if r.Method == http.MethodPatch {
 		var x MemoryPatch
-		if decode(r, &x) != nil || (x.Content == nil && x.Title == nil && x.Description == nil) {
-			writeErr(w, 400, "invalid_request", "provide content, title or description")
+		if decode(r, &x) != nil || (x.Content == nil && x.Title == nil && x.Description == nil && x.Scope == nil) {
+			writeErr(w, 400, "invalid_request", "provide content, title, description or scope")
 			return
 		}
 		if err := validateMetadataPatch(x.Title, x.Description); err != nil {
 			writeErr(w, 400, "invalid_memory", err.Error())
+			return
+		}
+		if x.Scope != nil && *x.Scope != memoryScopeBot && *x.Scope != memoryScopeShared {
+			writeErr(w, 400, "invalid_request", "scope must be bot or shared")
 			return
 		}
 		if x.Content != nil && strings.TrimSpace(*x.Content) == "" {

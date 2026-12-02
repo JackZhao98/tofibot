@@ -62,7 +62,7 @@ for (const engine of [chromium, webkit]) {
       const menu = page.locator('.sidebar-account-menu:not(.sidebar-account-submenu)');
       await menu.waitFor();
       assert.equal(await menu.locator(".sidebar-account-menu-heading strong").innerText(), "Example");
-      assert.deepEqual(await menu.locator(":scope > [role=menuitem]").allTextContents(), ["Settings", "Usage", "Artifacts", "Language"]);
+      assert.deepEqual(await menu.locator(":scope > [role=menuitem]").allTextContents(), ["Settings", "Usage", "Artifacts", "Memory", "Language"]);
       const animation = await menu.evaluate(element => getComputedStyle(element).animationName);
       assert.equal(animation, "tb-pop-in", "the account menu uses the shared popup motion (the kit .tb-pop, PR 2.3)");
       const theme = menu.locator(".sidebar-account-theme");

@@ -47,6 +47,11 @@ func (s *Store) applyPortableSQL(ctx context.Context, b portableBundle, previewI
 		newID(x.ID)
 	}
 	for _, x := range b.Memories {
+		switch x.Scope {
+		case memoryScopeBot, memoryScopeGroup, memoryScopeShared:
+		default:
+			x.Scope = "" // unknown or absent: derived from the conversation
+		}
 		newID(x.ID)
 	}
 	for _, x := range b.Schedules {
@@ -106,7 +111,7 @@ func (s *Store) applyPortableSQL(ctx context.Context, b portableBundle, previewI
 		}
 	}
 	for _, x := range b.Memories {
-		if _, err = tx.ExecContext(ctx, `INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`, id(x.ID), id(x.ConversationID), nullString(id(x.BotID)), x.Content, x.Title, x.Description, x.Revision, x.CreatedAt, x.UpdatedAt); err != nil {
+		if _, err = tx.ExecContext(ctx, `INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id) VALUES(?,?,?,?,?,?,?,?,?,CASE WHEN ?='' THEN (CASE WHEN (SELECT kind FROM conversations WHERE id=?)='group' THEN 'group' ELSE 'bot' END) ELSE ? END,?)`, id(x.ID), id(x.ConversationID), nullString(id(x.BotID)), x.Content, x.Title, x.Description, x.Revision, x.CreatedAt, x.UpdatedAt, x.Scope, id(x.ConversationID), x.Scope, id(x.SourceMessageID)); err != nil {
 			return result, false, err
 		}
 		if err = provenance("memory", x.ID, x.Origin); err != nil {

@@ -943,5 +943,23 @@
     "stopped": "已停止",
     "partial_kept": "已保留部分回覆",
     "withdraw_failed": "沒能撤回這則訊息"
+  },
+  "memoryMarker": {
+    "saved": "已記住：{{title}}",
+    "undone": "已復原，{{title}} 已移除。",
+    "removed": "{{title}} 已被移除。",
+    "changed": "{{title}} 之後已被修改。",
+    "open": "檢視",
+    "open_aria": "在「記憶」中檢視 {{title}}",
+    "undo": "復原",
+    "undo_aria": "復原：{{title}}",
+    "retry": "重試",
+    "undo_failed": "無法復原。",
+    "many_other": "已記住 {{count}} 件事",
+    "scope": {
+      "bot": "僅限此 Bot",
+      "shared": "所有 Bot 共享",
+      "group": "僅限此群組"
+    }
   }
 }

@@ -266,7 +266,7 @@ func (s *Store) exportPortable(ctx context.Context, instance string, selection p
 			}
 		}
 		if cat["memories"] {
-			rows, err = tx.QueryContext(ctx, `SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE conversation_id=? ORDER BY id`, c.ID)
+			rows, err = tx.QueryContext(ctx, `SELECT `+memoryCols+` FROM memories WHERE conversation_id=? ORDER BY id`, c.ID)
 			if err != nil {
 				return b, err
 			}

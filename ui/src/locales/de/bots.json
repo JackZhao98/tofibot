@@ -46,7 +46,37 @@
       "bot": "Erinnerungen, die dieser Bot speichert, erscheinen hier."
     },
     "cat_name": "Mochi",
-    "add": "Erinnerung hinzufügen"
+    "add": "Erinnerung hinzufügen",
+    "page": {
+      "loading": "Gedächtnis wird geladen …",
+      "load_error": "Gedächtnis konnte nicht geladen werden",
+      "retry": "Erneut versuchen",
+      "empty_title": "Noch nichts gemerkt",
+      "no_match": "Keine passenden Einträge.",
+      "clear": "Filter zurücksetzen",
+      "filter": "Nach Bereich filtern",
+      "count_one": "{{count}} Eintrag",
+      "count_other": "{{count}} Einträge",
+      "unnamed": "Ohne Namen",
+      "change_scope": "Bereich ändern",
+      "scope_error": "Bereich konnte nicht geändert werden",
+      "delete_question": "„{{title}}“ löschen? Bots merken es sich dann nicht mehr.",
+      "all_link": "Gedächtnis aller Bots"
+    },
+    "scope": {
+      "all": "Alle Bereiche",
+      "bot": "Nur dieser Bot",
+      "shared": "Für alle Bots",
+      "group": "Nur diese Gruppe"
+    },
+    "origin": {
+      "user": "Von dir geschrieben",
+      "bot": "Von {{bot}} gespeichert"
+    },
+    "source": {
+      "link": "Aus einer Unterhaltung",
+      "gone": "Ursprüngliche Unterhaltung nicht mehr verfügbar"
+    }
   },
   "apiError": {
     "archive_busy": "Es laufen noch Aufgaben. Warte, bis sie fertig sind, oder stoppe sie, und stelle dann wieder her.",

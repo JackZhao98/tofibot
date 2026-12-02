@@ -46,7 +46,38 @@
       "bot": "Les souvenirs enregistrés par ce Bot apparaîtront ici."
     },
     "cat_name": "Mochi",
-    "add": "Ajouter un souvenir"
+    "add": "Ajouter un souvenir",
+    "page": {
+      "loading": "Chargement de la mémoire…",
+      "load_error": "Impossible de charger la mémoire",
+      "retry": "Réessayer",
+      "empty_title": "Rien de mémorisé pour l’instant",
+      "no_match": "Aucun souvenir ne correspond.",
+      "clear": "Effacer les filtres",
+      "filter": "Filtrer par portée",
+      "count_one": "{{count}} souvenir",
+      "count_many": "{{count}} souvenirs",
+      "count_other": "{{count}} souvenirs",
+      "unnamed": "Sans nom",
+      "change_scope": "Changer la portée",
+      "scope_error": "Impossible de changer la portée",
+      "delete_question": "Supprimer « {{title}} » ? Les Bots ne s’en souviendront plus.",
+      "all_link": "Mémoire de tous les Bots"
+    },
+    "scope": {
+      "all": "Toutes les portées",
+      "bot": "Ce Bot uniquement",
+      "shared": "Partagé entre les Bots",
+      "group": "Ce groupe uniquement"
+    },
+    "origin": {
+      "user": "Écrit par vous",
+      "bot": "Enregistré par {{bot}}"
+    },
+    "source": {
+      "link": "Depuis une conversation",
+      "gone": "Conversation d’origine indisponible"
+    }
   },
   "apiError": {
     "archive_busy": "Des tâches sont encore en cours. Attendez qu'elles se terminent ou arrêtez-les, puis restaurez.",

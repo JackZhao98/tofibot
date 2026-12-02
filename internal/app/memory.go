@@ -254,6 +254,10 @@ func formatSummaryMessages(msgs []Message) string {
 func (s *Server) longTermMemoryTools(c Conversation, r Run) []Tool {
 	scopeConv := s.memoryConversationID(c, r.BotID)
 	scopeOK := func(m Memory) bool {
+		// A shared memory is every Bot's context: only the person changes or removes it.
+		if m.Scope == memoryScopeShared {
+			return false
+		}
 		if m.ConversationID != scopeConv {
 			return false
 		}
@@ -271,6 +275,9 @@ func (s *Server) longTermMemoryTools(c Conversation, r Run) []Tool {
 			return Memory{}, err
 		}
 		if m, ok := resolveMemoryAlias(ms, id); ok {
+			if m.Scope == memoryScopeShared {
+				return Memory{}, errors.New("memory is shared across Bots; only the person can change or delete it")
+			}
 			return m, nil
 		}
 		return Memory{}, errors.New("memory not found in scope")
@@ -363,7 +370,11 @@ func (s *Server) scopedMemories(c Conversation, botID string) ([]Memory, error) 
 	if c.Kind == "group" {
 		return s.store.MemoriesForConversation(c.ID, c)
 	}
-	return s.store.Memories(s.memoryConversationID(c, botID), botID)
+	own, err := s.store.Memories(s.memoryConversationID(c, botID), botID)
+	if err != nil {
+		return nil, err
+	}
+	return s.store.withSharedMemories(own)
 }
 
 func memoryAlias(id string) string {

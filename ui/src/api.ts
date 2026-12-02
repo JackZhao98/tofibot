@@ -1,5 +1,5 @@
 import {originComputerID} from "./desktop";
-import type { CompatEndpointInput, CompatListedModel, SearchResults, TaskImpact, FollowupAccount, FollowupBotSettings, FollowupOverview, FollowupVerdict, AgentUsageTotal, Attachment, Bot, ComputerHealth, Config, ContentPatch, ContextUsage, Conversation, EventEnvelope, Memory, MemoryInput, Message, ModelCatalog, ModelProviderStatus, Run, RunContextSnapshot, RunHealth, Schedule, ScheduleKind, SchedulePatchInput, StreamDraft, ToolActivity, ToolActivityDetailPage, ToolActivityRunSummary, UsageCall, UsagePeriod, WebToolsView, WorkspaceEventEnvelope, WorkItem, Weekday } from "./types";
+import type { CompatEndpointInput, CompatListedModel, SearchResults, TaskImpact, FollowupAccount, FollowupBotSettings, FollowupOverview, FollowupVerdict, AgentUsageTotal, Attachment, Bot, ComputerHealth, Config, ContentPatch, ContextUsage, Conversation, EventEnvelope, Memory, MemoryEntry, MemoryInput, MemoryPatch, Message, ModelCatalog, ModelProviderStatus, Run, RunContextSnapshot, RunHealth, Schedule, ScheduleKind, SchedulePatchInput, StreamDraft, ToolActivity, ToolActivityDetailPage, ToolActivityRunSummary, UsageCall, UsagePeriod, WebToolsView, WorkspaceEventEnvelope, WorkItem, Weekday } from "./types";
 import { i18n } from "./i18n";
 import { codeText } from "./i18n/codeText";
 import { invalidateModelCatalog } from "./modelCatalogStore";
@@ -137,7 +137,8 @@ export const api = {
   retryRun: (id: string) => request<Run>(`/api/runs/${encodeURIComponent(id)}/retry`, { method: "POST" }),
   memories: (id: string) => request<{ memories: Memory[] | null }>(`/api/conversations/${encodeURIComponent(id)}/memories`).then((result) => ({ memories: result.memories ?? [] })),
   createMemory: (id: string, input: MemoryInput) => request<Memory>(`/api/conversations/${encodeURIComponent(id)}/memories`, json(input)),
-  updateMemory: (id: string, input: ContentPatch) => request<Memory>(`/api/memories/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+  allMemories: () => request<{ memories: MemoryEntry[] | null }>("/api/memories").then(result => result.memories ?? []),
+  updateMemory: (id: string, input: MemoryPatch) => request<Memory>(`/api/memories/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
   deleteMemory: (id: string) => request<void>(`/api/memories/${encodeURIComponent(id)}`, { method: "DELETE" }),
   schedules: (id: string) => request<{ schedules: Schedule[] }>(`/api/conversations/${encodeURIComponent(id)}/schedules`),
   scheduleAgenda: (id: string, scope: "bots" | "conversations", history = false) => request<{ schedules: Schedule[] }>(`/api/${scope}/${encodeURIComponent(id)}/schedules?${scope === "bots" ? `history=${history}` : `view=${history ? "history" : "upcoming"}`}`),

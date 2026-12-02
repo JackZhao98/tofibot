@@ -1,0 +1,9 @@
+/* The chat's memory marker is a quiet muted line, weaker than the work log. Layout only; parts are the kit's. */
+@layer legacy {
+.memory-marker { display:flex; align-items:center; flex-wrap:wrap; gap:8px; margin:4px 0 0; font-size:12px; color:var(--muted); }
+.memory-marker.is-many { align-items:flex-start; }
+.memory-marker-title { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; max-width:min(60ch,100%); }
+.memory-marker-list { list-style:none; margin:6px 0 0; padding:0; display:grid; gap:4px; }
+.memory-marker-row { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.memory-marker-error { color:var(--danger-text); }
+}

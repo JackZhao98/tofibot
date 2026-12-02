@@ -21,7 +21,7 @@ import "./memory-metadata.css";
 const empty: MemoryInput = { title: "", description: "", content: "" };
 const ready = (input: MemoryInput) => !!(input.title.trim() && input.description.trim() && input.content.trim());
 
-export function MemoryPanel({ memories, scope = "bot", onClose, onCreate, onUpdate, onDelete }: { memories: Memory[]; scope?: "bot" | "group"; conversationId: string; onClose: () => void; onCreate: (input: MemoryInput) => Promise<void>; onUpdate: (id: string, input: ContentPatch) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
+export function MemoryPanel({ memories, scope = "bot", onClose, onOpenAll, onCreate, onUpdate, onDelete }: { memories: Memory[]; scope?: "bot" | "group"; conversationId: string; onClose: () => void; onOpenAll?: () => void; onCreate: (input: MemoryInput) => Promise<void>; onUpdate: (id: string, input: ContentPatch) => Promise<void>; onDelete: (id: string) => Promise<void> }) {
   const debug = useDebugMode();
   const { t } = useTranslation("bots");
   const [creating, setCreating] = useState(false);
@@ -52,6 +52,7 @@ export function MemoryPanel({ memories, scope = "bot", onClose, onCreate, onUpda
   return <div className="detail-content">
     <div className="detail-heading"><h2>{scope === "group" ? t("memory.heading.group") : t("memory.heading.bot")}</h2><IconButton className="close-button" icon="close" label={t("memory.close_aria")} onClick={onClose} /></div>
     {error && <Banner tone="error">{error}</Banner>}
+    {onOpenAll && <Button variant="link" size="sm" className="memory-all-link" onClick={onOpenAll}>{t("memory.page.all_link")}</Button>}
     <Button size="sm" className="memory-add" aria-expanded={creating} onClick={() => setCreating(value => !value)}>{t("memory.add")}</Button>
     {creating && <form className="memory-create" onSubmit={event => { event.preventDefault(); if (ready(draft)) void save(() => onCreate(draft), () => { setDraft(empty); setCreating(false); }); }}>
       {fields(draft, setDraft)}
@@ -64,7 +65,7 @@ export function MemoryPanel({ memories, scope = "bot", onClose, onCreate, onUpda
         {fields(edit, setEdit, true)}
         <div className="card-actions"><Button type="submit" variant="primary" size="sm" disabled={!edit.content.trim() || busy}>{t("memory.save")}</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => setEditing(null)}>{t("memory.cancel")}</Button></div>
       </form> : <>
-        <strong className="memory-title">{display.title}</strong><p className="memory-description">{display.description}</p>
+        <strong className="memory-title">{display.title}</strong>{memory.scope === "shared" && <Tag>{t("memory.scope.shared")}</Tag>}<p className="memory-description">{display.description}</p>
         <Disclosure title={t("memory.view_full")}><div className="memory-details"><p>{memory.content}</p></div></Disclosure>
         <div className="memory-footer">{debug && <Tag>{t("memory.revision", { revision: memory.revision })}</Tag>}<span><Button variant="ghost" size="sm" disabled={busy} onClick={() => { const initial = { title: memory.title || "", description: memory.description || "", content: memory.content }; setEditing(memory.id); setBaseline(initial); setEdit(initial); setError(""); }}>{t("memory.edit_action")}</Button><ConfirmAction label={t("memory.delete")} question={t("memory.delete_question")} disabled={busy} onConfirm={() => save(() => onDelete(memory.id), () => {})} /></span></div>
       </>}</Card>;
