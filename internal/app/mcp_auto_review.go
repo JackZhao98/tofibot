@@ -921,9 +921,11 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 	// A standing allowance ("Always allow") replaces only this outcome: the
 	// reviewer found nothing to deny and asks a person. It is read again here,
 	// in this transaction, so a revoked or changed allowance never decides. A
-	// reviewer deny, a gap or a high-risk tool never reaches this point.
+	// reviewer deny, a gap or a high-risk tool never reaches this point. A call
+	// the reviewer reads as committing money is the one consequence a per-tool
+	// grant is not taken to cover: it stays with a person.
 	standingGrant := ""
-	if q.Status == questionPending && status == "human_required" && terminalErr == nil {
+	if q.Status == questionPending && status == "human_required" && terminalErr == nil && !(result.Consequence != nil && result.Consequence.Amount != "") {
 		allowanceID, matchErr := s.matchStandingAllowance(tx, c, r, call)
 		if matchErr != nil {
 			return matchErr

@@ -800,6 +800,26 @@ func TestStandingAllowanceAutoModeKeepsReviewerDeny(t *testing.T) {
 			t.Fatalf("auto-mode standing decision: %+v reviewer calls=%d uses=%d", q, f.p.calls.Load(), uses(f, id))
 		}
 	})
+	t.Run("paid call asks a person", func(t *testing.T) {
+		f, id := setup(t, "needs_human")
+		f.p.reply = func(_ context.Context, req *provider.ChatRequest) (*provider.ChatResponse, error) {
+			var in struct {
+				Digest string `json:"context_digest"`
+			}
+			_ = json.Unmarshal([]byte(req.Messages[0].Content), &in)
+			raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "r", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": map[string]any{"summary": "s", "recipient": "shop", "amount": "12 USD", "affects": "", "reversible": true, "outward": false}})
+			return &provider.ChatResponse{Content: string(raw)}, nil
+		}
+		before := f.effects.Load()
+		done := make(chan error, 1)
+		go func() { done <- f.executeArgs(context.Background(), `{"target":"beta"}`) }()
+		q := pendingCard(t, f)
+		if q.AnsweredBy != "" || f.effects.Load() != before || uses(f, id) != 0 {
+			t.Fatalf("an allowance decided a paid call: %+v", q)
+		}
+		_, _, _ = f.s.store.AnswerQuestion(q.ID, "synthetic-human", false)
+		_ = waitReviewDone(t, done)
+	})
 	t.Run("revoked in between asks a person", func(t *testing.T) {
 		f, id := setup(t, "needs_human")
 		if code := revokeRoute(t, f, id); code != 200 {
