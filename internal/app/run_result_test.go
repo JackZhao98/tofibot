@@ -1,9 +1,12 @@
 package app
 
 import (
+	"context"
 	"strings"
 	"testing"
 	"time"
+
+	"github.com/JackZhao98/tofibot/internal/runtime"
 )
 
 func TestCleanResultFactsAndFollowUpsDropInsteadOfRefusing(t *testing.T) {
@@ -126,5 +129,54 @@ func TestOnlyTheFinalAnswerOfALongRunIsMarkedLong(t *testing.T) {
 	rows := attentionRows(t, s)
 	if len(rows) != 1 || rows[0].Detail != attentionLongRun {
 		t.Fatalf("rows=%+v", rows)
+	}
+}
+
+// A normal chat run answers through send_message; the facts and follow-ups the
+// model sends there reach the published message.
+func TestToolAnswerWithFactsAndFollowUpsReachesTheMessage(t *testing.T) {
+	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
+		_, err := callTool(ctx, req, "send_message", "call-1", map[string]any{
+			"purpose": "answer", "outcome": "done", "text": "Done.",
+			"facts":      []map[string]any{{"label": "High", "value": "62"}},
+			"follow_ups": []string{"Show the week"},
+		})
+		return runtime.Result{}, err
+	}))
+	rows := assistantRows(t, s.store, run.ConversationID)
+	if len(rows) != 1 || rows[0].Result == nil || len(rows[0].Result.Facts) != 1 || len(rows[0].Result.FollowUps) != 1 {
+		t.Fatalf("rows=%+v result=%+v", rows, rows[0].Result)
+	}
+}
+
+// The optional answer fields are named beside the request of a structured run,
+// and their wording follows the prompt rules: principles only, no examples.
+func TestResultFieldsAreNamedInTheRequestNoteWithoutExamples(t *testing.T) {
+	srv, err := NewServer(Config{DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer srv.Close()
+	b, _ := srv.store.CreateBot("Prompt Bot", "", "model")
+	c, _ := srv.store.GetConversation(b.DMConversationID)
+	_, run, _, err := srv.store.AddUserRun(c.ID, b.ID, "hello", "line-1")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run.structured = true
+	pm, system := srv.buildContextParts(c, run, b)
+	if strings.Contains(system, "follow_ups") {
+		t.Fatal("the fields belong beside the request, not in the cached system text")
+	}
+	if note := pm[len(pm)-2].Content; !strings.Contains(note, "follow_ups") || !strings.Contains(note, "facts") {
+		t.Fatalf("the request note must name the fields: %q", note)
+	}
+	for _, text := range []string{sayFactsDescription, sayFollowUpsDescription, sayResultFieldsLine} {
+		low := strings.ToLower(text)
+		for _, banned := range []string{"e.g.", "for example", "such as", "\"", "「"} {
+			if strings.Contains(low, banned) {
+				t.Fatalf("%q contains %q", text, banned)
+			}
+		}
 	}
 }

@@ -1143,9 +1143,9 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 	}
 	if r.structured {
 		if r.Kind == runKindSchedule || r.scheduleTask != nil {
-			noteText += "\n" + sayPrincipleLineScheduled
+			noteText += "\n" + sayPrincipleLineScheduled + sayResultFieldsLine
 		} else {
-			noteText += "\n" + sayPrincipleLine
+			noteText += "\n" + sayPrincipleLine + sayResultFieldsLine
 		}
 		if acknowledgesBeforeWork(c, r) {
 			noteText += " " + sayAcknowledgeLine
