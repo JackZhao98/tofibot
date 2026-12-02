@@ -22,8 +22,8 @@ import (
 )
 
 const autoReviewActor = "auto-review"
-const autoReviewPolicyVersion = "mcp-all-external-v8"
-const autoReviewProvenance = "host-mcp-review-binding-v8"
+const autoReviewPolicyVersion = "mcp-all-external-v9"
+const autoReviewProvenance = "host-mcp-review-binding-v9"
 const autoReviewTimeout = 30 * time.Second
 const autoReviewValidity = 2 * time.Minute
 
@@ -46,10 +46,19 @@ type MCPReviewDisplay struct {
 	// GrantID names the remembered approval that decided the card
 	// (mcp_remembered_approvals.id). Audit only; it never grants anything.
 	GrantID string `json:"grant_id,omitempty"`
+	// Consequence is the reviewer's own reading of what the call does; Tier is
+	// derived by the host from it (see mcpConsequenceTier). Both are shown on
+	// the card as the reviewer's reading, never as verified fact.
+	Consequence *MCPConsequence `json:"consequence,omitempty"`
+	Tier        string          `json:"tier,omitempty"`
 }
 
 // mcpDecisionSourceTier marks a decision the tool tier made, not the reviewer.
 const mcpDecisionSourceTier = "tool_tier"
+
+// mcpDecisionSourceAutoAllow marks a light-tier call the owner's hands-off
+// auto-allow level let through.
+const mcpDecisionSourceAutoAllow = "auto_allow_setting"
 
 // Reviewer failure categories. They are stored on the review row, shown in the
 // stored reason and logged once per failed request; none carries arguments,
@@ -305,6 +314,8 @@ func verifyMCPGroupRound(db reviewQuerier, c Conversation, r Run) error {
 type mcpReviewResult struct {
 	Decision, Reason, ContextDigest, RiskLevel string
 	ConfirmationRequired                       bool
+	// Consequence is present only on needs_human, as the reviewer wrote it.
+	Consequence *MCPConsequence
 	// Source is set when the host, not the reviewer, produced the result
 	// (mcpDecisionSourceTier). It is never parsed from a model answer.
 	Source string
@@ -388,7 +399,7 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 		}
 		return rule("no_text")
 	}
-	if len(resp.Content) > 4096 {
+	if len(resp.Content) > 6144 {
 		return rule("too_long")
 	}
 	if !utf8.ValidString(resp.Content) {
@@ -423,6 +434,18 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 				return rule("invalid_field_type")
 			}
 			out.ConfirmationRequired = flag
+		case "consequence":
+			var raw json.RawMessage
+			if d.Decode(&raw) != nil {
+				return rule("not_json")
+			}
+			if string(raw) != "null" {
+				cons, ok := parseMCPConsequence(raw)
+				if !ok {
+					return rule("invalid_consequence")
+				}
+				out.Consequence = cons
+			}
 		case "decision", "reason", "context_digest", "risk_level":
 			var v string
 			if d.Decode(&v) != nil {
@@ -439,7 +462,11 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 	if d.Decode(new(any)) != io.EOF {
 		return rule("trailing_text")
 	}
-	if len(seen) != 5 {
+	required := len(seen)
+	if seen["consequence"] {
+		required--
+	}
+	if required != 5 {
 		return rule("missing_field")
 	}
 	out.Decision, out.Reason, out.ContextDigest, out.RiskLevel = values["decision"], values["reason"], values["context_digest"], values["risk_level"]
@@ -460,6 +487,9 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 	}
 	if out.Decision == "allow" && out.RiskLevel == "unknown" || out.Decision == "needs_human" && !out.ConfirmationRequired || out.Decision == "context_gap" && (out.RiskLevel != "unknown" || out.ConfirmationRequired) || out.Decision == "deny" && out.ConfirmationRequired {
 		return rule("contradictory")
+	}
+	if out.Consequence != nil && out.Decision != "needs_human" {
+		return rule("consequence_unexpected")
 	}
 	return out, fenced, nil
 }
@@ -607,7 +637,7 @@ func (s *Server) reviewMCPProposal(ctx context.Context, c Conversation, r Run, c
 			diagnostic = failure[0]
 		}
 		if shadow {
-			return s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "shadow_" + status, reason, "codex-auto-review", "", false, autoReviewPolicyVersion, diagnostic, "", "", ""})
+			return s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "shadow_" + status, reason, "codex-auto-review", "", false, autoReviewPolicyVersion, diagnostic, "", "", "", nil, ""})
 		}
 		return s.closeMCPReviewGap(q.ID, status, reason, diagnostic)
 	}
@@ -620,7 +650,7 @@ func (s *Server) reviewMCPProposal(ctx context.Context, c Conversation, r Run, c
 		if _, ok := tooloutcome.FromError(terminalErr); !ok {
 			return terminalErr
 		}
-		if err := s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "terminal", terminalErr.Error(), "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", ""}); err != nil {
+		if err := s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "terminal", terminalErr.Error(), "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", "", nil, ""}); err != nil {
 			return err
 		}
 		return terminalErr
@@ -673,13 +703,13 @@ func (s *Server) reviewMCPProposal(ctx context.Context, c Conversation, r Run, c
 		}
 		// A duplicate cannot reserve or replay another reviewer request. Claim
 		// must still validate the exact card's review and action-level fences.
-		return s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "not_reviewed", "No new review was reserved for this exact proposal. Existing action-level review and execution claims remain authoritative.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", ""})
+		return s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, "not_reviewed", "No new review was reserved for this exact proposal. Existing action-level review and execution claims remain authoritative.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", "", nil, ""})
 	}
 	displayStatus := "reviewing"
 	if shadow {
 		displayStatus = "shadow_reviewing"
 	}
-	if err = s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, displayStatus, "Assessing the exact proposal's authorization, effects and data flow.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", ""}); err != nil {
+	if err = s.store.setMCPReviewDisplay(q.ID, MCPReviewDisplay{autoReviewActor, displayStatus, "Assessing the exact proposal's authorization, effects and data flow.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", "", nil, ""}); err != nil {
 		return err
 	}
 	request := func(reviewCtx context.Context) error {
@@ -743,7 +773,7 @@ func mcpReviewFailureColumns(f *mcpReviewFailure) (string, string) {
 }
 
 func (s *Server) closeMCPReviewGap(id, status, reason string, diagnostic *MCPContextFailure) error {
-	if err := s.store.setMCPReviewDisplay(id, MCPReviewDisplay{autoReviewActor, status, reason, "codex-auto-review", "", false, autoReviewPolicyVersion, diagnostic, "", "", ""}); err != nil {
+	if err := s.store.setMCPReviewDisplay(id, MCPReviewDisplay{autoReviewActor, status, reason, "codex-auto-review", "", false, autoReviewPolicyVersion, diagnostic, "", "", "", nil, ""}); err != nil {
 		return err
 	}
 	// Keep a genuine human answer truthful; it cannot repair a technical gap.
@@ -862,6 +892,32 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 		}
 	}
 
+	// Consequence tier. Only a reviewer needs_human has one. "hands_off" lets
+	// the light tier run without a person, but only on the reviewer's own
+	// needs_human with a host-verified request in evidence, never on a host
+	// downgrade, a tier verdict, a context gap or an unattended schedule; the
+	// decision stays under autoReviewActor so every mode, level and policy
+	// invalidation and claim recheck applies to it unchanged.
+	tier, storedDecision, storedConfirm, handsOff := "", result.Decision, result.ConfirmationRequired, false
+	if status == "human_required" && result.Decision == "needs_human" && terminalErr == nil && contextFailure == nil {
+		tier = mcpConsequenceTier(result, settings.AutoAllow)
+		if tier == mcpTierConfirm && settings.AutoAllow == autoAllowHandsOff && settings.Mode == "auto" && q.Status == questionPending && len(mcpAuthorizationSources(x)) > 0 {
+			unattended, uErr := mcpRunRootedInSchedule(tx, r)
+			if uErr != nil {
+				return uErr
+			}
+			if !unattended {
+				deadline, _ := time.Parse(time.RFC3339Nano, q.ExpiresAt)
+				q.Status, q.Answer, q.AnsweredBy = questionAnswered, json.RawMessage("true"), autoReviewActor
+				if short := time.Now().UTC().Add(autoReviewValidity); short.Before(deadline) {
+					q.ExpiresAt = short.Format(time.RFC3339Nano)
+				}
+				status, storedDecision, storedConfirm, handsOff = "approved", "allow", false, true
+				result.Reason = "Allowed by your auto-allow setting (hands-off). Reviewer note: " + result.Reason
+			}
+		}
+	}
+
 	// A standing allowance ("Always allow") replaces only this outcome: the
 	// reviewer found nothing to deny and asks a person. It is read again here,
 	// in this transaction, so a revoked or changed allowance never decides. A
@@ -903,12 +959,20 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 	}
 	q.UpdatedAt = now()
 	failureCategory, failureDetail := mcpReviewFailureColumns(failure)
-	display := &MCPReviewDisplay{autoReviewActor, status, result.Reason, "codex-auto-review", result.RiskLevel, result.ConfirmationRequired, autoReviewPolicyVersion, contextFailure, "", "", ""}
+	display := &MCPReviewDisplay{autoReviewActor, status, result.Reason, "codex-auto-review", result.RiskLevel, result.ConfirmationRequired, autoReviewPolicyVersion, contextFailure, "", "", "", nil, ""}
 	if status == "unavailable" {
 		display.FailureCategory = failureCategory
 	}
 	if status == "human_required" || status == "human_decided" {
 		display.DecisionSource = result.Source
+	}
+	if tier != "" && result.Consequence != nil {
+		display.Consequence, display.Tier = result.Consequence, tier
+	} else if tier != "" {
+		display.Tier = tier
+	}
+	if handsOff {
+		display.DecisionSource = mcpDecisionSourceAutoAllow
 	}
 	if standingGrant != "" {
 		// The reviewer's verdict (needs a person) stays in the audit row; the
@@ -923,7 +987,7 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 	// decision a memory must not take (mcp-tool-tiers.md §8.2).
 	q.Approval.Review = display
 	raw, _ := json.Marshal(q.Approval)
-	if _, err = tx.Exec(`UPDATE mcp_auto_reviews SET status=?,decision=?,reason=?,risk_level=?,confirmation_required=?,expires_at=?,failure_category=?,failure_detail=? WHERE question_id=?`, status, result.Decision, result.Reason, result.RiskLevel, boolInt(result.ConfirmationRequired), q.ExpiresAt, failureCategory, failureDetail, id); err != nil {
+	if _, err = tx.Exec(`UPDATE mcp_auto_reviews SET status=?,decision=?,reason=?,risk_level=?,confirmation_required=?,expires_at=?,failure_category=?,failure_detail=? WHERE question_id=?`, status, storedDecision, result.Reason, result.RiskLevel, boolInt(storedConfirm), q.ExpiresAt, failureCategory, failureDetail, id); err != nil {
 		return err
 	}
 	if _, err = tx.Exec(`UPDATE questions SET status=?,answer_json=?,answered_by=?,expires_at=?,approval_json=?,updated_at=? WHERE id=?`, q.Status, nullString(string(q.Answer)), nullString(q.AnsweredBy), q.ExpiresAt, string(raw), q.UpdatedAt, id); err != nil {

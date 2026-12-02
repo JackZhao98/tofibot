@@ -695,5 +695,16 @@
       "skipped": "已略過",
       "blocked": "受阻"
     }
+  },
+  "tier": {
+    "allow": "允許",
+    "not_now": "暫不",
+    "outward": "會離開你的工作區",
+    "recipient": "對象",
+    "amount": "金額",
+    "affects": "影響範圍",
+    "reversible": "可撤銷",
+    "reversible_yes": "可以",
+    "reversible_no": "不可撤銷"
   }
 }

@@ -12,6 +12,9 @@ import (
 type autoReviewSettings struct {
 	Mode     string `json:"mode"`
 	Revision int64  `json:"revision"`
+	// AutoAllow is how far the owner lets the reviewer's needs_human verdicts
+	// run on their own: cautious, balanced (default) or hands_off.
+	AutoAllow string `json:"auto_allow_level"`
 }
 
 // Recover a missing singleton in off mode without reusing the epoch of any
@@ -34,6 +37,9 @@ INSERT OR IGNORE INTO mcp_call_execution_claims SELECT run_id,action_hash,questi
 UPDATE questions SET status=CASE WHEN status='pending' AND id IN (SELECT question_id FROM mcp_auto_reviews WHERE mode='auto') THEN 'cancelled' ELSE status END,approval_json=json_set(approval_json,'$.review.status',CASE WHEN id IN (SELECT question_id FROM mcp_auto_reviews WHERE mode='shadow') THEN 'shadow_unavailable' ELSE 'unavailable' END,'$.review.reason','Review was interrupted. No policy judgment or automatic execution permission was established.'),updated_at=strftime('%Y-%m-%dT%H:%M:%fZ','now') WHERE id IN (SELECT question_id FROM mcp_auto_reviews WHERE status='reviewing') AND approval_json<>'';
 UPDATE mcp_auto_reviews SET status=CASE WHEN mode='shadow' THEN 'shadow_unavailable' ELSE 'unavailable' END,reason='Review was interrupted. No policy judgment or automatic execution permission was established.' WHERE status='reviewing';`)
 	if err != nil {
+		return err
+	}
+	if err = ensureColumn(db, "auto_review_settings", "auto_allow_level", `ALTER TABLE auto_review_settings ADD COLUMN auto_allow_level TEXT NOT NULL DEFAULT 'balanced'`); err != nil {
 		return err
 	}
 	if err = ensureColumn(db, "mcp_auto_reviews", "schema_digest", `ALTER TABLE mcp_auto_reviews ADD COLUMN schema_digest TEXT NOT NULL DEFAULT ''`); err != nil {
@@ -72,9 +78,12 @@ UPDATE mcp_auto_reviews SET status=CASE WHEN mode='shadow' THEN 'shadow_unavaila
 
 func readAutoReviewSettings(db reviewQuerier) (autoReviewSettings, error) {
 	var x autoReviewSettings
-	err := db.QueryRow(`SELECT mode,revision FROM auto_review_settings WHERE id=1`).Scan(&x.Mode, &x.Revision)
+	err := db.QueryRow(`SELECT mode,revision,auto_allow_level FROM auto_review_settings WHERE id=1`).Scan(&x.Mode, &x.Revision, &x.AutoAllow)
 	if errors.Is(err, sql.ErrNoRows) {
-		return autoReviewSettings{Mode: "off"}, nil
+		return autoReviewSettings{Mode: "off", AutoAllow: autoAllowBalanced}, nil
+	}
+	if !validAutoAllowLevel(x.AutoAllow) {
+		x.AutoAllow = autoAllowBalanced
 	}
 	return x, err
 }
@@ -213,6 +222,37 @@ func (s *Store) putAutoReviewMode(mode string) error {
 	return tx.Commit()
 }
 
+// putAutoAllowLevel stores how much the owner auto-allows. Any change advances
+// the epoch and voids unclaimed automatic decisions, like a mode change, so a
+// call allowed under hands_off cannot run after the level drops.
+func (s *Store) putAutoAllowLevel(level string) error {
+	if !validAutoAllowLevel(level) {
+		return errors.New("invalid auto-allow level")
+	}
+	tx, err := s.db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(seedAutoReviewSettings); err != nil {
+		return err
+	}
+	x, err := readAutoReviewSettings(tx)
+	if err != nil {
+		return err
+	}
+	if x.AutoAllow == level {
+		return tx.Commit()
+	}
+	if _, err = tx.Exec(`UPDATE auto_review_settings SET auto_allow_level=?,revision=revision+1 WHERE id=1`, level); err != nil {
+		return err
+	}
+	if err = invalidateUnclaimedAutoReviews(tx); err != nil {
+		return err
+	}
+	return tx.Commit()
+}
+
 // invalidateUnclaimedAutoReviews voids every automatic decision that has not
 // claimed execution yet. Any change to the approval mode of the account or of
 // one Bot calls it inside its transaction, so a decision made under the old
@@ -249,7 +289,7 @@ func invalidateUnclaimedAutoReviews(tx *sql.Tx) error {
 			q.AnsweredBy = ""
 		}
 		q.UpdatedAt = now()
-		display := MCPReviewDisplay{autoReviewActor, "invalidated", "AutoReview mode changed. The previous automatic decision cannot authorize execution.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", ""}
+		display := MCPReviewDisplay{autoReviewActor, "invalidated", "AutoReview mode changed. The previous automatic decision cannot authorize execution.", "codex-auto-review", "", false, autoReviewPolicyVersion, nil, "", "", "", nil, ""}
 		if q.Status == questionExpired || q.Status == questionCancelled || q.Status == questionRunDone {
 			display.Status, display.Reason = "terminal", "This proposal has ended and remains non-executable."
 		}
@@ -282,13 +322,22 @@ func (s *Server) autoReviewSettings(w http.ResponseWriter, r *http.Request) {
 			writeErr(w, 500, "storage", "Could not read AutoReview settings")
 			return
 		}
-		writeJSON(w, 200, map[string]any{"mode": x.Mode, "revision": x.Revision, "review_scope": "all_external_tools"})
+		writeJSON(w, 200, map[string]any{"mode": x.Mode, "revision": x.Revision, "auto_allow_level": x.AutoAllow, "review_scope": "all_external_tools"})
 	case http.MethodPut:
 		var x struct {
-			Mode string `json:"mode"`
+			Mode           string `json:"mode"`
+			AutoAllowLevel string `json:"auto_allow_level"`
 		}
-		if decode(r, &x) != nil || s.store.putAutoReviewMode(x.Mode) != nil {
+		if decode(r, &x) != nil || x.Mode == "" && x.AutoAllowLevel == "" {
+			writeErr(w, 400, "invalid_request", "Send a mode, an auto_allow_level or both")
+			return
+		}
+		if x.Mode != "" && s.store.putAutoReviewMode(x.Mode) != nil {
 			writeErr(w, 400, "invalid_request", "AutoReview mode must be off, shadow or auto")
+			return
+		}
+		if x.AutoAllowLevel != "" && s.store.putAutoAllowLevel(x.AutoAllowLevel) != nil {
+			writeErr(w, 400, "invalid_request", "Auto-allow level must be cautious, balanced or hands_off")
 			return
 		}
 		current, err := s.store.getAutoReviewSettings()
