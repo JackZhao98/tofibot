@@ -25,7 +25,7 @@ function Page() {
   return <TimezoneProvider><div className="workspace"><main style={{ maxWidth: 720, margin: "24px auto", padding: "0 16px", display: "grid", gap: 20 }}>
     <section id="tier-light">{<QuestionCard item={items[0]} onChanged={noop} />}</section>
     <section id="tier-strict"><QuestionCard item={items[1]} onChanged={noop} /></section>
-    <section id="setting"><SettingsCard><SettingsRow label="How much to auto-allow" description="Low-effect, reversible calls ask in one line. Outward-facing, irreversible or paid calls ask on a full card." control={<Segmented label="How much to auto-allow" value="balanced" options={[{ value: "cautious", label: "Cautious" }, { value: "balanced", label: "Balanced" }, { value: "hands_off", label: "Hands-off" }]} onChange={() => {}} />} /></SettingsCard></section>
+    <section id="setting"><SettingsCard><SettingsRow label="How much to auto-allow" control={<Segmented label="How much to auto-allow" value="balanced" options={[{ value: "cautious", label: "Cautious" }, { value: "balanced", label: "Balanced" }, { value: "hands_off", label: "Hands-off" }]} onChange={() => {}} />} /></SettingsCard></section>
   </main></div></TimezoneProvider>;
 }
 void i18nReady.then(() => createRoot(document.getElementById("root")!).render(<Page />));
