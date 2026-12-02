@@ -159,8 +159,8 @@ export interface Message {
   run_id?: string;
   /** The sender's retry identity, present on a person's own messages. The server echoes it so an optimistic copy can be matched. */
   client_message_id?: string;
-  /** A person's message sent while the addressed Bot was working: "queued" until the run reads it at its next step, then "read". Absent for ordinary messages. */
-  delivery?: "queued" | "read";
+  /** A person's message sent while the addressed Bot was working: "queued" until the run reads it at its next step, then "read"; "dropped" when the run ended (Stop all) without reading it. "sending_now" is client only. Absent for ordinary messages. */
+  delivery?: "queued" | "sending_now" | "read" | "dropped";
   /** The part (a task with a parent) this message of its holder belongs to; the timeline folds it under the parent's card. */
   task_id?: string;
   /** Client only: this message has not been stored by the server (yet). It never comes from the API. */

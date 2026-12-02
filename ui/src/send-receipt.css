@@ -30,3 +30,19 @@
   .workspace .send-receipt.is-failed, .workspace .send-receipt.is-retrying { animation:send-receipt-note-in var(--m-base) var(--ease-out); }
 }
 }
+
+/* Steering: a message the Bot has not read yet is dimmed, with a QUEUED stamp and its actions on the line under it (queued/dropped). */
+@layer legacy {
+.workspace .message-user.is-queued .tb-bubble { opacity:.62; background:color-mix(in srgb, var(--bubble-user) 55%, var(--surface-2)); color:var(--ink-soft); transition:opacity var(--m-base) var(--ease-out); }
+.workspace .message-user .send-receipt-queued { height:auto; min-height:20px; gap:0 10px; flex-wrap:wrap; row-gap:6px; }
+.workspace .queued-stamp { display:inline-flex; align-items:center; gap:4px; padding:0 5px; border:1px solid var(--line); border-radius:var(--radius-xs); color:var(--muted); font:600 10px/14px var(--font-mono); letter-spacing:.14em; text-transform:uppercase; }
+.workspace .queued-stamp.is-dropped { color:var(--danger-text); border-color:color-mix(in srgb, var(--danger) 40%, var(--line)); }
+.workspace .queued-action { padding:0; border:0; background:transparent; color:var(--muted); font:inherit; text-decoration:underline; text-underline-offset:2px; }
+.workspace .queued-action:hover { color:var(--ink); }
+.workspace .queued-action.is-primary { color:var(--tomato-text); font-weight:600; }
+.workspace .queued-action:focus-visible { outline:var(--focus-ring-width) solid var(--focus); outline-offset:3px; border-radius:3px; }
+@media (pointer:coarse) { .workspace .queued-action { position:relative; font-size:12px; } .workspace .queued-action::after { content:""; position:absolute; inset:-15px -8px; } }
+@media (prefers-reduced-motion:no-preference) { .workspace .send-receipt-queued { animation:send-receipt-note-in var(--m-base) var(--ease-out); } }
+/* After Stop all: the partial reply keeps its text; the stamp and one line say what was kept. */
+.workspace .stopped-note { display:flex; align-items:center; gap:8px; margin:4px 0 0 2px; color:var(--muted); font:12px/16px var(--font-body); }
+}
