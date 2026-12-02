@@ -128,7 +128,7 @@
   "settings:chats.chat_notifications": "Notifications de discussion",
   "settings:chats.needs_you_notifications": "Questions en attente de votre réponse",
   "settings:chats.spend_alert_notifications": "Alertes de plafond de dépenses",
-  "settings:chats.task_notifications": "Notifications de résultats de tâches",
+  "settings:chats.task_notifications": "Notifications de résultats et d’échecs de tâches",
   "settings:computer.keys_row": "Variables d'environnement et clés SSH",
   "settings:general.activity_title": "Afficher l’activité dans les discussions",
   "settings:language.label": "Langue de l’interface",
