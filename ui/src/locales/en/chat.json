@@ -945,7 +945,6 @@
   },
   "queued": {
     "stamp": "Queued",
-    "stamp_desc": "Read at the next step",
     "edit": "Edit",
     "cancel": "Cancel",
     "send_now": "Send now",

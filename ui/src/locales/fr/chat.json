@@ -971,7 +971,6 @@
   },
   "queued": {
     "stamp": "En attente",
-    "stamp_desc": "Lu à l'étape suivante",
     "edit": "Modifier",
     "cancel": "Retirer",
     "send_now": "Envoyer maintenant",

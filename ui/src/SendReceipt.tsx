@@ -60,7 +60,7 @@ export function QueuedActions({ state, excerpt, onEdit, onCancel, onSendNow }: {
   }
   const pending = state === "sending_now";
   return <div className="send-receipt send-receipt-queued" data-state={state} role="group" aria-label={t("queued.actions_label")}>
-    <span className="queued-stamp" title={t("queued.stamp_desc")}>{pending ? t("queued.sending") : t("queued.stamp")}</span>
+    <span className="queued-stamp">{pending ? t("queued.sending") : t("queued.stamp")}</span>
     <span className="sr-only" role="status">{pending ? t("queued.sending") : t("queued.stamp")}</span>
     {!pending && <>
       <button type="button" className="queued-action" onClick={onEdit}>{t("queued.edit")}</button>

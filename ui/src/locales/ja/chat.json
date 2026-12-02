@@ -919,7 +919,6 @@
   },
   "queued": {
     "stamp": "待機中",
-    "stamp_desc": "次のステップで読み取り",
     "edit": "編集",
     "cancel": "取り消し",
     "send_now": "今すぐ送信",

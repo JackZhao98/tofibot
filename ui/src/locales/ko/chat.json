@@ -919,7 +919,6 @@
   },
   "queued": {
     "stamp": "대기 중",
-    "stamp_desc": "다음 단계에서 읽음",
     "edit": "편집",
     "cancel": "취소",
     "send_now": "지금 보내기",

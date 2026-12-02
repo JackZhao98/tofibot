@@ -945,7 +945,6 @@
   },
   "queued": {
     "stamp": "In Warteschlange",
-    "stamp_desc": "Wird im nächsten Schritt gelesen",
     "edit": "Bearbeiten",
     "cancel": "Zurückziehen",
     "send_now": "Jetzt senden",

@@ -919,7 +919,6 @@
   },
   "queued": {
     "stamp": "已排隊",
-    "stamp_desc": "下一步讀取",
     "edit": "編輯",
     "cancel": "撤回",
     "send_now": "立即傳送",
