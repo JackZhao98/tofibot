@@ -625,21 +625,23 @@
     "site": "사이트",
     "service": "서비스",
     "done": "완료",
-    "cannot": "할 수 없음",
+    "cannot": "완료할 수 없음",
     "send_failed": "응답을 보내지 못했습니다. 다시 시도하세요.",
     "state_changed": "이 요청이 변경되었습니다. 최신 상태를 확인한 뒤 계속하세요.",
     "takeover": {
       "take": "제어 가져오기",
-      "hint": "Bot의 Bot 컴퓨터에서 작업하게 됩니다. 입력하거나 복사한 내용은 그 화면에만 남고 Bot과 공유되지 않습니다.",
-      "resolved_done": "Bot에게 돌려줌",
-      "resolved_cannot": "완료하지 못함"
+      "resolved_done": "반환됨",
+      "resolved_cannot": "완료되지 않음",
+      "title": "수동 작업 필요",
+      "shot_alt": "요청 시점의 Bot 컴퓨터 화면",
+      "in_control": "직접 제어 중",
+      "handback": "Bot에게 돌려주기",
+      "expired": "만료됨 · 인계 없음"
     },
     "dialog": {
       "label": "{{site}} 제어 가져오기",
-      "subtitle": "Bot 컴퓨터를 제어하는 중입니다",
-      "close": "채팅으로 돌아가기",
-      "screen_alt": "Bot 컴퓨터",
-      "footer": "작업하는 동안 Bot은 기다립니다. 끝나면 완료를 선택하세요."
+      "close": "대화로 돌아가기",
+      "screen_alt": "Bot 컴퓨터"
     },
     "connection": {
       "connect": "연결",

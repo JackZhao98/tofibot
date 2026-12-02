@@ -632,21 +632,23 @@
     "site": "Website",
     "service": "Dienst",
     "done": "Erledigt",
-    "cannot": "Geht nicht",
+    "cannot": "Nicht möglich",
     "send_failed": "Deine Antwort konnte nicht gesendet werden. Versuche es erneut.",
     "state_changed": "Diese Anfrage hat sich geändert. Prüfe den aktuellen Status, bevor du weitermachst.",
     "takeover": {
       "take": "Übernehmen",
-      "hint": "Du arbeitest am geteilten Bot-Computer. Was du eingibst oder kopierst, bleibt auf diesem Bildschirm und wird nie mit dem Bot geteilt.",
-      "resolved_done": "An den Bot zurückgegeben",
-      "resolved_cannot": "Nicht möglich"
+      "resolved_done": "Zurückgegeben",
+      "resolved_cannot": "Nicht erledigt",
+      "title": "Manueller Schritt erforderlich",
+      "shot_alt": "Bot-Computer zum Zeitpunkt der Anfrage",
+      "in_control": "Unter Ihrer Kontrolle",
+      "handback": "An den Bot zurückgeben",
+      "expired": "Abgelaufen · keine Übergabe"
     },
     "dialog": {
       "label": "{{site}} übernehmen",
-      "subtitle": "Du steuerst den Bot-Computer",
       "close": "Zurück zum Chat",
-      "screen_alt": "Bot-Computer",
-      "footer": "Der Bot wartet, solange du arbeitest. Wähle „Erledigt“, wenn du fertig bist."
+      "screen_alt": "Bot-Computer"
     },
     "connection": {
       "connect": "Verbinden",

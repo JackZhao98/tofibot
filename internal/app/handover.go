@@ -118,7 +118,7 @@ func handoverResult(q Question) string {
 }
 
 func (s *Server) takeoverTool(c Conversation, r Run) Tool {
-	return Tool{Name: "request_takeover", Description: "Hand the Bot computer's screen to the person for one step that only they can perform or that must stay private from you, because the website requires their own identity, possession or presence. Say what is needed in question and name the website in site. The run suspends while they act; waiting does not use active time and survives a service restart. The result says only whether they finished (status handed_back), could not or would not (declined), or the request was cancelled or expired. You never see what they typed, copied or saw, so after the handover reinspect the page and continue from its actual state. Leave the browser on the page where their step begins. Do not use it for anything you can do yourself, and never ask for secrets in chat instead. The response window is at most 14 minutes because the Bot computer is collected after longer inactivity.", Parameters: objectSchema(map[string]any{
+	return Tool{Name: "request_takeover", Description: "Hand the Bot computer's screen to the person for one step that only they can perform or that must stay private from you, because the website requires their own identity, possession or presence: signing in to their account, a verification code sent to their device, a human check, or confirming a payment or consent in their name. Request it as soon as the page shows such a step; do not retry or work around it first. Say what is needed in question and name the website in site. The run suspends while they act; waiting does not use active time and survives a service restart. The result says only whether they finished (status handed_back), could not or would not (declined), or the request was cancelled or expired. You never see what they typed, copied or saw, so after the handover reinspect the page and continue from its actual state. Leave the browser on the page where their step begins. Do not use it for anything you can do yourself, and never ask for secrets in chat instead. The response window is at most 14 minutes because the Bot computer is collected after longer inactivity.", Parameters: objectSchema(map[string]any{
 		"question":           map[string]any{"type": "string", "description": "What the person needs to do, in one or two plain sentences"},
 		"site":               map[string]any{"type": "string", "description": "The website where the step happens"},
 		"expires_in_seconds": map[string]any{"type": "integer", "minimum": 0, "maximum": int(maxTakeoverWait / time.Second), "description": "Response window in seconds; omitted or 0 means 10 minutes, at most 14 minutes."},
@@ -150,8 +150,34 @@ func (s *Server) takeoverTool(c Conversation, r Run) Tool {
 		if err != nil {
 			return "", err
 		}
+		s.handoverSnapshot(ctx, r)
 		return s.postHandoverCard(ctx, c, r, in)
 	}}
+}
+
+// handoverActionSnapshot marks the work-trace picture taken when a takeover is
+// requested; the takeover card shows the newest one taken before it.
+const handoverActionSnapshot = "handover.snapshot"
+
+// handoverSnapshot keeps a picture of the Bot computer's page as the Bot leaves
+// it, so the takeover card shows where the person's step begins. It goes
+// through the work trace: the trace setting, the private-website list, the
+// secret-input window and the per-run limit decide as for any other picture.
+// It is taken before the card exists, so nothing the person does is in it. The
+// picture is never returned to the model. A failure only leaves the card
+// without a picture.
+func (s *Server) handoverSnapshot(ctx context.Context, r Run) {
+	if s.store == nil || r.ID == "" || !s.autoBool(autoWorkTrace) {
+		return
+	}
+	bg, cancel := context.WithTimeout(ctx, 10*time.Second)
+	defer cancel()
+	out, err := s.microVMActionFromSource(bg, r, "browser.snapshot", json.RawMessage(`{}`), "viewer")
+	if err != nil {
+		return
+	}
+	pageURL := pageURLFromResult(out)
+	s.recordTraceLabeled(bg, r, "computer_browser", handoverActionSnapshot, "takeover", "", pageURL, pageURL != "", out, "background")
 }
 
 func (s *Server) connectionTool(c Conversation, r Run) Tool {

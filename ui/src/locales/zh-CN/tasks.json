@@ -630,16 +630,18 @@
     "state_changed": "这个请求已发生变化，请先确认最新状态再继续。",
     "takeover": {
       "take": "接管",
-      "hint": "你将在 Bot 电脑上操作。你输入或复制的内容只留在那块屏幕上，不会分享给 Bot。",
-      "resolved_done": "已交还给 Bot",
-      "resolved_cannot": "未能完成"
+      "resolved_done": "已交还",
+      "resolved_cannot": "未完成",
+      "title": "需人工操作",
+      "shot_alt": "请求发出时的 Bot 电脑画面",
+      "in_control": "你在操作",
+      "handback": "交还给 Bot",
+      "expired": "已过期 · 未交接"
     },
     "dialog": {
       "label": "接管 {{site}}",
-      "subtitle": "你正在控制 Bot 电脑",
       "close": "返回对话",
-      "screen_alt": "Bot 电脑",
-      "footer": "你操作期间 Bot 会等待。完成后请点“已完成”。"
+      "screen_alt": "Bot 电脑"
     },
     "connection": {
       "connect": "连接",
