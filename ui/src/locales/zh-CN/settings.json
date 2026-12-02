@@ -1757,7 +1757,7 @@
     }
   },
   "chats": {
-    "task_notifications": "任务结果通知",
+    "task_notifications": "任务结果与失败通知",
     "chat_notifications": "对话通知",
     "needs_you_notifications": "等你回答的问题",
     "spend_alert_notifications": "用量上限提醒",

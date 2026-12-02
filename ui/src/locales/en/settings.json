@@ -1772,7 +1772,7 @@
     }
   },
   "chats": {
-    "task_notifications": "Task result notifications",
+    "task_notifications": "Task result and failure notifications",
     "chat_notifications": "Chat notifications",
     "needs_you_notifications": "Questions waiting for you",
     "spend_alert_notifications": "Spend limit alerts",

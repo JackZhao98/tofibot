@@ -147,6 +147,11 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     await t.page.evaluate(() => window.__notifier.poll());
     assert.equal(feedRequests().at(-1), "GET /api/notifications?view=delivery&after=11", "the cursor moved past every row, shown or not");
     assert.equal(await t.page.evaluate(() => window.__notices.length), 4, "an item is never shown twice");
+    // A run that ended names its outcome: failed, and a long run's reply as done.
+    state.queue = [...state.queue, item(12, "run_failed", "c6", {message_seq: null, preview: ""}), item(13, "reply", "c7", {outcome: "done", preview: "report ready"})];
+    await t.page.evaluate(() => window.__notifier.poll());
+    const named = (await t.page.evaluate(() => window.__notices)).slice(4);
+    assert.deepEqual(named.map(n => n.options.body), ["Failed · The run stopped before finishing", "Done · Ada: report ready"], "outcome words lead the notification text");
     assert.ok(!state.requests.some(line => line.includes("/api/conversations")), "no conversation list is read for notifications");
     assert.deepEqual(t.errors, []);
     await t.close();

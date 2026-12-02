@@ -151,6 +151,8 @@ export interface Message {
   seq: number;
   role: MessageRole;
   kind?: "notice" | "forward_result" | "message_ref" | "user_message" | "scheduled_task" | "ui_card" | "progress" | "segment" | "internal";
+  /** The Bot's own card data for its answer: key facts and follow-ups it proposed. Absent when it proposed none. */
+  result?: { outcome?: "done" | "blocked" | "delegated" | "pending"; facts?: { label: string; value: string }[]; follow_ups?: string[] };
   card?: { type: "text" | "mail"; title?: string; body: string; from?: string; to?: string; subject?: string; summary?: string; received_at?: string; source?: string };
   sender_bot_id?: string;
   sender_bot_name?: string;

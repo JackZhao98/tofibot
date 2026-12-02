@@ -67,6 +67,9 @@ func migrateSay(db *sql.DB) error {
 	if err := ensureColumn(db, "run_say_answers", "quiet", `ALTER TABLE run_say_answers ADD COLUMN quiet INTEGER NOT NULL DEFAULT 0`); err != nil {
 		return err
 	}
+	if err := migrateRunResult(db); err != nil {
+		return err
+	}
 	// covers_original: the answer states it also answers the request the run
 	// started with (task continuity, steering).
 	return ensureColumn(db, "run_say_answers", "covers_original", `ALTER TABLE run_say_answers ADD COLUMN covers_original INTEGER NOT NULL DEFAULT 0`)
@@ -92,6 +95,10 @@ type sayAnswerExtras struct {
 	// request the run started with, when the run read a message from the person
 	// during its work.
 	CoversOriginal bool
+	// Outcome, Facts and FollowUps feed the chat's result card (run_result.go).
+	Outcome   string
+	Facts     []ResultFact
+	FollowUps []string
 }
 
 // recordSayAnswer stores the run's one answer. The same provider call may
@@ -142,6 +149,20 @@ func (s *Store) recordSayAnswerWith(runID, callID, text string, extras sayAnswer
 	}
 	if _, err = tx.Exec(`INSERT INTO run_say_answers(run_id,call_id,text,wake,sources,quiet,covers_original,created_at) VALUES(?,?,?,?,?,?,?,?)`, runID, callID, text, wakeJSON, sourcesJSON, boolInt(extras.Quiet), boolInt(extras.CoversOriginal), now()); err != nil {
 		return err
+	}
+	if len(extras.Facts) > 0 || len(extras.FollowUps) > 0 || extras.Outcome != "" {
+		var factsJSON, followJSON string
+		if len(extras.Facts) > 0 {
+			b, _ := json.Marshal(extras.Facts)
+			factsJSON = string(b)
+		}
+		if len(extras.FollowUps) > 0 {
+			b, _ := json.Marshal(extras.FollowUps)
+			followJSON = string(b)
+		}
+		if _, err = tx.Exec(`UPDATE run_say_answers SET facts=?,follow_ups=?,outcome=? WHERE run_id=?`, factsJSON, followJSON, extras.Outcome, runID); err != nil {
+			return err
+		}
 	}
 	return tx.Commit()
 }
@@ -397,6 +418,7 @@ func sayToolSchemaFor(c Conversation, r Run) (map[string]any, bool) {
 	}
 	props["attachments"] = sayAttachmentsSchema()
 	props["keep_draft"] = map[string]any{"type": "boolean", "description": sayKeepDraftDescription}
+	props["facts"], props["follow_ups"] = sayResultSchema()
 	strict = false
 	if !saySendsSources(r) {
 		props["covers_original"] = map[string]any{"type": "boolean", "description": sayCoversOriginalDescription}
@@ -463,6 +485,8 @@ type sayCallArgs struct {
 	KeepDraft      bool                `json:"keep_draft"`
 	CoversOriginal bool                `json:"covers_original"`
 	Attachments    []sayAttachmentItem `json:"attachments"`
+	Facts          []ResultFact        `json:"facts"`
+	FollowUps      []string            `json:"follow_ups"`
 }
 
 // sayTool builds the send_message tool for a structured run. The gates mirror the
@@ -586,7 +610,10 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			if in.Quiet && !saySendsSources(r) {
 				return fail(tooloutcome.New(tooloutcome.Validation, "quiet_not_available", "not_executed", "quiet is only available in scheduled runs; deliver the answer without it.", "repair_arguments").Err())
 			}
-			extras := sayAnswerExtras{Wake: in.Wake, Quiet: in.Quiet, CoversOriginal: in.CoversOriginal}
+			extras := sayAnswerExtras{Wake: in.Wake, Quiet: in.Quiet, CoversOriginal: in.CoversOriginal, Outcome: in.Outcome}
+			if !in.Quiet {
+				extras.Facts, extras.FollowUps = cleanResultFacts(in.Facts), cleanFollowUps(in.FollowUps)
+			}
 			if len(in.Sources) > 0 {
 				if !saySendsSources(r) {
 					return fail(errors.New("sources are only available in scheduled runs"))

@@ -79,12 +79,15 @@ type DeliveryItem struct {
 	ConversationID string `json:"conversation_id,omitempty"`
 	BotID          string `json:"bot_id,omitempty"`
 	MessageSeq     *int64 `json:"message_seq"`
-	Count          int    `json:"count"`
-	Quiet          bool   `json:"quiet"`
-	Title          string `json:"title"`
-	BotName        string `json:"bot_name"`
-	Preview        string `json:"preview"`
-	CreatedAt      string `json:"created_at"`
+	// Outcome names how the run ended when the item reports one: done, needs_you
+	// or failed. Empty for an ordinary reply and for spend and admin items.
+	Outcome   string `json:"outcome,omitempty"`
+	Count     int    `json:"count"`
+	Quiet     bool   `json:"quiet"`
+	Title     string `json:"title"`
+	BotName   string `json:"bot_name"`
+	Preview   string `json:"preview"`
+	CreatedAt string `json:"created_at"`
 }
 
 // kindEnabled applies the per-kind account switch.
@@ -92,7 +95,7 @@ func kindEnabled(p userPreferences, kind string) bool {
 	switch kind {
 	case attentionReply:
 		return p.NotifyChats
-	case attentionTaskResult:
+	case attentionTaskResult, attentionRunFailed:
 		return p.NotifyTasks
 	case attentionNeedsYou:
 		return p.NotifyNeedsYou
@@ -167,6 +170,7 @@ func deliverable(rows, before []AttentionRow, f deliveryFacts) []DeliveryItem {
 	for _, key := range order {
 		g := groups[key]
 		it := g.item
+		it.Outcome = deliveryOutcome(it)
 		it.Title = f.Titles[it.ConversationID]
 		it.BotName = f.Bots[it.BotID]
 		if f.Content && (it.Kind == attentionReply || it.Kind == attentionTaskResult) && it.MessageSeq != nil {
@@ -534,4 +538,23 @@ type deliveryBody struct {
 	Items     []DeliveryItem `json:"items"`
 	NextAfter int64          `json:"next_after"`
 	Language  string         `json:"language"`
+}
+
+// deliveryOutcome names how a run ended for the items that report one: a reply
+// that closed a long or background run and a delegated result are done, a
+// question or approval waiting is needs_you, a failed run is failed.
+func deliveryOutcome(it DeliveryItem) string {
+	switch it.Kind {
+	case attentionTaskResult:
+		return "done"
+	case attentionReply:
+		if it.Detail == attentionLongRun {
+			return "done"
+		}
+	case attentionNeedsYou:
+		return "needs_you"
+	case attentionRunFailed:
+		return "failed"
+	}
+	return ""
 }

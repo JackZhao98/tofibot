@@ -1757,7 +1757,7 @@
     }
   },
   "chats": {
-    "task_notifications": "タスク結果の通知",
+    "task_notifications": "タスク結果と失敗の通知",
     "chat_notifications": "チャットの通知",
     "needs_you_notifications": "あなたの回答を待っている質問",
     "spend_alert_notifications": "利用上限のアラート",

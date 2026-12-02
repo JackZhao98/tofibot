@@ -1772,7 +1772,7 @@
     }
   },
   "chats": {
-    "task_notifications": "Benachrichtigungen zu Aufgabenergebnissen",
+    "task_notifications": "Benachrichtigungen zu Aufgabenergebnissen und Fehlschlägen",
     "chat_notifications": "Chat-Benachrichtigungen",
     "needs_you_notifications": "Fragen, die auf dich warten",
     "spend_alert_notifications": "Hinweise zum Ausgabenlimit",
