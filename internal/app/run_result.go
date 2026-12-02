@@ -21,8 +21,11 @@ const (
 	maxResultFactValue    = 120
 	maxResultFollowUpText = 160
 
-	sayFactsDescription     = "With purpose answer, after substantial work: up to three key facts the person would otherwise have to dig out of the reply, each a short label and its value. Omit it when the reply already states them plainly or the work was small."
-	sayFollowUpsDescription = "With purpose answer: up to three requests the person is likely to send next, each written in the person's voice as the message they would type to you, so they can send it as it stands. Omit it when nothing useful follows from this work."
+	sayFactsDescription     = "With purpose answer, when this run's tool work found what the person asked for: up to three findings that carry a figure or a named result, each a short label and its value, taken from this run's results. They show as a card with the reply. Leave it out of conversation, acknowledgements and replies of a line or two."
+	sayFollowUpsDescription = "With purpose answer, when the answer finishes a task: one to three next steps that follow from what this run found or left open, each written in the person's voice as the message they would type to you, so they can send it as it stands. Each is specific to this result and is work you can do. They show as buttons under the reply. Leave it out of conversation, acknowledgements, and when no step you can name would help."
+
+	// sayResultFieldsLine names the optional answer fields at the point of decision.
+	sayResultFieldsLine = " When the answer finishes a task, give follow_ups: the next steps that follow from this run; give facts when the run found figures or named results the person asked for. Next steps you would offer go in follow_ups, never in the reply text. Conversational replies carry neither."
 )
 
 // ResultFact is one labelled key fact of a finished run.
