@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/JackZhao98/tofibot/internal/provider"
 )
@@ -119,6 +120,16 @@ func TestHandsOffAutoAllowsOnlyLightNeedsHuman(t *testing.T) {
 			go func() { defer close(done); _ = f.execute(ctx) }()
 			defer func() { cancel(); <-done }()
 			q := waitReviewQuestion(t, f, tc.want)
+			if tc.runs {
+				// The approved call executes after the review row settles; wait for the effect.
+				deadline := time.Now().Add(testBudget(t))
+				for f.effects.Load() == 0 && time.Now().Before(deadline) {
+					time.Sleep(5 * time.Millisecond)
+				}
+			} else {
+				// A call that must not run: give a wrongly approved one the same chance to show up.
+				time.Sleep(200 * time.Millisecond)
+			}
 			if (f.effects.Load() == 1) != tc.runs {
 				t.Fatalf("effects=%d runs=%v", f.effects.Load(), tc.runs)
 			}
