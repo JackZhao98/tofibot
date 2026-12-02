@@ -1757,7 +1757,7 @@
     }
   },
   "chats": {
-    "task_notifications": "작업 결과 알림",
+    "task_notifications": "작업 결과 및 실패 알림",
     "chat_notifications": "채팅 알림",
     "needs_you_notifications": "답변을 기다리는 질문",
     "spend_alert_notifications": "사용 한도 알림",

@@ -128,7 +128,7 @@
   "settings:chats.chat_notifications": "对话通知",
   "settings:chats.needs_you_notifications": "等你回答的问题",
   "settings:chats.spend_alert_notifications": "用量上限提醒",
-  "settings:chats.task_notifications": "任务结果通知",
+  "settings:chats.task_notifications": "任务结果与失败通知",
   "settings:computer.keys_row": "环境变量与 SSH 密钥",
   "settings:general.activity_title": "在对话中显示活动",
   "settings:language.label": "界面语言",

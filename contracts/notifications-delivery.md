@@ -70,10 +70,11 @@ Item fields:
 | Field | Meaning |
 |---|---|
 | `id` | Id of the last row merged into the item. A client that remembers the highest id it showed never shows an item twice. |
-| `kind` | `reply`, `task_result`, `needs_you`, `spend_alert` or `admin_alert` (administrators only; `detail` is a stable event code such as `backup_stale`, no conversation). A client ignores a kind it does not know: it shows nothing and moves the cursor. |
-| `detail` | `spend_warning` or `spend_cap` for `spend_alert`; `""` otherwise. |
+| `kind` | `reply`, `task_result`, `needs_you`, `run_failed`, `spend_alert` or `admin_alert` (administrators only; `detail` is a stable event code such as `backup_stale`, no conversation). A client ignores a kind it does not know: it shows nothing and moves the cursor. |
+| `detail` | `spend_warning` or `spend_cap` for `spend_alert`; `long_run` for a `reply` that closed a run lasting 90 s or more or a scheduled run; `""` otherwise. |
 | `conversation_id`, `bot_id` | Where it happened. Absent for a spend alert at the cap. |
 | `message_seq` | The message to open, or `null` (`needs_you`, spend alert at the cap). |
+| `outcome` | Optional: `done` (a delegated result, or the reply that closed a long or background run: `detail` is `long_run`), `needs_you` or `failed` (`run_failed`: a run the person can see ended failed; no text is stored). A client that knows it leads the text with the outcome word; absent for an ordinary reply, spend and admin items. |
 | `count` | Rows merged into this item (same kind, detail and conversation in one response). `count > 1`: add "N new messages" to the line. |
 | `quiet` | An earlier deliverable row of the same conversation is less than 30 seconds older. Replace the banner and make no sound. |
 | `title` | The conversation name. Empty for a spend alert at the cap. |
@@ -83,7 +84,7 @@ Item fields:
 
 What the server leaves out before it builds `items`:
 
-- A kind the account switched off: `notify_chats` (`reply`), `notify_tasks` (`task_result`), `notify_needs_you`, `notify_spend_alerts`.
+- A kind the account switched off: `notify_chats` (`reply`), `notify_tasks` (`task_result`, `run_failed`), `notify_needs_you`, `notify_spend_alerts`.
 - A row whose `message_seq` is at or below the conversation's read cursor (read on any device).
 - A `needs_you` row when the conversation has no pending card on a waiting run (answered elsewhere).
 - A row of a deleted conversation.

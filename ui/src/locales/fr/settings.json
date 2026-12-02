@@ -1787,7 +1787,7 @@
     }
   },
   "chats": {
-    "task_notifications": "Notifications de résultats de tâches",
+    "task_notifications": "Notifications de résultats et d’échecs de tâches",
     "chat_notifications": "Notifications de discussion",
     "needs_you_notifications": "Questions en attente de votre réponse",
     "spend_alert_notifications": "Alertes de plafond de dépenses",

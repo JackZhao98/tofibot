@@ -74,6 +74,7 @@
     "test:automation-settings": "node scripts/test-automation-settings.mjs",
     "test:spend-cap": "node scripts/test-spend-cap.mjs",
     "test:notifications": "node scripts/test-notifications.mjs",
+    "test:result-card": "node scripts/test-result-card.mjs",
     "test:work-trace": "node scripts/test-work-trace.mjs",
     "test:web-tools": "node scripts/test-web-tools.mjs",
     "test:search-palette": "node scripts/test-search-palette.mjs",
