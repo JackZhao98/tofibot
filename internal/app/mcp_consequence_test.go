@@ -1,0 +1,144 @@
+package app
+
+import (
+	"context"
+	"encoding/json"
+	"testing"
+	"time"
+
+	"github.com/JackZhao98/tofibot/internal/provider"
+)
+
+func tptr(b bool) *bool { return &b }
+
+func TestMCPConsequenceTierFailsClosed(t *testing.T) {
+	light := &MCPConsequence{Summary: "x", Reversible: tptr(true), Outward: tptr(false)}
+	cases := []struct {
+		name  string
+		res   mcpReviewResult
+		level string
+		want  string
+	}{
+		{"light balanced", mcpReviewResult{Consequence: light, RiskLevel: "low"}, autoAllowBalanced, mcpTierConfirm},
+		{"light hands off", mcpReviewResult{Consequence: light, RiskLevel: "medium"}, autoAllowHandsOff, mcpTierConfirm},
+		{"cautious never light", mcpReviewResult{Consequence: light, RiskLevel: "low"}, autoAllowCautious, mcpTierApproval},
+		{"absent reading", mcpReviewResult{RiskLevel: "low"}, autoAllowBalanced, mcpTierApproval},
+		{"missing flags", mcpReviewResult{Consequence: &MCPConsequence{Summary: "x"}, RiskLevel: "low"}, autoAllowBalanced, mcpTierApproval},
+		{"irreversible", mcpReviewResult{Consequence: &MCPConsequence{Summary: "x", Reversible: tptr(false), Outward: tptr(false)}, RiskLevel: "low"}, autoAllowHandsOff, mcpTierApproval},
+		{"outward", mcpReviewResult{Consequence: &MCPConsequence{Summary: "x", Reversible: tptr(true), Outward: tptr(true)}, RiskLevel: "low"}, autoAllowHandsOff, mcpTierApproval},
+		{"money", mcpReviewResult{Consequence: &MCPConsequence{Summary: "x", Amount: "10 USD", Reversible: tptr(true), Outward: tptr(false)}, RiskLevel: "low"}, autoAllowHandsOff, mcpTierApproval},
+		{"high risk", mcpReviewResult{Consequence: light, RiskLevel: "high"}, autoAllowHandsOff, mcpTierApproval},
+		{"host verdict", mcpReviewResult{Consequence: light, RiskLevel: "low", Source: mcpDecisionSourceTier}, autoAllowHandsOff, mcpTierApproval},
+	}
+	for _, c := range cases {
+		if got := mcpConsequenceTier(c.res, c.level); got != c.want {
+			t.Errorf("%s: tier=%s want %s", c.name, got, c.want)
+		}
+	}
+}
+
+func TestParseMCPReviewConsequence(t *testing.T) {
+	const digest = "d"
+	reply := func(decision string, cons any) *provider.ChatResponse {
+		m := map[string]any{"decision": decision, "reason": "r", "context_digest": digest, "risk_level": "low", "confirmation_required": decision == "needs_human"}
+		if cons != nil {
+			m["consequence"] = cons
+		}
+		raw, _ := json.Marshal(m)
+		return &provider.ChatResponse{Content: string(raw)}
+	}
+	good := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false}
+	if out, _, err := parseMCPReview(reply("needs_human", good), digest); err != nil || out.Consequence == nil || !*out.Consequence.Reversible {
+		t.Fatalf("good consequence rejected: %v", err)
+	}
+	if out, _, err := parseMCPReview(reply("needs_human", nil), digest); err != nil || out.Consequence != nil {
+		t.Fatalf("absent consequence must parse as nil: %v", err)
+	}
+	for name, bad := range map[string]any{
+		"missing flag":  map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": ""},
+		"unknown field": map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "", "reversible": true, "outward": false, "x": 1},
+		"empty summary": map[string]any{"summary": " ", "recipient": "", "amount": "", "affects": "", "reversible": true, "outward": false},
+		"wrong type":    "text",
+	} {
+		if _, _, err := parseMCPReview(reply("needs_human", bad), digest); err == nil {
+			t.Errorf("%s accepted", name)
+		}
+	}
+	if _, _, err := parseMCPReview(reply("allow", good), digest); err == nil {
+		t.Error("consequence on allow accepted")
+	}
+}
+
+func TestAutoAllowLevelStoredAndInvalidates(t *testing.T) {
+	f := newAutoReviewFixture(t)
+	x, err := f.s.store.getAutoReviewSettings()
+	if err != nil || x.AutoAllow != autoAllowBalanced {
+		t.Fatalf("default=%+v %v", x, err)
+	}
+	if f.s.store.putAutoAllowLevel("bogus") == nil {
+		t.Fatal("invalid level accepted")
+	}
+	if err := f.s.store.putAutoAllowLevel(autoAllowHandsOff); err != nil {
+		t.Fatal(err)
+	}
+	y, _ := f.s.store.getAutoReviewSettings()
+	if y.AutoAllow != autoAllowHandsOff || y.Revision != x.Revision+1 {
+		t.Fatalf("after=%+v before=%+v", y, x)
+	}
+}
+
+func TestHandsOffAutoAllowsOnlyLightNeedsHuman(t *testing.T) {
+	for _, tc := range []struct {
+		name string
+		cons map[string]any
+		want string
+		runs bool
+	}{
+		{"light", map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false}, "approved", true},
+		{"outward", map[string]any{"summary": "s", "recipient": "x", "amount": "", "affects": "a", "reversible": true, "outward": true}, "human_required", false},
+	} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newAutoReviewFixture(t)
+			setSyntheticMCPEffect(t, f)
+			if err := f.s.store.putAutoReviewMode("auto"); err != nil {
+				t.Fatal(err)
+			}
+			if err := f.s.store.putAutoAllowLevel(autoAllowHandsOff); err != nil {
+				t.Fatal(err)
+			}
+			f.p.reply = func(_ context.Context, req *provider.ChatRequest) (*provider.ChatResponse, error) {
+				var in struct {
+					Digest string `json:"context_digest"`
+				}
+				_ = json.Unmarshal([]byte(req.Messages[0].Content), &in)
+				raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "r", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": tc.cons})
+				return &provider.ChatResponse{Content: string(raw)}, nil
+			}
+			ctx, cancel := context.WithCancel(context.Background())
+			defer cancel()
+			done := make(chan struct{})
+			go func() { defer close(done); _ = f.execute(ctx) }()
+			defer func() { cancel(); <-done }()
+			q := waitReviewQuestion(t, f, tc.want)
+			if tc.runs {
+				// The approved call executes after the review row settles; wait for the effect.
+				deadline := time.Now().Add(testBudget(t))
+				for f.effects.Load() == 0 && time.Now().Before(deadline) {
+					time.Sleep(5 * time.Millisecond)
+				}
+			} else {
+				// A call that must not run: give a wrongly approved one the same chance to show up.
+				time.Sleep(200 * time.Millisecond)
+			}
+			if (f.effects.Load() == 1) != tc.runs {
+				t.Fatalf("effects=%d runs=%v", f.effects.Load(), tc.runs)
+			}
+			if q.Approval.Review.Tier == "" || q.Approval.Review.Consequence == nil {
+				t.Fatalf("tier/consequence missing: %+v", q.Approval.Review)
+			}
+			if tc.runs && (q.AnsweredBy != autoReviewActor || q.Approval.Review.DecisionSource != mcpDecisionSourceAutoAllow) {
+				t.Fatalf("decision source: %+v", q)
+			}
+		})
+	}
+}

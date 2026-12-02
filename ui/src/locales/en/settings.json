@@ -1772,7 +1772,7 @@
     }
   },
   "chats": {
-    "task_notifications": "Task result notifications",
+    "task_notifications": "Task result and failure notifications",
     "chat_notifications": "Chat notifications",
     "needs_you_notifications": "Questions waiting for you",
     "spend_alert_notifications": "Spend limit alerts",
@@ -1816,7 +1816,17 @@
     "bot_label": "Approval mode for {{name}}",
     "reviewer_title": "Auto review model",
     "reviewer_label": "Reviewer model",
-    "reviewer_description": "Reviews tool calls for Bots in Auto. This is also the background model, which runs light work such as routing."
+    "reviewer_description": "Reviews tool calls for Bots in Auto. This is also the background model, which runs light work such as routing.",
+    "autoallow": {
+      "label": "How much to auto-allow",
+      "description": "How far calls the reviewer finds outside your request may run on their own. Applies in Auto mode.",
+      "cautious": "Cautious",
+      "balanced": "Balanced",
+      "hands_off": "Hands-off",
+      "cautious_hint": "Every such call asks on a full card.",
+      "balanced_hint": "Low-effect, reversible calls ask in one line. Outward-facing, irreversible or paid calls ask on a full card.",
+      "hands_off_hint": "Low-effect, reversible calls run without asking. Outward-facing, irreversible or paid calls still ask on a full card."
+    }
   },
   "changes": {
     "title": "Changes by Bots",

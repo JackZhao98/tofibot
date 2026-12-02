@@ -23,6 +23,7 @@ import { ComputerLookContext } from "../ComputerLookButton";
 import { type CoverId, type SidebarId } from "../surfaces";
 import { blockKey } from "./shared";
 import { ActivityViewContext, CompactLiveLine, ExpiryFinishingContext, LiveRunStatus, RunStartContext, RunStatusAnnouncement, ToolActivityList, WorkingMembers, type RunSignal, type ToolDetailState } from "./RunActivity";
+import { focusComposerEnd } from "../composerFill";
 import { MessageRow, type RowHandlers, type RowModel } from "./MessageBubble";
 import { Composer, type ComposerAttachment, type ComposerDraft } from "./Composer";
 import type { TFunction } from "i18next";
@@ -289,7 +290,7 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
                         allowOpenDM: active.kind === "group" || message.kind === "forward_result",
                         canDraftReply: !active.archived && !isDesktop && message.card?.type === "mail", canMention: !active.archived,
                         receipt: receiptState && receiptState.state !== "delivered" && receiptState.state !== "read" ? receiptState : undefined, canRetryReceipt: Boolean(message.local && message.client_message_id && canRetrySend(message.client_message_id)),
-                        hasBar, copyText, activityRunId, activityToggle: Boolean(activityRunId && !showActivity), activityOpen: activityRunId ? revealedRuns.has(activityRunId) : false, canReply: !active.archived,
+                        canFollowUp: active.kind === "dm" && !active.archived && !activeBot?.archived, hasBar, copyText, activityRunId, activityToggle: Boolean(activityRunId && !showActivity), activityOpen: activityRunId ? revealedRuns.has(activityRunId) : false, canReply: !active.archived,
                         botNames, menuPosition: reactionMenu?.messageId === message.id ? reactionMenu : null,
                         ownerNodes: ownersHere.length ? ownersHere.map(renderPlacement) : undefined, ownerSig: ownersHere.length ? ownersHere.flatMap(placementSig) : undefined, ownsNext: ownersHere.some(placementDraws),
                         taskCards: taskView?.byMessage.get(message.id), memoryRunId: message.run_id && lastReplyOfRun.get(message.run_id) === message.id ? message.run_id : undefined,
@@ -298,7 +299,7 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
                     })}
                   {greeting.stage === "typing" && activeBot && <CompactLiveLine key={`greeting-${greeting.shown}`} label={`${t("live.thinking")}…`} botId={activeBot.id} botName={activeBot.name} at={activeBot.created_at} showName={false} ariaLabel={t("live.status_label", { name: activeBot.name })} />}
                   {active.kind === "dm" && !active.archived && activeBot && !activeBot.archived && loadedId === active.id && !loadingMessages && !snapshotError && greeting.stage === "done" && messages.every(message => message.role !== "user") && <Suspense fallback={null}>{activeBot.onboarding_pending
-                    ? <HandoverChips botId={activeBot.id} onPick={message => { updateComposerDraft(active.id, draft => ({ ...draft, content: message })); requestAnimationFrame(() => { const box = document.querySelector<HTMLTextAreaElement>("form.composer textarea"); box?.focus(); box?.setSelectionRange(message.length, message.length); }); }} />
+                    ? <HandoverChips botId={activeBot.id} onPick={message => { updateComposerDraft(active.id, draft => ({ ...draft, content: message })); focusComposerEnd(message); }} />
                     : <DayOneTemplates conversationId={active.id} botId={activeBot.id} onOpenTasks={() => openSidebarId("tasks")} />}</Suspense>}
                   <ToolActivityList activities={toolTimeline.fallback} summaries={terminalToolSummaries.filter(summary => toolTimeline.fallback.some(activity => activity.run_id === summary.run_id))} details={toolDetailState} onLoadDetails={loadToolDetails} botById={botById} activeRunIds={activeRunIds} group={active.kind === "group"} />
                   {placementsAt(undefined).map(renderPlacement)}

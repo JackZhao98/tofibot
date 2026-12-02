@@ -3,6 +3,7 @@ import { ApiError, request } from "./api";
 import { BotAvatar } from "./BotAvatar";
 import { TofiIcon } from "./icons";
 import { MessageMarkdown } from "./MessageMarkdown";
+import { InlineConfirm } from "./InlineConfirm";
 import { ApprovalCard } from "./ApprovalCard";
 import { approvalFactRows } from "./extensionFacts";
 import { useUserTimezone } from "./UserTimezone";
@@ -87,13 +88,23 @@ function BinaryQuestionCard({ item, bot, group, archived, onChanged }: QuestionC
     ...(review.reason?.trim() ? [{ label:t("record.review_reason"), value:<span className="approval-review-reason" lang="en">{review.reason.trim()}</span> }] : []),
     ...(riskLevel ? [{ label:t("record.review_risk"), value:<span className="approval-review-risk" data-risk={riskLevel}>{t(`record.risk.${riskLevel}`)}</span> }] : []),
   ] : [];
+  // Consequence tiers: the server derives the tier from the reviewer's own reading. Light confirm is one line; an outward-facing or irreversible call keeps the full card and offers no standing allowance.
+  const consequence = approval && !reviewOnly ? review?.consequence : undefined;
+  const lightConfirm = Boolean(approval && !reviewOnly && consequence && review?.tier === "confirm" && review.status === "human_required" && current.status === "pending");
+  const strictCard = Boolean(consequence && (consequence.outward || !consequence.reversible || consequence.amount));
+  const consequenceRows = consequence && review?.tier === "approval" && current.status === "pending" ? [
+    ...(consequence.recipient ? [{ label:t("tier.recipient"), value:consequence.recipient }] : []),
+    ...(consequence.amount ? [{ label:t("tier.amount"), value:<strong>{consequence.amount}</strong> }] : []),
+    ...(consequence.affects ? [{ label:t("tier.affects"), value:consequence.affects }] : []),
+    { label:t("tier.reversible"), value:<strong>{consequence.reversible ? t("tier.reversible_yes") : t("tier.reversible_no")}</strong> },
+  ] : [];
   const autoApproved = current.answered_by === "auto-review" && current.status === "answered" && current.answer === true;
   const remembered = current.answered_by === REMEMBERED_APPROVAL_ACTOR && current.status === "answered" && current.answer === true;
   // Offered by the server only for an MCP proposal a memory could later decide (never an "Always ask me" tool, never an unattended run).
   const standing = current.answered_by === STANDING_ALLOWANCE_ACTOR && current.status === "answered" && current.answer === true;
   // Offered by the server only for a write-tier MCP call in a conversation a person can see (never an "Always ask me" tool).
-  const standingOffer = approval && !reviewOnly && current.status === "pending" && approval.standing ? approval.standing : undefined;
-  const rememberOffer = approval && !reviewOnly && current.status === "pending" && approval.remember ? approval.remember : undefined;
+  const standingOffer = approval && !reviewOnly && !strictCard && current.status === "pending" && approval.standing ? approval.standing : undefined;
+  const rememberOffer = approval && !reviewOnly && !strictCard && current.status === "pending" && approval.remember ? approval.remember : undefined;
   useEffect(() => () => controller.current?.abort(), []);
   async function answer(value: boolean | null, remember = false, always = false) {
     if (sending.current || !answerable) return;
@@ -123,11 +134,15 @@ function BinaryQuestionCard({ item, bot, group, archived, onChanged }: QuestionC
       {error && <p role="alert">{error}</p>}
     </article>;
   }
+  if (lightConfirm && consequence) return <article ref={record} className={`binary-question-message${group ? " is-group" : " is-dm"}`} data-question-id={item.question_id} tabIndex={-1} aria-label={t("question.aria", { name: bot?.name ?? "Bot" })}>
+    {group && <div className="message-meta"><strong>{bot?.name ?? "Bot"}</strong></div>}
+    <InlineConfirm summary={<span lang="en">{consequence.summary}</span>} onAnswer={value => void answer(value)} busy={busy} disabled={!answerable} error={error} />
+  </article>;
   return <article ref={record} className={`binary-question-message${group ? " is-group" : " is-dm"}`} data-question-id={item.question_id} tabIndex={-1} aria-label={t("question.aria", { name: bot?.name ?? "Bot" })}>
     {group && <div className="message-meta"><strong>{bot?.name ?? "Bot"}</strong></div>}
-    <ApprovalCard title={<MessageMarkdown content={item.question} />} avatar={group ? <BotAvatar id={item.bot_id} mini /> : undefined}
+    <ApprovalCard outward={strictCard && consequence?.outward === true && current.status === "pending"} outwardLabel={t("tier.outward")} title={<MessageMarkdown content={item.question} />} avatar={group ? <BotAvatar id={item.bot_id} mini /> : undefined}
       time={validTime ? new Intl.DateTimeFormat(intlLocale(), { timeZone:timezone, hour:"2-digit", minute:"2-digit", hourCycle:"h23" }).format(new Date(item.created_at)) : undefined}
-      exactTime={item.created_at} facts={approval ? [{ label:t("record.action"), value:approval.action }, ...(approval.facts ? [] : [{ label:t("record.target"), value:approval.target }]), { label:t("record.impact"), value:approval.impact }, ...whyAsked] : undefined} verified={approval?.facts ? approvalFactRows(approval.facts, t) : undefined} verifiedTitle={t("record.facts.title")} factsCaption={t("record.facts.bot_wording")} payload={approval?.payload}
+      exactTime={item.created_at} facts={approval ? [{ label:t("record.action"), value:approval.action }, ...(approval.facts ? [] : [{ label:t("record.target"), value:approval.target }]), { label:t("record.impact"), value:approval.impact }, ...consequenceRows, ...whyAsked] : undefined} verified={approval?.facts ? approvalFactRows(approval.facts, t) : undefined} verifiedTitle={t("record.facts.title")} factsCaption={t("record.facts.bot_wording")} payload={approval?.payload}
       acceptLabel={approval ? approval.approve_label || t("question.approve") : t("question.yes")} declineLabel={approval ? approval.deny_label || t("question.decline") : t("question.no")} onAnswer={value => void answer(value)} busy={busy} disabled={!answerable}
       onAlwaysAllow={standingOffer && answerable ? () => void answer(true, false, true) : undefined} alwaysAllowHint={standingOffer ? t("question.always_allow.hint", { tool: standingOffer.tool, server: standingOffer.server, bot: bot?.name ?? "Bot" }) : undefined}
       manage={approval?.facts?.setting ? { label: t("record.facts.setting_open"), onClick: () => void linkRuntime().then(module => module.openHref(approval.facts!.setting!.link)) } : standingOffer ? { label: t("approval.manage_connection", { tool: standingOffer.tool, server: standingOffer.server }), onClick: () => openConnectionDeepLink({ server: standingOffer.server, tool: standingOffer.tool }) } : standing ? { label: t("approval.manage_allowances"), onClick: openPermissionsDeepLink } : undefined}

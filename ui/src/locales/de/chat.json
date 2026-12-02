@@ -484,7 +484,10 @@
     "backup_reason_interrupted": "Der Server wurde während eines Backups neu gestartet, daher wurde kein Wiederherstellungspunkt geschrieben.",
     "backup_reason_object_damaged": "Ein gespeichertes Backup-Objekt ist beschädigt.",
     "backup_reason_object_missing": "Ein gespeichertes Backup-Objekt fehlt.",
-    "backup_reason_generic": "Den Grund findest du in der Backups-Karte."
+    "backup_reason_generic": "Den Grund findest du in der Backups-Karte.",
+    "outcome_done": "Erledigt",
+    "outcome_failed": "Fehlgeschlagen",
+    "failed_body": "Der Lauf wurde vor dem Ende beendet"
   },
   "onboarding": {
     "greeting_setup": "Alles wird eingerichtet…",
@@ -943,6 +946,14 @@
         "message": "Sag mir, wie man einen japanisch geschriebenen Namen ausspricht. Frag mich nach dem Namen."
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "Erledigt",
+      "needs_you": "Du bist dran"
+    },
+    "next_title": "Als Nächstes",
+    "facts_label": "Kennzahlen"
   },
   "memoryMarker": {
     "saved": "Gemerkt: {{title}}",

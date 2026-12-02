@@ -1757,7 +1757,7 @@
     }
   },
   "chats": {
-    "task_notifications": "タスク結果の通知",
+    "task_notifications": "タスク結果と失敗の通知",
     "chat_notifications": "チャットの通知",
     "needs_you_notifications": "あなたの回答を待っている質問",
     "spend_alert_notifications": "利用上限のアラート",
@@ -1801,7 +1801,17 @@
     "bot_label": "{{name}} の承認モード",
     "reviewer_title": "自動レビューのモデル",
     "reviewer_label": "レビュー担当モデル",
-    "reviewer_description": "「自動」の Bot のツール呼び出しをレビューします。振り分けなどの軽い作業を担当するバックグラウンドモデルと同じ設定です。"
+    "reviewer_description": "「自動」の Bot のツール呼び出しをレビューします。振り分けなどの軽い作業を担当するバックグラウンドモデルと同じ設定です。",
+    "autoallow": {
+      "label": "自動許可の範囲",
+      "description": "依頼の範囲外とレビューが判断した呼び出しを、どこまで自動で進めるか。自動モードで有効です。",
+      "cautious": "慎重",
+      "balanced": "標準",
+      "hands_off": "おまかせ",
+      "cautious_hint": "該当する呼び出しはすべて承認カードで確認します。",
+      "balanced_hint": "影響が小さく元に戻せる呼び出しは1行で確認し、外部に出るもの・元に戻せないもの・有料のものは承認カードで確認します。",
+      "hands_off_hint": "影響が小さく元に戻せる呼び出しは確認なしで実行します。外部に出るもの・元に戻せないもの・有料のものは引き続き承認カードで確認します。"
+    }
   },
   "changes": {
     "title": "Bot による変更",

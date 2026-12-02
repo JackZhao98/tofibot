@@ -1787,7 +1787,7 @@
     }
   },
   "chats": {
-    "task_notifications": "Notifications de résultats de tâches",
+    "task_notifications": "Notifications de résultats et d’échecs de tâches",
     "chat_notifications": "Notifications de discussion",
     "needs_you_notifications": "Questions en attente de votre réponse",
     "spend_alert_notifications": "Alertes de plafond de dépenses",
@@ -1831,7 +1831,17 @@
     "bot_label": "Mode d'approbation de {{name}}",
     "reviewer_title": "Modèle de revue automatique",
     "reviewer_label": "Modèle de relecture",
-    "reviewer_description": "Relit les appels d'outils des Bots en mode Auto. C'est aussi le modèle d'arrière-plan, qui prend en charge les tâches légères comme le routage."
+    "reviewer_description": "Relit les appels d'outils des Bots en mode Auto. C'est aussi le modèle d'arrière-plan, qui prend en charge les tâches légères comme le routage.",
+    "autoallow": {
+      "label": "Étendue de l'autorisation automatique",
+      "description": "Jusqu'où les appels que la vérification juge hors de votre demande peuvent s'exécuter seuls. S'applique en mode automatique.",
+      "cautious": "Prudent",
+      "balanced": "Équilibré",
+      "hands_off": "Libre",
+      "cautious_hint": "Chaque appel de ce type est soumis sur une carte d'approbation complète.",
+      "balanced_hint": "Les appels à faible effet et réversibles sont soumis en une ligne. Ceux qui sortent de l'espace, sont irréversibles ou payants passent par une carte complète.",
+      "hands_off_hint": "Les appels à faible effet et réversibles s'exécutent sans demande. Ceux qui sortent de l'espace, sont irréversibles ou payants passent toujours par une carte complète."
+    }
   },
   "changes": {
     "title": "Modifications par les Bots",

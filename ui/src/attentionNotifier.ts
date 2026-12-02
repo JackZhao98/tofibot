@@ -18,8 +18,10 @@ import type { DesktopNotificationsBridge } from "./desktop";
 
 export type DeliveryItem = {
   id: number;
-  kind: "reply" | "task_result" | "needs_you" | "spend_alert" | "admin_alert";
+  kind: "reply" | "task_result" | "needs_you" | "spend_alert" | "admin_alert" | "run_failed";
   detail: string;
+  /** How a run ended, when the item reports one. Absent for an ordinary reply, spend and admin items. */
+  outcome?: "done" | "needs_you" | "failed";
   conversation_id?: string;
   bot_id?: string;
   message_seq: number | null;
@@ -136,11 +138,14 @@ function adminAlertText(detail: string, t: Translate): { title: string; body: st
 export function deliveryText(item: DeliveryItem, t: Translate): { title: string; body: string } {
   const title = item.title || "Tofi";
   if (item.kind === "needs_you") return { title, body: t("chat:notifications.needs_you") };
+  if (item.kind === "run_failed") return { title, body: `${t("chat:notifications.outcome_failed")} · ${t("chat:notifications.failed_body")}` };
   if (item.kind === "admin_alert") return adminAlertText(item.detail, t);
   if (item.kind === "spend_alert") return { title, body: t(item.detail === "spend_cap" ? "chat:notifications.spend_cap" : "chat:notifications.spend_warning") };
   // A group's Bot is named; in a direct chat the title already is the Bot.
   const from = item.bot_name && item.bot_name !== item.title ? `${item.bot_name}: ` : "";
   const text = item.preview || t("chat:notifications.new_message");
+  // A run that closed with a named outcome says it first.
+  if (item.outcome === "done") return { title, body: `${t("chat:notifications.outcome_done")} · ${from}${text}` };
   return { title, body: item.count > 1 ? `${t("chat:notifications.new_messages", { n: item.count })} · ${from}${text}` : `${from}${text}` };
 }
 

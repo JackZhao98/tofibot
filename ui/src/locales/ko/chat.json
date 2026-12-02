@@ -474,7 +474,10 @@
     "backup_reason_interrupted": "백업 중 서버가 다시 시작되어 복원 지점이 만들어지지 않았습니다.",
     "backup_reason_object_damaged": "저장된 백업 객체가 손상되었습니다.",
     "backup_reason_object_missing": "저장된 백업 객체가 없습니다.",
-    "backup_reason_generic": "이유는 백업 카드에서 확인하세요."
+    "backup_reason_generic": "이유는 백업 카드에서 확인하세요.",
+    "outcome_done": "완료",
+    "outcome_failed": "실패",
+    "failed_body": "완료 전에 실행이 중단되었습니다"
   },
   "onboarding": {
     "greeting_setup": "모든 걸 준비하고 있어요…",
@@ -917,6 +920,14 @@
         "message": "일본어로 쓴 이름을 어떻게 읽는지 알려 주세요. 이름은 저에게 물어봐 주세요."
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "완료",
+      "needs_you": "확인 필요"
+    },
+    "next_title": "다음",
+    "facts_label": "주요 수치"
   },
   "memoryMarker": {
     "saved": "기억함: {{title}}",

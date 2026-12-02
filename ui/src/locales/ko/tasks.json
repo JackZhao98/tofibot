@@ -695,5 +695,16 @@
       "skipped": "건너뜀",
       "blocked": "막힘"
     }
+  },
+  "tier": {
+    "allow": "허용",
+    "not_now": "나중에",
+    "outward": "워크스페이스 밖으로 나갑니다",
+    "recipient": "대상",
+    "amount": "금액",
+    "affects": "영향 범위",
+    "reversible": "되돌릴 수 있음",
+    "reversible_yes": "예",
+    "reversible_no": "아니요, 되돌릴 수 없습니다"
   }
 }

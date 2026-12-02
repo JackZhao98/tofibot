@@ -474,7 +474,10 @@
     "backup_reason_interrupted": "備份期間伺服器重新啟動，因此沒有產生還原點。",
     "backup_reason_object_damaged": "已儲存的備份物件已損壞。",
     "backup_reason_object_missing": "已儲存的備份物件遺失。",
-    "backup_reason_generic": "原因請在「備份」卡片中查看。"
+    "backup_reason_generic": "原因請在「備份」卡片中查看。",
+    "outcome_done": "完成",
+    "outcome_failed": "失敗",
+    "failed_body": "執行在完成前中止"
   },
   "onboarding": {
     "greeting_setup": "正在準備一切…",
@@ -917,6 +920,14 @@
         "message": "告訴我一個日文名字怎麼唸，先問我名字是什麼。"
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "完成",
+      "needs_you": "待確認"
+    },
+    "next_title": "下一步",
+    "facts_label": "關鍵數據"
   },
   "memoryMarker": {
     "saved": "已記住：{{title}}",

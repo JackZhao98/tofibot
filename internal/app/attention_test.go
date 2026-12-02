@@ -79,6 +79,7 @@ func TestClassifyAttentionMatchesTheClientRule(t *testing.T) {
 		{"run waits", attentionSignal{Source: attentionFromRun, RunStatus: "waiting"}, attentionNeedsYou},
 		{"run running", attentionSignal{Source: attentionFromRun, RunStatus: "running"}, ""},
 		{"run done", attentionSignal{Source: attentionFromRun, RunStatus: "done"}, ""},
+		{"run failed", attentionSignal{Source: attentionFromRun, RunStatus: "failed"}, attentionRunFailed},
 		{"spend at warning", attentionSignal{Source: attentionFromSpend, SpendPercent: 80}, attentionSpendAlert},
 		{"spend at cap", attentionSignal{Source: attentionFromSpend, SpendPercent: 100}, attentionSpendAlert},
 		{"spend below warning", attentionSignal{Source: attentionFromSpend, SpendPercent: 79}, ""},

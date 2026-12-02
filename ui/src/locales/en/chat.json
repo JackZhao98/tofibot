@@ -484,7 +484,10 @@
     "backup_reason_interrupted": "The server restarted during a backup, so no restore point was written.",
     "backup_reason_object_damaged": "A stored backup object is damaged.",
     "backup_reason_object_missing": "A stored backup object is missing.",
-    "backup_reason_generic": "Open the Backups card for the reason."
+    "backup_reason_generic": "Open the Backups card for the reason.",
+    "outcome_done": "Done",
+    "outcome_failed": "Failed",
+    "failed_body": "The run stopped before finishing"
   },
   "onboarding": {
     "greeting_setup": "Setting everything up…",
@@ -943,6 +946,14 @@
         "message": "Tell me how to pronounce a name written in Japanese. Ask me for the name."
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "Done",
+      "needs_you": "Needs you"
+    },
+    "next_title": "Next",
+    "facts_label": "Key facts"
   },
   "memoryMarker": {
     "saved": "Remembered: {{title}}",

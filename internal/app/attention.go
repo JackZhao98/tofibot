@@ -32,6 +32,15 @@ const (
 	attentionTaskResult = "task_result"
 	attentionNeedsYou   = "needs_you"
 	attentionSpendAlert = "spend_alert"
+	// attentionRunFailed: a run the person can see ended failed. It follows the
+	// task-result switch; no text is stored, the conversation says what happened.
+	attentionRunFailed = "run_failed"
+	// attentionLongRun is the detail of a reply that ended a long or background
+	// run, so the notification can name the outcome.
+	attentionLongRun = "long_run"
+	// attentionLongRunAfter is how long a person's run works before its reply
+	// counts as a long run's result.
+	attentionLongRunAfter = 90 * time.Second
 	// attentionAdminAlert goes to administrators only; detail names the event
 	// (backup_alerts.go: a backup failure code, backup_stale, backup_recovered,
 	// verify_<code>). No conversation, no text stored.
@@ -87,6 +96,9 @@ func classifyAttention(sig attentionSignal) string {
 		if sig.RunStatus == runWaiting {
 			return attentionNeedsYou
 		}
+		if sig.RunStatus == "failed" {
+			return attentionRunFailed
+		}
 	case attentionFromSpend:
 		if sig.SpendPercent >= spendAlertPercent {
 			return attentionSpendAlert
@@ -132,6 +144,13 @@ func recordAttentionTx(tx *sql.Tx, kind, conversationID, botID string, messageSe
 // recordMessageAttentionTx classifies a message that was just inserted and
 // records its row. Callers invoke it right after the INSERT INTO messages.
 func recordMessageAttentionTx(tx *sql.Tx, m Message) error {
+	return recordMessageAttentionDetailTx(tx, m, false)
+}
+
+// recordMessageAttentionDetailTx is recordMessageAttentionTx; final marks the
+// message that closes its run (finishRunOpts), the only one that may carry the
+// long-run detail: notes and segments in the middle of a run are not outcomes.
+func recordMessageAttentionDetailTx(tx *sql.Tx, m Message, final bool) error {
 	if m.Role != "assistant" {
 		return nil
 	}
@@ -152,7 +171,51 @@ func recordMessageAttentionTx(tx *sql.Tx, m Message) error {
 		return nil
 	}
 	seq := m.Seq
-	return recordAttentionTx(tx, kind, m.ConversationID, m.SenderBotID, &seq, "")
+	detail := ""
+	if final && kind == attentionReply && m.RunID != "" {
+		var runKind, created string
+		if tx.QueryRow(`SELECT kind,created_at FROM runs WHERE id=?`, m.RunID).Scan(&runKind, &created) == nil &&
+			(runKind == runKindSchedule || time.Since(parseAttentionTime(created)) >= attentionLongRunAfter) {
+			detail = attentionLongRun
+		}
+	}
+	return recordAttentionTx(tx, kind, m.ConversationID, m.SenderBotID, &seq, detail)
+}
+
+// recordRunFailedTx records that a run a person can see ended failed. SetRunStatus
+// calls it in the transaction that fails the run. Delegated runs that started in
+// another conversation, and hidden or archived conversations, notify nobody.
+func recordRunFailedTx(tx *sql.Tx, runID string) error {
+	var conv, bot, kind string
+	var visible, archived, internal int
+	err := tx.QueryRow(`SELECT r.conversation_id,r.bot_id,r.kind,c.user_visible,c.archived,
+		CASE WHEN r.origin_conversation_id<>'' AND r.origin_conversation_id<>c.id THEN 1 ELSE 0 END
+		FROM runs r JOIN conversations c ON c.id=r.conversation_id WHERE r.id=?`, runID).Scan(&conv, &bot, &kind, &visible, &archived, &internal)
+	if err == sql.ErrNoRows {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if visible == 0 || archived != 0 || internal != 0 {
+		return nil
+	}
+	// Only runs the person asked for or scheduled: triage and group turns that
+	// another member may take over are not the person's failures.
+	switch kind {
+	case runKindTriage, runKindFollowup, runKindGroupMention, runKindGroupChat:
+		return nil
+	}
+	if classifyAttention(attentionSignal{Source: attentionFromRun, RunStatus: "failed"}) == "" {
+		return nil
+	}
+	// The row points at the conversation's newest message, so reading the
+	// conversation (the read cursor) takes the notification back.
+	var seq int64
+	if err = tx.QueryRow(`SELECT COALESCE(MAX(seq),0) FROM messages WHERE conversation_id=?`, conv).Scan(&seq); err != nil {
+		return err
+	}
+	return recordAttentionTx(tx, attentionRunFailed, conv, bot, &seq, "")
 }
 
 // recordNeedsYouTx records that a person is needed for the question a run just
