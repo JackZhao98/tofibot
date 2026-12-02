@@ -1,4 +1,5 @@
 // Bare imports keep the stylesheet order of the entry bundle: these modules' CSS loads at this point.
+import { focusComposerEnd } from "../composerFill";
 import "../MessageHoverActions";
 import { FocusScope } from "@radix-ui/react-focus-scope";
 import { keepFocus } from "../focusModality";
@@ -2373,6 +2374,7 @@ export function Workspace() {
   rowApi.current = {
     openMenu: (messageId, x, y) => setReactionMenu({ messageId, x, y }),
     closeMenu: () => setReactionMenu(null),
+    followUp: text => { if (!active) return; updateComposerDraft(active.id, draft => ({ ...draft, content: text })); focusComposerEnd(text); },
     react: (messageId, anchor) => setReactionMenu({ messageId, x: anchor.left, y: anchor.top - 6, h: anchor.height + 12 }),
     toggleActivity: runId => toggleActivitySidebar(runId),
     reply: message => {
@@ -2413,7 +2415,7 @@ export function Workspace() {
   useEffect(() => attachMessageLongPress(document, (id, x, y) => rowApi.current.openMenu(id, x, y)), []);
   const rowHandlers = useMemo<RowHandlers>(() => {
     const call = <K extends keyof RowHandlers>(key: K) => ((...args: unknown[]) => (rowApi.current[key] as (...a: unknown[]) => unknown)(...args)) as unknown as RowHandlers[K];
-    return { openMenu: call("openMenu"), closeMenu: call("closeMenu"), react: call("react"), toggleActivity: call("toggleActivity"), reply: call("reply"), retrySend: call("retrySend"), editUnsent: call("editUnsent"), deleteUnsent: call("deleteUnsent"), queuedEdit: call("queuedEdit"), queuedCancel: call("queuedCancel"), queuedSendNow: call("queuedSendNow"), retryRun: call("retryRun"), loadDetails: call("loadDetails"), retrySummary: call("retrySummary"), navigate: call("navigate"), openRelated: call("openRelated"), draftReply: call("draftReply"), mention: call("mention"), setReaction: call("setReaction") };
+    return { openMenu: call("openMenu"), closeMenu: call("closeMenu"), react: call("react"), toggleActivity: call("toggleActivity"), reply: call("reply"), retrySend: call("retrySend"), editUnsent: call("editUnsent"), deleteUnsent: call("deleteUnsent"), queuedEdit: call("queuedEdit"), queuedCancel: call("queuedCancel"), queuedSendNow: call("queuedSendNow"), retryRun: call("retryRun"), loadDetails: call("loadDetails"), retrySummary: call("retrySummary"), navigate: call("navigate"), openRelated: call("openRelated"), draftReply: call("draftReply"), mention: call("mention"), setReaction: call("setReaction"), followUp: call("followUp") };
   }, []);
   // Sender marks change the gaps between rows after the scroll position was set: the position is taken again once they are in.
   useLayoutEffect(() => { markSenderGroups(messageListRef.current); viewport.reposition(); }, [viewport.reposition, conversationItems, timelineFrom, taskOwners, toolTimeline, pendingRuns, drafts, loadingMessages, active?.id, active?.kind, active?.archived, viewport.unreadSeq, error, historyError, hasMore, runs, toolSummaryAnchors, toolSummaryErrorAnchors, toolSummaryLoadingAnchors, toolDetailState, toolSummaryState, loadedToolActivities, terminalToolSummaries, questions.items, mailDrafts.items, activityView, bots, conversations, messageRecords]);

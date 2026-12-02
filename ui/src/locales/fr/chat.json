@@ -493,7 +493,10 @@
     "backup_reason_interrupted": "Le serveur a redémarré pendant une sauvegarde : aucun point de restauration n'a été écrit.",
     "backup_reason_object_damaged": "Un objet de sauvegarde stocké est endommagé.",
     "backup_reason_object_missing": "Un objet de sauvegarde stocké est manquant.",
-    "backup_reason_generic": "Ouvrez la carte Sauvegardes pour en connaître la cause."
+    "backup_reason_generic": "Ouvrez la carte Sauvegardes pour en connaître la cause.",
+    "outcome_done": "Terminé",
+    "outcome_failed": "Échec",
+    "failed_body": "L'exécution s'est arrêtée avant la fin"
   },
   "onboarding": {
     "greeting_setup": "Tout se met en place…",
@@ -968,6 +971,14 @@
         "message": "Dis-moi comment prononcer un nom écrit en japonais. Demande-moi le nom."
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "Terminé",
+      "needs_you": "À vous"
+    },
+    "next_title": "Ensuite",
+    "facts_label": "Chiffres clés"
   },
   "queued": {
     "stamp": "En attente",

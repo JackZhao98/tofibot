@@ -473,7 +473,10 @@
     "backup_reason_interrupted": "バックアップ中にサーバーが再起動したため、復元ポイントは作成されませんでした。",
     "backup_reason_object_damaged": "保存されたバックアップオブジェクトが破損しています。",
     "backup_reason_object_missing": "保存されたバックアップオブジェクトが見つかりません。",
-    "backup_reason_generic": "理由はバックアップカードで確認してください。"
+    "backup_reason_generic": "理由はバックアップカードで確認してください。",
+    "outcome_done": "完了",
+    "outcome_failed": "失敗",
+    "failed_body": "完了前に実行が止まりました"
   },
   "onboarding": {
     "greeting_setup": "準備しています…",
@@ -916,6 +919,14 @@
         "message": "日本語で書かれた名前の読み方を教えてください。名前はこちらに聞いてください。"
       }
     }
+  },
+  "result": {
+    "outcome": {
+      "done": "完了",
+      "needs_you": "要対応"
+    },
+    "next_title": "次の一手",
+    "facts_label": "主な数値"
   },
   "queued": {
     "stamp": "待機中",
