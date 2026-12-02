@@ -11,7 +11,7 @@ import { TofiIcon } from "../icons";
 import { useTranslation } from "../i18n";
 import { MiniChart, chartColor } from "./MiniChart";
 import { cellText, choiceMessage, parseSpec, type Cell, type GenComponent } from "./spec";
-import "./gen-ui.css";
+import "../ds/GenCard/GenCard.css";
 
 type Of<T extends GenComponent["type"]> = Extract<GenComponent, { type: T }>;
 const FOLD_ROWS = 10;
