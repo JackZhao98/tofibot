@@ -3,7 +3,7 @@
    The width fits the 16:10 screen, the chin and the strip into the window height. */
 .takeover-sheet{display:grid;justify-items:center;gap:12px;width:min(1120px,100%,calc((100dvh - 220px) * 1.6 + 40px));outline:0}
 .takeover-stage{width:100%}
-.takeover-lines{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;width:100%;padding:10px 14px;border:var(--border-1) solid var(--line);border-radius:var(--radius-md);background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);color:var(--ink)}
+.takeover-lines{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;width:100%;padding:10px 14px;border:var(--border-1) solid var(--line);border-radius:var(--radius-md);background:var(--surface);color:var(--ink)}
 .takeover-ask{flex:1 1 280px;min-width:0;font:400 14px/1.55 var(--font-body)}
 .takeover-ask p{margin:0}
 .takeover-status{flex:1 0 100%;margin:0}
@@ -11,9 +11,11 @@
 .takeover-sheet .tb-device-screen .computer-screen.handover-video-pending{opacity:0}
 .takeover-sheet .takeover-still{background:var(--code-bg)}
 .takeover-sheet .takeover-wait{position:absolute;inset:0;display:grid;align-content:center;padding:0 24px}
-@media(prefers-reduced-transparency:reduce){.takeover-lines{background:var(--surface);-webkit-backdrop-filter:none;backdrop-filter:none}}
 @media(max-width:767px){
-  .takeover-sheet{width:100%;align-self:start}
+  /* A phone sheet hides the chat behind it: it fills the scrim (the scrim's 24px padding is taken back) on the page ground. */
+  .takeover-sheet{box-sizing:border-box;width:calc(100% + 48px);min-height:100dvh;margin:-24px;padding:max(env(safe-area-inset-top),16px) 24px 24px;align-content:start;background:var(--bg)}
+  /* The touch-keys button sits in the screen's bottom-left corner, clear of the site label and the close button. */
+  .takeover-sheet .tb-device-screen .remote-desktop>.remote-control-bar.is-touch-keys{position:absolute;z-index:3;left:8px;bottom:8px;padding:0}
 }
 /* The takeover card's picture: the device fills the card, the caption sits tight under it, the image fades in inside the reserved 16:10 frame. */
 .workspace .question-message .takeover-media{display:grid;gap:6px}

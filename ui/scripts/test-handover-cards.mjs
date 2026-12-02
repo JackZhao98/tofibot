@@ -116,7 +116,7 @@ try {
       const { context, page, state } = await open({ question: takeover(), mobile });
       await press(card(page, "q-take"), "Can't complete").click();
       await card(page, "q-take").getByText("Not completed", { exact: true }).waitFor();
-      await card(page, "q-take").getByText("Bot informed").waitFor();
+      assert.equal(await card(page, "q-take").getByText("Bot informed").count(), 0, "the stamp stands alone");
       assert.deepEqual(answers(state), [{ result: "cannot" }]);
       assert.equal(await card(page, "q-take").locator(".tb-approval-done.is-declined").count(), 1, "declined takes the danger stamp");
       results.push(`${label}: takeover Can't complete (declined)`);
