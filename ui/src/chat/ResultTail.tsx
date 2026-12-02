@@ -1,5 +1,5 @@
-import { useReducedMotion, motion } from "motion/react";
-import { useId } from "react";
+import { useId, useLayoutEffect, useRef } from "react";
+import { EASE, MOTION } from "../motion";
 import { useTranslation } from "../i18n";
 import { Badge } from "../ds/Badge/Badge";
 import { Button } from "../ds/Button/Button";
@@ -26,26 +26,31 @@ export function resultParts(result: Message["result"]): { facts: { label: string
  */
 export default function ResultTail({ result, live, interactive, onPick }: { result: Message["result"]; /** The message arrived while the person was here. */ live: boolean; /** The latest message of the conversation. */ interactive: boolean; onPick: (text: string) => void }) {
   const { t } = useTranslation("chat");
-  const reduce = useReducedMotion();
+  const tail = useRef<HTMLDivElement>(null);
   const headId = useId();
   const { facts, chips, needsYou, done } = resultParts(result);
   const showChips = interactive && chips.length > 0;
-  if (!facts.length && !showChips) return null;
-  const rise = (delay: number) => live && !reduce ? { initial: { opacity: 0, y: 6 }, animate: { opacity: 1, y: 0 }, transition: { duration: 0.18, ease: [0.2, 0.8, 0.2, 1] as const, delay } } : { initial: false as const };
-  return <div className="result-tail" data-result-tail="">
-    {facts.length > 0 && <motion.div {...rise(0)}>
+  const shown = facts.length > 0 || showChips;
+  // Entry only, when the answer arrives while the person is here: the card, then the chips, a short rise. Reduced motion draws the final state.
+  useLayoutEffect(() => {
+    if (!live || !shown || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    [...(tail.current?.children ?? [])].forEach((child, i) => child.animate({ opacity: [0, 1], transform: ["translateY(6px)", "translateY(0)"] }, { duration: MOTION.base, delay: i * MOTION.instant / 2, easing: EASE.settle, fill: "backwards" }));
+  }, [live, shown]);
+  if (!shown) return null;
+  return <div className="result-tail" data-result-tail="" ref={tail}>
+    {facts.length > 0 && <div>
       <Card variant={needsYou ? "raised" : "quiet"} className="result-card" role="group" aria-labelledby={needsYou || done ? headId : undefined} aria-label={needsYou || done ? undefined : t("result.facts_label")}>
         {(needsYou || done) && <header className="result-head" id={headId}><Badge tone={needsYou ? "needs" : "done"}>{t(needsYou ? "result.outcome.needs_you" : "result.outcome.done")}</Badge></header>}
         <dl className="result-facts" aria-label={t("result.facts_label")}>
           {facts.map(f => <div key={f.label}><dt className="tb-eyebrow">{f.label}</dt><dd>{f.value}</dd></div>)}
         </dl>
       </Card>
-    </motion.div>}
-    {showChips && <motion.div className="result-chips" role="group" aria-label={t("result.next_title")} {...rise(0.04)}>
+    </div>}
+    {showChips && <div className="result-chips" role="group" aria-label={t("result.next_title")}>
       <h2 className="result-next-label">{t("result.next_title")}</h2>
       <div className="result-chips-row">
         {chips.map(chip => <Button key={chip} variant="secondary" className="result-chip" onClick={() => onPick(chip)}>{chip}</Button>)}
       </div>
-    </motion.div>}
+    </div>}
   </div>;
 }
