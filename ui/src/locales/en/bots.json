@@ -48,12 +48,10 @@
     "cat_name": "Mochi",
     "add": "Add memory",
     "page": {
-      "lede": "What your Bots remember across this workspace.",
       "loading": "Loading memory…",
       "load_error": "Couldn't load memory",
       "retry": "Retry",
       "empty_title": "Nothing remembered yet",
-      "empty_body": "When a Bot saves something worth keeping, it shows up here.",
       "no_match": "No memories match.",
       "clear": "Clear filters",
       "filter": "Filter by scope",

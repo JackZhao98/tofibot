@@ -105,7 +105,7 @@ export function CoverView({ id, ctx }: { id: CoverId; ctx: SurfaceCtx }) {
   }
   if (id === "new-group") return <NewGroupDialog bots={ctx.bots.filter(bot => !bot.archived)} onCreate={ctx.createGroup} />;
   if (id === "group-settings") return active?.kind === "group" ? <GroupSettingsPanel key={active.id} conversation={active} bots={ctx.bots} onSaved={ctx.updateGroup} onReload={ctx.reloadGroup} onOpenMemory={() => ctx.surf(current => openSidebar(current, "memory"))} onDelete={() => ctx.confirmDelete(active)} /> : null;
-  if (id === "memories") return <Suspense fallback={null}><MemoriesPage onOpenMessage={(conversationId, messageId) => { close(); ctx.openMessage(conversationId, messageId); }} /></Suspense>;
+  if (id === "memories") return <Suspense fallback={null}><MemoriesPage onChanged={() => { if (active) void api.memories(active.id).then(page => ctx.setMemories(() => page.memories)); }} onOpenMessage={(conversationId, messageId) => { close(); ctx.openMessage(conversationId, messageId); }} /></Suspense>;
   if (id === "artifacts") {
     const scopes = active ? [
       { mode: "artifacts-group" as const, label: t(active.kind === "group" ? "header.artifacts_scope_group" : "header.artifacts_scope_chat") },

@@ -48,12 +48,10 @@
     "cat_name": "糯米",
     "add": "新增記憶",
     "page": {
-      "lede": "你的 Bot 在這個工作區裡記住的內容。",
       "loading": "正在載入記憶…",
       "load_error": "無法載入記憶",
       "retry": "重試",
       "empty_title": "還沒有記住任何內容",
-      "empty_body": "Bot 儲存值得留下的內容後，會出現在這裡。",
       "no_match": "沒有符合的記憶。",
       "clear": "清除篩選",
       "filter": "依範圍篩選",

@@ -48,12 +48,10 @@
     "cat_name": "Mochi",
     "add": "Ajouter un souvenir",
     "page": {
-      "lede": "Ce que vos Bots retiennent dans cet espace de travail.",
       "loading": "Chargement de la mémoire…",
       "load_error": "Impossible de charger la mémoire",
       "retry": "Réessayer",
       "empty_title": "Rien de mémorisé pour l’instant",
-      "empty_body": "Quand un Bot enregistre quelque chose à garder, cela apparaît ici.",
       "no_match": "Aucun souvenir ne correspond.",
       "clear": "Effacer les filtres",
       "filter": "Filtrer par portée",

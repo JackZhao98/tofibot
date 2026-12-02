@@ -37,7 +37,7 @@ function sections(items: MemoryEntry[], sharedTitle: string, fallbackBot: string
 const empty: MemoryInput = { title: "", description: "", content: "" };
 
 /** Every memory in the workspace, by Bot: where it came from, how far it reaches, and edit, re-scope or delete. */
-export function MemoriesPage({ onOpenMessage }: { onOpenMessage: (conversationId: string, messageId: string) => void }) {
+export function MemoriesPage({ onOpenMessage, onChanged }: { onOpenMessage: (conversationId: string, messageId: string) => void; onChanged?: () => void }) {
   const { t, i18n } = useTranslation("bots");
   const [items, setItems] = useState<MemoryEntry[] | null>(null);
   const [error, setError] = useState("");
@@ -68,10 +68,9 @@ export function MemoriesPage({ onOpenMessage }: { onOpenMessage: (conversationId
   const filters = [{ value: "all", label: t("memory.scope.all") }, { value: "bot", label: scopeLabel("bot") }, { value: "shared", label: scopeLabel("shared") }, { value: "group", label: scopeLabel("group") }];
 
   return <div className="memories-page">
-    <p className="memories-lede">{t("memory.page.lede")}</p>
     {error ? <Banner tone="error">{error} <Button type="button" variant="link" onClick={load}>{t("memory.page.retry")}</Button></Banner>
       : items === null ? <p className="memories-lede" aria-busy="true">{t("memory.page.loading")}</p>
-      : !items.length ? <EmptyState name="memory-all-empty" className="panel-empty is-card" look={CATS.mochi} pose="asleep" size={72} title={t("memory.page.empty_title")}><p>{t("memory.page.empty_body")}</p></EmptyState>
+      : !items.length ? <EmptyState name="memory-all-empty" className="panel-empty is-card" look={CATS.mochi} pose="asleep" size={72} title={t("memory.page.empty_title")} />
       : <>
         <div className="memories-toolbar">
           <Field label={t("memory.search")}><TextInput type="search" aria-label={t("memory.search")} value={query} onChange={event => setQuery(event.target.value)} /></Field>
@@ -85,7 +84,7 @@ export function MemoriesPage({ onOpenMessage }: { onOpenMessage: (conversationId
               const display = memoryDisplay(item);
               const isBusy = busy === item.id;
               return <div key={item.id} ref={item.id === arrived ? arrivedRef : undefined}><Card variant="quiet" className={`memory-card${item.id === arrived ? " is-arrived" : ""}`} aria-busy={isBusy || undefined}>
-                {editing === item.id ? <form className="memory-edit" onSubmit={event => { event.preventDefault(); const patch = contentEditPatch(baseline, edit); if (!patch) { setEditing(null); return; } void run(item.id, async () => { replace(await api.updateMemory(item.id, patch)); setEditing(null); }, t("memory.error.save")); }}>
+                {editing === item.id ? <form className="memory-edit" onSubmit={event => { event.preventDefault(); const patch = contentEditPatch(baseline, edit); if (!patch) { setEditing(null); return; } void run(item.id, async () => { replace(await api.updateMemory(item.id, patch)); setEditing(null); onChanged?.(); }, t("memory.error.save")); }}>
                   <Field label={t("memory.field.title")}><TextInput aria-label={t("memory.edit.title_aria")} maxLength={120} value={edit.title} disabled={isBusy} onChange={event => setEdit({ ...edit, title: event.target.value })} /></Field>
                   <Field label={t("memory.field.description")}><TextArea aria-label={t("memory.edit.description_aria")} maxLength={280} rows={2} value={edit.description} disabled={isBusy} onChange={event => setEdit({ ...edit, description: event.target.value })} /></Field>
                   <Field label={t("memory.field.content")}><TextArea aria-label={t("memory.edit.content_aria")} required rows={4} value={edit.content} disabled={isBusy} onChange={event => setEdit({ ...edit, content: event.target.value })} /></Field>
@@ -103,10 +102,10 @@ export function MemoriesPage({ onOpenMessage }: { onOpenMessage: (conversationId
                   <Disclosure title={t("memory.view_full")}><div className="memory-details"><p>{item.content}</p></div></Disclosure>
                   {rowError?.id === item.id && <Banner tone="error">{rowError.text}</Banner>}
                   <div className="memory-footer"><span className="memories-scope-pick">
-                    {item.scope !== "group" && <Select size="sm" aria-label={t("memory.page.change_scope")} value={item.scope} disabled={isBusy} onValueChange={value => { if (value !== item.scope) void run(item.id, async () => replace(await api.updateMemory(item.id, { scope: value as "bot" | "shared" })), t("memory.page.scope_error")); }} options={[{ value: "bot", label: scopeLabel("bot") }, { value: "shared", label: scopeLabel("shared") }]} />}
+                    {item.scope !== "group" && <Select size="sm" aria-label={t("memory.page.change_scope")} value={item.scope} disabled={isBusy} onValueChange={value => { if (value !== item.scope) void run(item.id, async () => { replace(await api.updateMemory(item.id, { scope: value as "bot" | "shared" })); onChanged?.(); }, t("memory.page.scope_error")); }} options={[{ value: "bot", label: scopeLabel("bot") }, { value: "shared", label: scopeLabel("shared") }]} />}
                   </span><span>
                     <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => { const initial = { title: item.title || "", description: item.description || "", content: item.content }; setEditing(item.id); setBaseline(initial); setEdit(initial); setRowError(null); }}>{t("memory.edit_action")}</Button>
-                    <ConfirmAction label={t("memory.delete")} question={t("memory.page.delete_question", { title: display.title })} disabled={isBusy} onConfirm={() => api.deleteMemory(item.id).then(() => setItems(current => (current ?? []).filter(entry => entry.id !== item.id)))} />
+                    <ConfirmAction label={t("memory.delete")} question={t("memory.page.delete_question", { title: display.title })} disabled={isBusy} onConfirm={() => api.deleteMemory(item.id).then(() => { setItems(current => (current ?? []).filter(entry => entry.id !== item.id)); onChanged?.(); })} />
                   </span></div>
                 </>}
               </Card></div>;

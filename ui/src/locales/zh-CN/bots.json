@@ -48,12 +48,10 @@
     "cat_name": "糯米",
     "add": "添加记忆",
     "page": {
-      "lede": "你的 Bot 在这个工作区里记住的内容。",
       "loading": "正在加载记忆…",
       "load_error": "无法加载记忆",
       "retry": "重试",
       "empty_title": "还没有记住任何内容",
-      "empty_body": "Bot 保存值得留下的内容后，会出现在这里。",
       "no_match": "没有匹配的记忆。",
       "clear": "清除筛选",
       "filter": "按范围筛选",

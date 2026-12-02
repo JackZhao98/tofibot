@@ -48,12 +48,10 @@
     "cat_name": "Mochi",
     "add": "Erinnerung hinzufügen",
     "page": {
-      "lede": "Was deine Bots in diesem Arbeitsbereich im Gedächtnis haben.",
       "loading": "Gedächtnis wird geladen …",
       "load_error": "Gedächtnis konnte nicht geladen werden",
       "retry": "Erneut versuchen",
       "empty_title": "Noch nichts gemerkt",
-      "empty_body": "Wenn ein Bot etwas Bewahrenswertes speichert, erscheint es hier.",
       "no_match": "Keine passenden Einträge.",
       "clear": "Filter zurücksetzen",
       "filter": "Nach Bereich filtern",

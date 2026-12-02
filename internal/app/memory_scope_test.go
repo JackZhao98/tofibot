@@ -125,3 +125,37 @@ func (s *Server) sharedToolDelete(c Conversation, b Bot, id string) (string, Run
 	}
 	return "", r, errors.New("no delete tool")
 }
+
+// Deleting the Bot or group that wrote a shared memory keeps it for the remaining Bots.
+func TestSharedMemorySurvivesDeletingItsOrigin(t *testing.T) {
+	s, err := NewServer(Config{DataDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	a, _ := s.store.CreateBot("a", "instructions", "model")
+	b, _ := s.store.CreateBot("b", "instructions", "model")
+	g, err := s.store.CreateGroup("team", []string{a.ID, b.ID})
+	if err != nil {
+		t.Fatal(err)
+	}
+	shared := memoryScopeShared
+	fromBot, _ := s.store.AddMemory(a.DMConversationID, a.ID, "from bot a")
+	fromGroup, _ := s.store.AddMemory(g.ID, "", "from the group")
+	for _, m := range []Memory{fromBot, fromGroup} {
+		if _, err := s.store.PatchMemory(m.ID, MemoryPatch{Scope: &shared}); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if _, err := s.store.DeleteGroup(g.ID); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.store.DeleteBotReassigning(a.ID, b.ID); err != nil {
+		t.Fatal(err)
+	}
+	cb, _ := s.store.GetConversation(b.DMConversationID)
+	ms, _ := s.scopedMemories(cb, b.ID)
+	if len(ms) != 2 {
+		t.Fatalf("shared memories after deleting origins: %+v", ms)
+	}
+}
