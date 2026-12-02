@@ -52,5 +52,24 @@
     "draft_reply": "Bot에게 답장 초안 요청",
     "copied": "복사됨",
     "copy": "복사"
+  },
+  "genui": {
+    "card": "카드",
+    "table": "표",
+    "chart": "차트",
+    "comparison": "비교",
+    "no_rows": "행이 없습니다",
+    "no_data": "데이터 없음",
+    "no_items": "아직 항목이 없습니다",
+    "show_all": "전체 {{count}}행 보기",
+    "show_fewer": "접기",
+    "submit": "제출",
+    "sent": "전송됨",
+    "failed": "보내지 못했습니다. 다시 시도하세요.",
+    "recommended": "추천",
+    "progress": "{{total}}개 중 {{done}}개 완료",
+    "state_done": "완료",
+    "state_active": "진행 중",
+    "state_pending": "시작 전"
   }
 }

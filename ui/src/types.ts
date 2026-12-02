@@ -151,7 +151,7 @@ export interface Message {
   seq: number;
   role: MessageRole;
   kind?: "notice" | "forward_result" | "message_ref" | "user_message" | "scheduled_task" | "ui_card" | "progress" | "segment" | "internal";
-  card?: { type: "text" | "mail"; title?: string; body: string; from?: string; to?: string; subject?: string; summary?: string; received_at?: string; source?: string };
+  card?: { type: "text" | "mail" | "ui"; spec?: unknown; title?: string; body: string; from?: string; to?: string; subject?: string; summary?: string; received_at?: string; source?: string };
   sender_bot_id?: string;
   sender_bot_name?: string;
   run_id?: string;

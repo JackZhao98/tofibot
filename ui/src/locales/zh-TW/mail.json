@@ -52,5 +52,24 @@
     "draft_reply": "讓 Bot 起草回覆",
     "copied": "已複製",
     "copy": "複製"
+  },
+  "genui": {
+    "card": "卡片",
+    "table": "表格",
+    "chart": "圖表",
+    "comparison": "比較",
+    "no_rows": "沒有資料列",
+    "no_data": "沒有資料",
+    "no_items": "尚無項目",
+    "show_all": "顯示全部 {{count}} 列",
+    "show_fewer": "收合",
+    "submit": "提交",
+    "sent": "已送出",
+    "failed": "送出失敗，請重試。",
+    "recommended": "推薦",
+    "progress": "已完成 {{done}}/{{total}}",
+    "state_done": "已完成",
+    "state_active": "進行中",
+    "state_pending": "未開始"
   }
 }

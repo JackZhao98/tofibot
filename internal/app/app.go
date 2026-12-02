@@ -5425,6 +5425,7 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 	base = append(base, s.questionTools(c, r)...)
 	if c.UserVisible {
 		base = append(base, s.displayTools(c, r)...)
+		base = append(base, s.uiSurfaceTools(c, r)...)
 		base = append(base, s.mailDraftTools(c, r)...)
 	}
 	base = append(base, s.workspaceTools(c, r)...)

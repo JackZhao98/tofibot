@@ -10,15 +10,17 @@ import { Letter } from "./ds/Letter/Letter";
 import type { Message } from "./types";
 import { receivedParts } from "./postmark";
 import { useTranslation } from "./i18n";
+import { GenSurface } from "./genui/GenSurface";
 import "./layout/mail.css";
 
 /** Mail a Bot read, or text it shows: a kit Letter (in) or a quiet Card. The Letter's fold, note and postmark are the kit's. */
-export function DisplayCard({ card, bot, onDraftReply }: { card: NonNullable<Message["card"]>; bot?: { id: string; name: string }; onDraftReply?: () => Promise<boolean> }) {
+export function DisplayCard({ card, bot, onDraftReply, conversationId }: { card: NonNullable<Message["card"]>; bot?: { id: string; name: string }; onDraftReply?: () => Promise<boolean>; conversationId?: string }) {
   const { t } = useTranslation("mail");
   const [expanded, setExpanded] = useState(false);
   const [copied, setCopied] = useState(false);
   const [replyBusy, setReplyBusy] = useState(false);
   const [replyError, setReplyError] = useState("");
+  if (card.type === "ui") return <GenSurface spec={card.spec} fallback={card.body} conversationId={conversationId} />;
   const isMail = card.type === "mail";
   const received = receivedParts(card.received_at);
   const long = card.body.length > 440;

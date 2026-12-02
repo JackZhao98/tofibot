@@ -23,9 +23,19 @@ type DisplayCard struct {
 	Summary    string `json:"summary,omitempty"`
 	ReceivedAt string `json:"received_at,omitempty"`
 	Source     string `json:"source,omitempty"`
+	// Spec is the validated component surface of a type=ui card (see ui_surface.go).
+	Spec json.RawMessage `json:"spec,omitempty"`
 }
 
 func (c *DisplayCard) normalize() error {
+	if strings.TrimSpace(c.Type) == "ui" {
+		spec, text, err := normalizeUISurface(c.Spec)
+		if err != nil {
+			return err
+		}
+		*c = DisplayCard{Type: "ui", Spec: spec, Body: text}
+		return nil
+	}
 	c.Type = strings.TrimSpace(c.Type)
 	c.Title = strings.TrimSpace(c.Title)
 	c.Body = strings.TrimSpace(c.Body)
@@ -124,6 +134,8 @@ func (s *Store) AddDisplayCard(ctx context.Context, conv string, run Run, card D
 		if card.Summary != "" {
 			content += "\nBot summary: " + card.Summary
 		}
+	} else if card.Type == "ui" {
+		content = "Card\n" + card.Body
 	} else if card.Title == "" {
 		content = "Text\n" + card.Body
 	}
