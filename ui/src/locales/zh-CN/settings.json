@@ -1804,13 +1804,9 @@
     "reviewer_description": "负责复核“自动”模式 Bot 的工具调用。它同时是后台模型，也承担分流等轻量工作。",
     "autoallow": {
       "label": "自动放行范围",
-      "description": "复核判断超出你请求范围的调用，可以自行放行到什么程度。仅在自动模式下生效。",
       "cautious": "谨慎",
       "balanced": "平衡",
-      "hands_off": "放手",
-      "cautious_hint": "这类调用一律用完整审批卡询问。",
-      "balanced_hint": "低影响、可撤销的调用用一行确认；对外、不可撤销或涉及付费的调用用完整审批卡。",
-      "hands_off_hint": "低影响、可撤销的调用直接执行；对外、不可撤销或涉及付费的调用仍用完整审批卡。"
+      "hands_off": "放手"
     }
   },
   "changes": {

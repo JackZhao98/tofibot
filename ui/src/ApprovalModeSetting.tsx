@@ -92,7 +92,7 @@ export function ApprovalModeSetting() {
   return <div className="settings-stack">
     <SettingsCard>
       <SettingsRow label={t("approval.label")} control={bots === null ? <span className="muted">{t("action.loading_settings")}</span> : <><SavedNote show={savedTop}/><Segmented label={t("approval.label")} value={top} disabled={busy} options={topOptions} onChange={chooseTop}/></>}/>
-      {level !== null && <SettingsRow label={t("approval.autoallow.label")} description={t(`approval.autoallow.${level}_hint`)} control={<Segmented label={t("approval.autoallow.label")} value={level} disabled={busy} options={autoAllowLevels.map(value => ({value, label: t(`approval.autoallow.${value}`)}))} onChange={chooseLevel}/>}/>}
+      {level !== null && <SettingsRow label={t("approval.autoallow.label")} control={<Segmented label={t("approval.autoallow.label")} value={level} disabled={busy} options={autoAllowLevels.map(value => ({value, label: t(`approval.autoallow.${value}`)}))} onChange={chooseLevel}/>}/>}
     </SettingsCard>
     {error && <Note tone="error" role="alert">{error}{bots === null && <Button variant="ghost" size="sm" onClick={() => setVersion(current => current + 1)}>{t("action.retry")}</Button>}</Note>}
     {bots !== null && <SettingsSection title={t("approval.bots_title")} hint={<SavedNote show={savedBots}/>} description={locked ? t("approval.bots_locked") : t("approval.bots_description")}>
