@@ -270,7 +270,6 @@
     "note_group_no_computer": "删除后无法在应用中恢复。"
   },
   "delivery": {
-    "queued": "已排队,下一步时读取",
     "read": "已读"
   },
   "detail": {
@@ -928,6 +927,22 @@
     },
     "next_title": "下一步",
     "facts_label": "关键数据"
+  },
+  "queued": {
+    "stamp": "已排队",
+    "edit": "编辑",
+    "cancel": "撤回",
+    "send_now": "立即发送",
+    "send_now_aria": "立即发送:{{excerpt}}",
+    "sending": "发送中",
+    "actions_label": "排队消息操作",
+    "send_now_failed": "没能立即发送",
+    "already_read": "已被读取",
+    "not_sent": "未发送",
+    "restore": "恢复",
+    "stopped": "已停止",
+    "partial_kept": "已保留部分回复",
+    "withdraw_failed": "没能撤回这条消息"
   },
   "memoryMarker": {
     "saved": "已记住：{{title}}",

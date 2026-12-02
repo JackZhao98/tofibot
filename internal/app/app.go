@@ -3949,6 +3949,10 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 			return
 		}
 	}
+	if mid, action, ok := queuedMessageAction(r.URL.Path, id); ok {
+		s.routeQueuedMessage(w, r, c, mid, action)
+		return
+	}
 	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/messages") {
 		before, _ := strconv.ParseInt(r.URL.Query().Get("before_seq"), 10, 64)
 		limit, _ := strconv.ParseInt(r.URL.Query().Get("limit"), 10, 64)
