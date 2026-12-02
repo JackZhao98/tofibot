@@ -5,7 +5,10 @@
 .workspace .message-body > .tb-msg { --tb-row-max:none; }
 .workspace .message.is-group { --tb-avatar-size:var(--sender-avatar); }
 .workspace .sender-avatar--kit .avatar { width:var(--sender-avatar); height:var(--sender-avatar); }
-.workspace .message-user { --tb-col-max:88%; }
+/* The person's cap sits on the row, whose width is definite. On the column it resolved against the row's own fit-content width,
+   so a short message lost 12% of its width and wrapped. */
+.workspace .message-user { --tb-col-max:100%; }
+.workspace .message-user .message-body > .tb-msg { --tb-row-max:88%; }
 .workspace .message-bot { --tb-col-max:min(680px, 100%); }
 @media (max-width:640px) { .workspace .message-bot { --tb-col-max:100%; } }
 .workspace .message-user .tb-msg { width:fit-content; max-width:100%; margin-left:auto; }

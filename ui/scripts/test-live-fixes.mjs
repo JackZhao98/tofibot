@@ -188,6 +188,25 @@ await check("scrolling under the blur stays inside the frame budget", async () =
   assert.ok(on.p95 <= off.p95 * 1.5 + 8, `p95 frame ${on.p95} ms with the blur against ${off.p95} without`);
 });
 
+await check("a short message from the person stays on one line", async () => {
+  // The 88% cap once sat on the column, where it resolved against the row's own fit-content width and wrapped short text.
+  const messages = [{ id: "s1", conversation_id: "dm_a", seq: 1, role: "user", content: "今天有啥大新闻", created_at: fixture.iso(20) }];
+  for (const width of [1180, 390]) {
+    const { page, context } = await fixture.open({ viewport: { width, height: 820 }, messages });
+    const box = await page.locator(".message-user .tb-bubble").first().evaluate(el => {
+      const p = el.querySelector(".message-content p");
+      return { lines: Math.round(p.getBoundingClientRect().height / parseFloat(getComputedStyle(p).lineHeight)), width: el.getBoundingClientRect().width };
+    });
+    await context.close();
+    assert.equal(box.lines, 1, `wrapped into ${box.lines} lines at ${width}px (bubble ${box.width}px)`);
+  }
+  // A long one still stops at 88% of the message column.
+  const { page, context } = await fixture.open({ viewport: { width: 1180, height: 820 } });
+  const ratio = await page.locator(".message-user .tb-msg").first().evaluate(el => el.getBoundingClientRect().width / el.closest(".message-body").getBoundingClientRect().width);
+  await context.close();
+  assert.ok(ratio > 0.85 && ratio <= 0.881, `long message takes ${ratio.toFixed(3)} of the column`);
+});
+
 await fixture.close();
 console.log(`\n${results.length} passed, ${failures.length} failed`);
 if (process.env.LIVE_FIXES_DEBUG) console.log(JSON.stringify(report, null, 1));
