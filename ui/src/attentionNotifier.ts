@@ -15,6 +15,7 @@
 import { useSyncExternalStore } from "react";
 import { request } from "./api";
 import type { DesktopNotificationsBridge } from "./desktop";
+import { pushActive } from "./pushState";
 
 export type DeliveryItem = {
   id: number;
@@ -164,6 +165,8 @@ export function browserNotifier(parts: { watching: (conversationId: string) => b
     bridge: () => window.tofiDesktop?.notifications,
     permission: () => typeof window !== "undefined" && "Notification" in window ? Notification.permission : "unsupported",
     show: (title, options, onClick) => {
+      // This device receives pushes: the service worker shows the item (webPush.ts), so the poll stays silent.
+      if (pushActive()) return;
       const notice = new Notification(title, options);
       notice.onclick = () => { window.focus(); onClick(); notice.close(); };
     },

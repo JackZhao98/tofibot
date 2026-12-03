@@ -325,6 +325,7 @@ type Server struct {
 	browserFallbackAt                    sync.Map
 	environmentRuns                      sync.Map
 	attentionWaiters                     attentionWaiters // open long polls of GET /api/notifications
+	webPush                              webPushRuntime   // the Web Push outlet (web_push.go)
 	desktopStarting                      atomic.Int32     // desktop.start calls in flight; the computer info reports it as desktop_starting
 	gogStatus                            gogStatusCache
 	accountID                            string
@@ -957,6 +958,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 		return err
 	}
 	if err := migrateWorkspaceEvents(s.db); err != nil {
+		return err
+	}
+	if err := migrateWebPush(s.db); err != nil {
 		return err
 	}
 	if err := migrateAttention(s.db); err != nil {
@@ -3361,6 +3365,7 @@ func NewServer(c Config) (*Server, error) {
 	server.startLocalRunnerMigration()
 	server.startStuckRunSweeper()
 	server.startWaitSweeper()
+	server.startWebPush()
 	server.startCommandMonitor()
 	server.startFileStoreCopier()
 	server.startStorageReconciler()
@@ -3408,6 +3413,7 @@ func (s *Server) Close() error {
 	s.stopStuckRunSweeper()
 	s.stopCommandMonitor()
 	s.stopWaitSweeper()
+	s.stopWebPush()
 	s.stopFileStoreCopier()
 	s.stopStorageReconciler()
 	s.settleOrgE2B()
@@ -3527,7 +3533,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeExtensions(w, r, p) {
 		return
 	}
-	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) {
+	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) {
 		return
 	}
 	if s.routeProviders(w, r, p) || s.routeWebTools(w, r, p) || s.routeEnvironments(w, r, p) {

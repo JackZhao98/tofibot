@@ -1802,7 +1802,15 @@
     "summary_all_on": "Alle an",
     "summary_all_off": "Alle aus",
     "summary_some": "{{on}} von {{total}} an",
-    "summary_attention": "Prüfen nötig"
+    "summary_attention": "Prüfen nötig",
+    "push_title": "Push",
+    "push_this_device": "Dieses Gerät",
+    "push_state_unsupported": "Dieser Browser unterstützt kein Push; auf dem iPhone zuerst zum Home-Bildschirm hinzufügen",
+    "push_state_insecure": "Push braucht ein vertrauenswürdiges HTTPS-Zertifikat",
+    "push_state_denied": "Mitteilungen für diese Seite sind im Browser blockiert",
+    "push_state_desktop": "Die Mac-App sendet Mitteilungen selbst",
+    "push_unnamed": "Unbenanntes Gerät",
+    "push_remove": "Entfernen"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",

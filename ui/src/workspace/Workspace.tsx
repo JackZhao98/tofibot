@@ -629,6 +629,40 @@ export function Workspace() {
   useEffect(() => { setNarrowSidebarOpen(false); }, [activeId]);
   // The Mac app's main process notifies; it needs to know which conversation is in view. A browser ignores this.
   useEffect(() => { attentionNotifier.setView(activeId ?? null); }, [attentionNotifier, activeId]);
+  const reportPushView = (conversationId: string | null) => { if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "view", conversationId }); };
+  // Web Push (webPush.ts): the service worker skips a push for the conversation a focused tab shows, words items in the
+  // account language, and hands a click back to this page.
+  useEffect(() => { reportPushView(document.visibilityState === "visible" ? activeId ?? null : null); }, [activeId]);
+  useEffect(() => {
+    if (!("serviceWorker" in navigator)) return;
+    let off = () => {};
+    let alive = true;
+    void import("../webPush").then(push => {
+      if (!alive) return;
+      void push.checkPush().then(() => {
+        const say = (key: string, options?: Record<string, unknown>) => i18n.t(`chat:notifications.${key}` as never, options as never) as unknown as string;
+        push.sendPushStrings({ needs_you: say("needs_you"), outcome_failed: say("outcome_failed"), failed_body: say("failed_body"), spend_cap: say("spend_cap"), spend_warning: say("spend_warning"),
+          new_message: say("new_message"), new_messages: say("new_messages", { n: "{n}" }), outcome_done: say("outcome_done"), admin_title: say("backup_failed"), admin_body: say("backup_reason_generic") });
+      });
+      off = push.onPushOpen(item => notifyOpen.current(item as DeliveryItem));
+    });
+    const visible = () => reportPushView(document.visibilityState === "visible" ? activeIdRef.current ?? null : null);
+    document.addEventListener("visibilitychange", visible);
+    return () => { alive = false; document.removeEventListener("visibilitychange", visible); off(); };
+  }, []);
+  // A click on a push with no tab open opens /?notify_conversation=<id>: go there once the index has it.
+  const pushTarget = useRef(new URLSearchParams(window.location.search));
+  useEffect(() => {
+    const params = pushTarget.current;
+    const id = params.get("notify_conversation"), kind = params.get("notify_kind");
+    if (!id && !kind) return;
+    if (id && !conversations.some(conversation => conversation.id === id)) return;
+    pushTarget.current = new URLSearchParams();
+    const url = new URL(window.location.href);
+    url.searchParams.delete("notify_conversation"); url.searchParams.delete("notify_kind");
+    window.history.replaceState(window.history.state, "", url.pathname + url.search + url.hash);
+    notifyOpen.current(id ? { kind: "reply", conversation_id: id } : { kind: kind ?? "" } as DeliveryItem);
+  }, [conversations]);
   // The cursor belongs to one account's database: a sign-out or another account starts from the tail again.
   useEffect(() => {
     const reset = () => attentionNotifier.reset();

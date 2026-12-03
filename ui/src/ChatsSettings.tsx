@@ -9,6 +9,8 @@ import {ExpandRow} from "./settings/ExpandRow";
 import {ServerAddressRow} from "./ConnectionInfo";
 import {useBrowserNotifierState} from "./attentionNotifier";
 import type {DesktopNotifierSettings, DesktopNotifierStatus} from "./desktop";
+import {Button} from "./ds/Button/Button";
+import {checkPush, disablePush, enablePush, listPushDevices, removePushDevice, setPushDeviceContent, usePushState, type PushDevice} from "./webPush";
 import "./settings/general.css";
 
 type Bridge = NonNullable<NonNullable<Window["tofiDesktop"]>["notifications"]>;
@@ -77,6 +79,7 @@ export function ChatsSettings() {
     <ExpandRow label={t("settings:chats.notifications")} summary={summary} attention={problem} reveal={{tab: "general", section: "chats"}} data-setting="notifications">
       {rows.map(row => <SettingsRow key={row.kind} label={row.label} data-setting={`notify-${row.kind}`}><SettingsSwitch label={row.label} checked={row.on} disabled={busy !== null || !preference.ready} busy={busy === row.kind} onChange={on => change(row.kind, on)}/></SettingsRow>)}
       {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
+      {!bridge && <PushNotifications/>}
       {bridge && <DeviceNotifications status={device.status} failed={device.failed} update={device.update} text={deviceText}/>}
     </ExpandRow>
     {/* A problem is said outside the fold: the person must not have to open the row to learn nothing arrives. */}
@@ -105,6 +108,45 @@ function DeviceNotifications({status, failed, update, text}: {status: DesktopNot
     <p className="gen-note" role="status" data-setting="notify-device-status" data-state={status?.state ?? "unknown"}>{text}</p>
     {reasonKey && <p className="gen-note" data-setting="notify-device-reason" data-reason={reasonKey}>{t(`settings:chats.device_reason_${reasonKey}`)}</p>}
     <p className="gen-note">{t("settings:chats.device_login_hint")}</p>
+    {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
+  </section>;
+}
+
+/** Web Push: "this device" (one switch, plus whether pushes show message text) and the other devices of the account. */
+function PushNotifications() {
+  const {t} = useTranslation(["settings"]);
+  const state = usePushState();
+  const [busy, setBusy] = useState(false);
+  const [failed, setFailed] = useState(false);
+  const [devices, setDevices] = useState<PushDevice[] | null>(null);
+  const reload = () => listPushDevices().then(setDevices, () => setDevices([]));
+  useEffect(() => { void checkPush(); void reload(); }, []);
+  async function toggle(on: boolean) {
+    setBusy(true); setFailed(false);
+    try { if (on) await enablePush(); else await disablePush(); await reload(); }
+    catch { setFailed(true); }
+    finally { setBusy(false); }
+  }
+  async function remove(id: string) {
+    setFailed(false);
+    try { await removePushDevice(id); await reload(); } catch { setFailed(true); }
+  }
+  async function content(id: string, on: boolean) {
+    setFailed(false);
+    try { await setPushDeviceContent(id, on); await reload(); } catch { setFailed(true); }
+  }
+  const usable = state === "on" || state === "off";
+  const label = t("settings:chats.push_this_device");
+  return <section aria-label={t("settings:chats.push_title")} data-setting="notify-push" data-state={state}>
+    <h3 className="gen-subhead">{t("settings:chats.push_title")}</h3>
+    <SettingsRow label={label} data-setting="notify-push-this-device">
+      <SettingsSwitch label={label} checked={state === "on"} disabled={!usable || busy} busy={busy} onChange={toggle}/>
+    </SettingsRow>
+    {!usable && state !== "checking" && <p className="gen-note" role="status" data-setting="notify-push-state">{t(`settings:chats.push_state_${state}`)}</p>}
+    {(devices ?? []).map(device => <SettingsRow key={device.id} label={device.label || t("settings:chats.push_unnamed")} data-setting="notify-push-device">
+      <SettingsSwitch label={t("settings:chats.device_content")} checked={device.content} onChange={on => content(device.id, on)}/>
+      <Button variant="ghost" size="sm" onClick={() => void remove(device.id)}>{t("settings:chats.push_remove")}</Button>
+    </SettingsRow>)}
     {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
   </section>;
 }

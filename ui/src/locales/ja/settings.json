@@ -1787,7 +1787,15 @@
     "summary_all_on": "すべてオン",
     "summary_all_off": "すべてオフ",
     "summary_some": "{{total}} 件中 {{on}} 件オン",
-    "summary_attention": "要確認"
+    "summary_attention": "要確認",
+    "push_title": "プッシュ",
+    "push_this_device": "このデバイス",
+    "push_state_unsupported": "このブラウザはプッシュに未対応です。iPhone ではまずホーム画面に追加してください",
+    "push_state_insecure": "プッシュには信頼された HTTPS 証明書が必要です",
+    "push_state_denied": "ブラウザでこのサイトの通知がブロックされています",
+    "push_state_desktop": "Mac アプリが通知を送信します",
+    "push_unnamed": "名前のないデバイス",
+    "push_remove": "削除"
   },
   "approval": {
     "label": "このアカウントの承認モード",

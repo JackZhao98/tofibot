@@ -1817,7 +1817,15 @@
     "summary_all_on": "Tout activé",
     "summary_all_off": "Tout désactivé",
     "summary_some": "{{on}} sur {{total}} activées",
-    "summary_attention": "À vérifier"
+    "summary_attention": "À vérifier",
+    "push_title": "Push",
+    "push_this_device": "Cet appareil",
+    "push_state_unsupported": "Ce navigateur ne prend pas en charge le push ; sur iPhone, ajoutez d'abord le site à l'écran d'accueil",
+    "push_state_insecure": "Le push exige un certificat HTTPS de confiance",
+    "push_state_denied": "Les notifications de ce site sont bloquées dans le navigateur",
+    "push_state_desktop": "L'app Mac envoie elle-même les notifications",
+    "push_unnamed": "Appareil sans nom",
+    "push_remove": "Retirer"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

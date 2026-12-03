@@ -158,3 +158,25 @@ notifications: {
 - The main process sends two commands through `onCommand`:
   - `{type: "open-conversation", id: string, seq?: number}`: the page opens the conversation. `seq` is not used yet.
   - `{type: "open-usage", detail?: string}`: for a spend row without a conversation. The page opens Settings > Usage.
+
+## 9. Web Push
+
+A third outlet for browsers, next to the poll notifier and the Mac app. It adds no rule: the server runs new attention rows through the same delivery view (section 3) and sends each item to the devices of that account. Server code: `internal/app/web_push.go`. Client: `ui/src/webPush.ts` and the worker `ui/public/sw.js`.
+
+- Keys: one VAPID key pair per workspace, made on first use. The private half is sealed with the workspace secret vault.
+- Subscriptions live in the account's own database (`push_subscriptions`). No push crosses accounts. Sign-out removes this device's subscription first.
+
+| Request | Body / answer |
+|---|---|
+| `GET /api/push/key` | `{"public_key": "<base64url>"}`. 503 `push_unavailable` if the vault is missing. |
+| `GET /api/push/subscriptions` | `{"subscriptions": [{"id","label","content","created_at","last_ok_at"}]}`. The endpoint and keys are never returned. |
+| `POST /api/push/subscriptions` | `{"endpoint","keys":{"p256dh","auth"},"label","content"}`. The endpoint must be `https` and not a local or IP address (400 `invalid_subscription`). The same endpoint again updates its row. |
+| `PATCH /api/push/subscriptions/{id}` | `{"content": bool}`. 404 `not_found`. |
+| `DELETE /api/push/subscriptions/{id}` or `?endpoint=<url>` | 204. |
+
+- The pump runs every 3 seconds per workspace. A row younger than the 2 second settle waits for the next tick, so a burst becomes one item. A device subscribed now gets no older rows.
+- The payload is one delivery item (section 3) as JSON, plus `language`. A device with `content` false gets an empty `preview`. Urgency: `high` for `needs_you`, `low` for a `quiet` item, else `normal`. TTL 10 minutes.
+- 404 or 410 from the push service deletes the subscription. Five failures in a row also delete it.
+- The worker shows nothing only when a focused, visible tab reports that it shows the item's conversation (iOS gets a banner anyway: it revokes a subscription whose pushes show nothing). The tab gives the worker the fixed sentences in the account language.
+- Outlet per device: the Mac bridge, else push when this device holds a subscription, else the poll notifier. While push is on, the poll notifier still moves its cursor but shows nothing.
+- Push needs a secure context with a trusted certificate. On the default self-signed install, Chrome refuses the worker even after the person accepted the warning; the settings switch then says so and the poll notifier stays the outlet.

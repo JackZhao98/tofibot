@@ -1787,7 +1787,15 @@
     "summary_all_on": "모두 켜짐",
     "summary_all_off": "모두 꺼짐",
     "summary_some": "{{total}}개 중 {{on}}개 켜짐",
-    "summary_attention": "확인 필요"
+    "summary_attention": "확인 필요",
+    "push_title": "푸시",
+    "push_this_device": "이 기기",
+    "push_state_unsupported": "이 브라우저는 푸시를 지원하지 않습니다. iPhone은 먼저 홈 화면에 추가하세요",
+    "push_state_insecure": "푸시에는 신뢰할 수 있는 HTTPS 인증서가 필요합니다",
+    "push_state_denied": "브라우저에서 이 사이트의 알림이 차단되었습니다",
+    "push_state_desktop": "Mac 앱이 직접 알림을 보냅니다",
+    "push_unnamed": "이름 없는 기기",
+    "push_remove": "제거"
   },
   "approval": {
     "label": "이 계정의 승인 모드",
