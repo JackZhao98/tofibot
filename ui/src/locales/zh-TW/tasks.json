@@ -630,16 +630,18 @@
     "state_changed": "這個請求已有變動，請先確認最新狀態再繼續。",
     "takeover": {
       "take": "接管",
-      "hint": "你將在 Bot 電腦上操作。你輸入或複製的內容只會留在那個畫面上，不會分享給 Bot。",
-      "resolved_done": "已交還給 Bot",
-      "resolved_cannot": "未能完成"
+      "resolved_done": "已交還",
+      "resolved_cannot": "未完成",
+      "title": "需人工操作",
+      "shot_alt": "請求發出時的 Bot 電腦畫面",
+      "in_control": "你在操作",
+      "handback": "交還給 Bot",
+      "expired": "已過期 · 未交接"
     },
     "dialog": {
       "label": "接管 {{site}}",
-      "subtitle": "你正在控制 Bot 電腦",
       "close": "返回對話",
-      "screen_alt": "Bot 電腦",
-      "footer": "你操作期間 Bot 會等待。完成後請按「已完成」。"
+      "screen_alt": "Bot 電腦"
     },
     "connection": {
       "connect": "連接",

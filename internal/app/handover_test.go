@@ -277,6 +277,10 @@ func (f *handoverGuest) RoundTrip(r *http.Request) (*http.Response, error) {
 			f.mu.Lock()
 			f.actions = append(f.actions, action)
 			f.mu.Unlock()
+			if action.Name == "browser.snapshot" {
+				body, _ := json.Marshal(map[string]any{"ok": true, "result": captureJSON(1280, 800, "https://login.example.test/signin", 90)})
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body))}, nil
+			}
 		}
 	}
 	return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"ok":true,"result":{"lease_ms":15000,"seq":1}}`))}, nil
@@ -644,5 +648,33 @@ func TestRunParkedOnTakeoverKeepsItsBrowserTabs(t *testing.T) {
 			t.Fatalf("parked=%v release=%s", parked, release.Args)
 		}
 		store.Close()
+	}
+}
+
+func TestTakeoverCardKeepsAPictureOfTheStartingPage(t *testing.T) {
+	g := newHandoverRig(t, "request_takeover", takeoverArgs, nil)
+	defer g.s.Close()
+	captures, err := g.s.store.runCaptures(g.run.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	var shot *RunCapture
+	for i := range captures {
+		if captures[i].Action == handoverActionSnapshot {
+			shot = &captures[i]
+		}
+	}
+	if shot == nil || shot.AttachmentID == "" || shot.Redacted || shot.TakenAt > g.q.CreatedAt {
+		t.Fatalf("no picture of the starting page before the card: %+v (card at %s)", captures, g.q.CreatedAt)
+	}
+}
+
+func TestTakeoverPictureFollowsTheWorkTraceRules(t *testing.T) {
+	off := newHandoverRig(t, "request_takeover", takeoverArgs, func(s *Server, _ string) {
+		setAuto(t, s, autoWorkTrace, "false")
+	})
+	defer off.s.Close()
+	if captures, _ := off.s.store.runCaptures(off.run.ID); len(captures) != 0 {
+		t.Fatalf("work trace off but a picture was kept: %+v", captures)
 	}
 }

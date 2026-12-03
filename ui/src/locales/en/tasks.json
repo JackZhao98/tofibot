@@ -632,21 +632,23 @@
     "site": "Site",
     "service": "Service",
     "done": "Done",
-    "cannot": "Can't do it",
+    "cannot": "Can't complete",
     "send_failed": "Couldn't send your response. Try again.",
     "state_changed": "This request has changed. Check its updated status before continuing.",
     "takeover": {
       "take": "Take over",
-      "hint": "You'll work on the Bot computer. What you type or copy stays on that screen and is never shared with the Bot.",
-      "resolved_done": "Handed back to the Bot",
-      "resolved_cannot": "Couldn't be done"
+      "resolved_done": "Handed back",
+      "resolved_cannot": "Not completed",
+      "title": "Manual step required",
+      "shot_alt": "Bot computer at the time of the request",
+      "in_control": "In your control",
+      "handback": "Hand back to Bot",
+      "expired": "Expired · no handover"
     },
     "dialog": {
       "label": "Take over {{site}}",
-      "subtitle": "You're controlling the Bot computer",
       "close": "Back to chat",
-      "screen_alt": "Bot computer",
-      "footer": "The Bot waits while you work. Choose Done when you finish."
+      "screen_alt": "Bot computer"
     },
     "connection": {
       "connect": "Connect",

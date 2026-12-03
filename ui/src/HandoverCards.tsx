@@ -1,6 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "./ds/Button/Button";
-import "./ds/ApprovalCard/ApprovalCard.css";
+import { ApprovalCard, type ApprovalResolved } from "./ds/ApprovalCard/ApprovalCard";
+import { ScreenPanel } from "./ds/ScreenPanel/ScreenPanel";
+import { Skeleton } from "./ds/Skeleton/Skeleton";
+const attachmentUrl = (id: string) => `/api/attachments/${encodeURIComponent(id)}`;
 import { ApiError, request } from "./api";
 import { BotAvatar } from "./BotAvatar";
 import { isDesktop } from "./desktop";
@@ -10,11 +13,12 @@ import { PasteBackDialog } from "./connections/PasteBackDialog";
 import { mcpOAuthRoute, type OAuthOptions } from "./mcpOAuthRoute";
 import { reconcileQuestion, type Question } from "./questionTimeline";
 import { canAnswerQuestion } from "./taskIssuePresentation";
-import { TakeoverDialog } from "./TakeoverDialog";
 import { VMOAuthDialog, type VMOAuthSession } from "./VMOAuthDialog";
 import type { Bot } from "./types";
 import "./handover.css";
 import { Note } from "./ds/Notice/Notice";
+
+const TakeoverDialog = lazy(() => import("./TakeoverDialog").then(module => ({ default: module.TakeoverDialog })));
 
 type CardProps = { item: Question; bot?: Bot; group?: boolean; archived?: boolean; onChanged: (resolved?: Question) => Promise<void> };
 type Result = "done" | "cannot" | "connected" | "failed" | "declined";
@@ -54,42 +58,110 @@ function resolutionLabel(current: Question, t: (key: any) => string) {
   return current.status === "expired" ? t("status.expired") : current.status === "run_done" ? t("question.resolution.run_done") : t("status.cancelled");
 }
 
-function Shell({ item, bot, group, children, active }: { item: Question; bot?: Bot; group?: boolean; active: boolean; children: React.ReactNode }) {
+function Frame({ item, bot, group, children }: { item: Question; bot?: Bot; group?: boolean; children: React.ReactNode }) {
   const { t } = useTranslation("tasks");
   return <article className={`question-message${group ? " is-group" : " is-dm"}`} data-question-id={item.question_id} data-question-type={item.question_type} tabIndex={-1} aria-label={t("question.aria", { name: bot?.name ?? "Bot" })}>
     {group && <BotAvatar id={item.bot_id} mini />}
     <div className="question-body">{group && <div className="message-meta"><strong>{bot?.name ?? "Bot"}</strong></div>}
-      <section className={`question-card tb-approval ${active ? "is-pending" : "is-resolved"}`}>
-        <div className="question-prompt"><MessageMarkdown content={item.question} /></div>
-        {children}
-      </section>
+      {children}
     </div>
   </article>;
 }
+
+function Shell({ item, bot, group, children, active }: { item: Question; bot?: Bot; group?: boolean; active: boolean; children: React.ReactNode }) {
+  return <Frame item={item} bot={bot} group={group}>
+    <section className={`question-card tb-approval ${active ? "is-pending" : "is-resolved"}`}>
+      <div className="question-prompt"><MessageMarkdown content={item.question} /></div>
+      {children}
+    </section>
+  </Frame>;
+}
+
+/** The newest picture the server kept of the Bot computer when the takeover was requested (work trace action
+ *  handover.snapshot), taken no later than the card. null: none (old server, trace off, private site, redacted). */
+type Snapshot = { id: string; takenAt: string };
+type Capture = { seq: number; attachment_id?: string; action?: string; redacted?: boolean; taken_at: string };
+function useHandoverSnapshot(item: Question) {
+  const [snap, setSnap] = useState<Snapshot | null>(null);
+  const [image, setImage] = useState<"loading" | "ok" | "failed">("loading");
+  useEffect(() => {
+    if (!item.run_id) return;
+    let live = true;
+    const cardAt = Date.parse(item.created_at);
+    void request<{ captures?: Capture[] }>(`/api/runs/${encodeURIComponent(item.run_id)}/captures`).then(result => {
+      const shots = (result.captures ?? []).filter(capture => capture.action === HANDOVER_SNAPSHOT && !capture.redacted && capture.attachment_id && Date.parse(capture.taken_at) <= cardAt);
+      const newest = shots.reduce<Capture | null>((best, capture) => !best || capture.seq > best.seq ? capture : best, null);
+      if (live && newest) setSnap({ id: newest.attachment_id!, takenAt: newest.taken_at });
+    }).catch(() => { /* No picture: the card stays the text card. */ });
+    return () => { live = false; };
+  }, [item.run_id, item.created_at]);
+  useEffect(() => {
+    if (!snap) return;
+    let live = true;
+    setImage("loading");
+    const probe = new Image();
+    probe.onload = () => { if (live) setImage("ok"); };
+    probe.onerror = () => { if (live) setImage("failed"); };
+    probe.src = attachmentUrl(snap.id);
+    return () => { live = false; probe.onload = probe.onerror = null; };
+  }, [snap]);
+  return { snap, image, url: snap ? attachmentUrl(snap.id) : "" };
+}
+const HANDOVER_SNAPSHOT = "handover.snapshot";
+
+const siteHost = (url?: string) => { if (!url) return ""; try { return new URL(url).host || url; } catch { return url; } };
 
 export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProps) {
   const { t } = useTranslation("tasks");
   const { current, busy, error, send } = useHandoverAnswer(item, onChanged);
   const [open, setOpen] = useState(false);
+  const media = useRef<HTMLDivElement>(null);
+  const shot = useHandoverSnapshot(item);
   const active = canAnswerQuestion(current, Boolean(archived));
-  // The modal belongs to the open request: when the card ends for any reason it goes away with it.
-  useEffect(() => { if (current.status !== "pending") setOpen(false); }, [current.status]);
-  const ended = resolutionLabel(current, t);
-  const answered = current.status === "answered" ? (current.answer === "done" ? t("handover.takeover.resolved_done") : t("handover.takeover.resolved_cannot")) : null;
-  return <Shell item={item} bot={bot} group={group} active={active}>
-    {item.source_url && <p className="handover-site"><span>{t("handover.site")}</span><span>{item.source_url}</span></p>}
-    {active ? <>
-      <p className="handover-hint">{t("handover.takeover.hint")}</p>
-      <div className="question-actions handover-actions">
-        <Button variant="ghost" disabled={busy} onClick={() => void send("cannot")}>{t("handover.cannot")}</Button>
-        <Button variant="secondary" disabled={busy} onClick={() => void send("done")}>{t("handover.done")}</Button>
-        <Button variant="primary" disabled={busy} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>
-      </div>
-      {open && <TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={item.source_url ?? ""} prompt={item.question} busy={busy} error={error}
-        onResult={result => void send(result)} onClose={() => setOpen(false)} />}
-    </> : archived && current.status === "pending" ? <Note >{t("question.note.archived")}</Note> : <div className="question-result" role="status"><span>{answered ?? ended}</span></div>}
-    {error && <Note tone="error" role="alert">{error}</Note>}
-  </Shell>;
+  // A decision that happens in front of the reader presses its stamp in; a card loaded already decided does not.
+  const sawPending = useRef(false);
+  if (active) sawPending.current = true;
+  const host = siteHost(item.source_url);
+  // The overlay belongs to the open request: when the card ends for any reason the overlay leaves with it.
+  const take = () => { if (!busy) setOpen(true); };
+  const screenRect = useCallback(() => media.current?.querySelector(".tb-device-screen")?.getBoundingClientRect() ?? null, []);
+
+  let picture: React.ReactNode = null;
+  if (shot.snap && active && shot.image !== "failed") {
+    picture = <div className="takeover-media">
+      <ScreenPanel size="small" driver={open ? "you" : null} title={t("handover.takeover.shot_alt")} src={shot.image === "ok" ? shot.url : undefined} alt={t("handover.takeover.shot_alt")}
+        overlay={open ? t("handover.takeover.in_control") : undefined} screenClassName="takeover-shot"
+        screenProps={{ role: "button", tabIndex: busy || open ? -1 : 0, "aria-label": t("handover.takeover.take"), "aria-disabled": busy || open || undefined, onClick: take, onKeyDown: event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); take(); } } }}>
+        {shot.image === "loading" ? <Skeleton lines={1} /> : null}
+      </ScreenPanel>
+    </div>;
+  } else if (shot.snap && !active) {
+    picture = <div className="takeover-done-row"><span className="takeover-thumb" role="img" aria-label={t("handover.takeover.shot_alt")}>{shot.image === "ok" ? <img src={shot.url} alt="" /> : null}</span>{host ? <span className="takeover-done-host">{host}</span> : null}</div>;
+  }
+
+  const ended = current.status === "answered" ? null : current.status === "expired" ? t("handover.takeover.expired")
+    : current.superseded ? t("status.superseded") : current.status === "run_done" ? t("question.resolution.run_done") : current.status === "cancelled" ? t("status.cancelled") : null;
+  const resolved: ApprovalResolved | undefined = active ? undefined
+    : current.status === "answered" ? { label: current.answer === "done" ? t("handover.takeover.resolved_done") : t("handover.takeover.resolved_cannot"), declined: current.answer !== "done", fresh: sawPending.current }
+    : archived && current.status === "pending" ? { reason: t("question.note.archived") }
+    : { icon: current.status === "expired" ? "clock" : undefined, reason: ended ?? t("status.cancelled") };
+
+  return <Frame item={item} bot={bot} group={group}>
+    <ApprovalCard className={`question-card keeps-title${active ? " is-pending" : ""}`} icon="monitor" approveIcon="monitor" title={t("handover.takeover.title")}
+      media={picture ? <div ref={media}>{picture}</div> : null}
+      facts={active && host ? [[t("handover.site"), <span title={item.source_url}>{host}</span>, true]] : undefined}
+      approveLabel={t("handover.takeover.take")} rememberLabel={t("handover.done")} declineLabel={t("handover.cannot")}
+      busy={busy || open} onApprove={take} onRemember={() => void send("done")} onDecline={() => void send("cannot")}
+      resolved={resolved}
+      note={error ? <Note tone="error" role="alert">{error}</Note> : undefined}>
+      {active ? <>
+        <MessageMarkdown content={item.question} />
+      </> : null}
+    </ApprovalCard>
+    {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
+      still={shot.image === "ok" ? shot.url : ""} getFrom={screenRect} ended={!active}
+      onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
+  </Frame>;
 }
 
 type Phase = "idle" | "starting" | "waiting";

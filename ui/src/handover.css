@@ -1,10 +1,39 @@
 @layer legacy {
-/* The takeover dialog: the kit Dialog around a large ScreenPanel. Layout only: the width is what lets the 16:10 screen, the ask and the actions fit the window. */
-.takeover-dialog{width:min(1120px,100%,calc((100dvh - 330px) * 1.6 + 40px))}
-.takeover-dialog-ask{margin:0 0 12px}
-.takeover-dialog-note{margin:12px 0 0;min-height:20px;font-size:13px;color:var(--muted)}
-.takeover-dialog .handover-video-hidden{display:none}
-@media(max-width:767px){.takeover-dialog{width:100%}}
+/* The takeover overlay: a large ScreenPanel straight on the scrim (the bezel is its edge), with one strip under it for the ask and the status. Layout only.
+   The width fits the 16:10 screen, the chin and the strip into the window height. */
+.takeover-sheet{display:grid;justify-items:center;gap:12px;width:min(1120px,100%,calc((100dvh - 220px) * 1.6 + 40px));outline:0}
+.takeover-stage{width:100%}
+.takeover-lines{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;width:100%;padding:10px 14px;border:var(--border-1) solid var(--line);border-radius:var(--radius-md);background:var(--surface);color:var(--ink)}
+.takeover-ask{flex:1 1 280px;min-width:0;font:400 14px/1.55 var(--font-body)}
+.takeover-ask p{margin:0}
+.takeover-status{flex:1 0 100%;margin:0}
+.takeover-sheet .tb-device-screen .computer-screen.handover-video-hidden{display:none}
+.takeover-sheet .tb-device-screen .computer-screen.handover-video-pending{opacity:0}
+.takeover-sheet .takeover-still{background:var(--code-bg)}
+.takeover-sheet .takeover-wait{position:absolute;inset:0;display:grid;align-content:center;padding:0 24px}
+@media(max-width:767px){
+  /* A phone sheet hides the chat behind it: it fills the scrim (the scrim's 24px padding is taken back) on the page ground. */
+  .takeover-sheet{box-sizing:border-box;width:calc(100% + 48px);min-height:100dvh;margin:-24px;padding:max(env(safe-area-inset-top),16px) 24px 24px;align-content:start;background:var(--bg)}
+  /* The touch-keys button sits in the screen's bottom-left corner, clear of the site label and the close button. */
+  .takeover-sheet .tb-device-screen .remote-desktop>.remote-control-bar.is-touch-keys{position:absolute;z-index:3;left:8px;bottom:8px;padding:0}
+}
+/* The takeover card's picture: the device fills the card, the caption sits tight under it, the image fades in inside the reserved 16:10 frame. */
+.workspace .question-message .takeover-media{display:grid;gap:6px}
+@media(min-width:768px){.workspace .question-message .takeover-media{max-width:400px}}
+.workspace .question-message .takeover-done-row{display:flex;align-items:center;gap:10px;min-width:0}
+.workspace .question-message .takeover-thumb{flex:none;box-sizing:border-box;width:72px;aspect-ratio:16/10;overflow:hidden;border:var(--border-1) solid var(--line);border-radius:6px;background:var(--code-bg)}
+.workspace .question-message .takeover-thumb>img{display:block;width:100%;height:100%;object-fit:contain}
+.workspace .question-message .takeover-done-host{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--muted);font:500 12px/1.3 var(--font-mono)}
+.workspace .question-message .takeover-caption{font:500 10.5px/1.3 var(--font-mono);color:var(--muted)}
+.workspace .question-message .takeover-shot{cursor:pointer}
+.workspace .question-message .takeover-shot:focus-visible{outline:var(--focus-width) solid var(--focus);outline-offset:2px}
+.workspace .question-message .takeover-shot>img{animation:takeover-shot-in var(--m-base) var(--ease-out) both}
+.workspace .question-message .takeover-shot .tb-skel{position:absolute;inset:0;display:grid;align-content:center;padding:0 16px}
+@keyframes takeover-shot-in{from{opacity:0}}
+@media(prefers-reduced-motion:reduce){.workspace .question-message .takeover-shot>img{animation:none}}
+.workspace .question-message .takeover-hint{margin:6px 0 0}
+.workspace .question-message .tb-approval-actions button{min-height:44px}
+@media(min-width:768px){.workspace .question-message .tb-approval-actions button{min-height:36px}}
 .workspace .question-message .handover-site{display:flex;gap:8px;margin:10px 0 0;font:13px/1.5 var(--font-body);min-width:0}
 .workspace .question-message .handover-site>:first-child{color:var(--muted);flex:none}
 .workspace .question-message .handover-site>:last-child{min-width:0;overflow-wrap:anywhere}

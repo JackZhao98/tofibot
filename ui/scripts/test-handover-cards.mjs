@@ -3,7 +3,7 @@
 // the real App, Playwright stubs for every /api/* call.
 // Run: PLAYWRIGHT_MODULE=<playwright/index.mjs> npm run test:handover-cards
 import assert from "node:assert/strict";
-import { installStubs, launch, startUi } from "./computer-window-fixture.mjs";
+import { installStubs, launch, screenImage, startUi } from "./computer-window-fixture.mjs";
 
 const { server, origin } = await startUi();
 const browser = await launch();
@@ -12,14 +12,16 @@ const base = { conversation_id: "conv-synthetic", bot_id: "bot-synthetic", run_i
 const takeover = (extra = {}) => ({ ...base, question_id: "q-take", question_type: "takeover", question: "Enter the verification code for your account.", source_url: "https://login.example.test", ...extra });
 const connection = (extra = {}) => ({ ...base, question_id: "q-conn", question_type: "connection", question: "Connect Notes so I can file the summary.", target: "notes", ...extra });
 const results = [];
+// The server keeps a picture of the Bot computer just before the takeover card (work trace action handover.snapshot).
+const snapshot = (extra = {}) => ({ run_id: "run-1", seq: 3, attachment_id: "att-snap", taken_at: "2026-10-20T11:59:58Z", action: "handover.snapshot", label: "takeover", redacted: false, ...extra });
 
-async function open({ question, mobile = false, vm = true, vmStatus = "pending" }) {
-  const context = await browser.newContext(mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } });
+async function open({ question, mobile = false, vm = true, vmStatus = "pending", captures = [], reducedMotion = false, pendingCapture = false }) {
+  const context = await browser.newContext({ ...(mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...(reducedMotion ? { reducedMotion: "reduce" } : {}) });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const state = { questions: [question], requests: [], vmStatus };
-  await installStubs(page, { info: { kind: "firecracker", state: "ready" }, requests: [] });
+  await installStubs(page, { info: { kind: "firecracker", state: "ready" }, requests: [], ...(pendingCapture ? { capture: "pending" } : {}) });
   await page.route("**/api/**", async route => {
     const request = route.request();
     const url = new URL(request.url());
@@ -27,6 +29,8 @@ async function open({ question, mobile = false, vm = true, vmStatus = "pending" 
     const json = (body, status = 200) => route.fulfill({ status, contentType: "application/json", body: JSON.stringify(body) });
     const body = request.method() === "POST" ? request.postData() : null;
     if (p === "/api/questions") return json({ questions: state.questions });
+    if (p === "/api/runs/run-1/captures") return json({ captures });
+    if (p === "/api/attachments/att-snap") return route.fulfill({ status: 200, contentType: "image/svg+xml", body: Buffer.from(screenImage().split(",")[1], "base64") });
     if (p.startsWith("/api/questions/") && p.endsWith("/answer")) {
       state.requests.push({ path: p, body });
       const answered = { ...state.questions[0], status: "answered", answer: JSON.parse(body).result, updated_at: "2026-10-20T12:00:05Z" };
@@ -57,63 +61,121 @@ async function open({ question, mobile = false, vm = true, vmStatus = "pending" 
 const answers = state => state.requests.filter(r => r.path.endsWith("/answer")).map(r => JSON.parse(r.body));
 const noOverflow = async page => assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal scroll");
 const card = (page, id) => page.locator(`[data-question-id="${id}"]`);
+// The screenshot is a button with the primary's name, so "Take over" names two controls: the primary is the last.
+const press = (c, name) => c.getByRole("button", { name, exact: true }).last();
+const ratio = async locator => { const box = await locator.boundingBox(); return box.width / box.height; };
 
 try {
   for (const mobile of [false, true]) {
     const label = mobile ? "mobile" : "desktop";
-    // Takeover: renders what/where and the three buttons; Done and Can't do it answer one word.
+    // Takeover with a picture: the screenshot, its caption, the site as a fact, the three buttons; Done answers one word.
     {
-      const { context, page, errors, state } = await open({ question: takeover(), mobile });
+      const { context, page, errors, state } = await open({ question: takeover(), mobile, captures: [snapshot({ seq: 1, attachment_id: "att-old" }), snapshot()] });
       const c = card(page, "q-take");
       await c.getByText("Enter the verification code for your account.").waitFor();
-      assert.ok((await c.innerText()).includes("https://login.example.test"), "names the site");
-      for (const name of ["Take over", "Done", "Can't do it"]) await c.getByRole("button", { name, exact: true }).waitFor();
-      if (mobile) for (const name of ["Take over", "Done", "Can't do it"]) assert.ok((await c.getByRole("button", { name, exact: true }).boundingBox()).height >= 40, `${name} is a touch target`);
+      await c.locator(".takeover-shot img").waitFor();
+      assert.equal(await c.locator(".takeover-shot img").getAttribute("src"), "/api/attachments/att-snap", "the newest handover.snapshot is shown");
+      assert.ok(Math.abs(await ratio(c.locator(".tb-device-screen")) - 1.6) < 0.02, "the screenshot box is 16:10");
+      assert.equal(await c.locator(".takeover-caption, .takeover-hint").count(), 0, "no descriptive sub-lines");
+      const text = await c.innerText();
+      assert.ok(text.includes("login.example.test") && !text.includes("https://login.example.test"), "names the site as a host");
+      for (const name of ["Take over", "Done", "Can't complete"]) await press(c, name).waitFor();
+      if (mobile) for (const name of ["Take over", "Done", "Can't complete"]) assert.ok((await press(c, name).boundingBox()).height >= 40, `${name} is a touch target`);
+      if (mobile) assert.ok((await c.locator(".tb-device").boundingBox()).width <= 340, "the device fits the card on a phone");
+      assert.ok(await c.evaluate(el => el.scrollWidth <= el.clientWidth + 1), "the card does not overflow");
       await noOverflow(page);
-      await c.getByRole("button", { name: "Done", exact: true }).click();
-      await c.getByText("Handed back to the Bot").waitFor();
+      await press(c, "Done").click();
+      await c.getByText("Handed back", { exact: true }).waitFor();
+      assert.equal(await c.getByText("Bot resumed").count(), 0, "the stamp stands alone");
       assert.deepEqual(answers(state), [{ result: "done" }]);
+      await c.locator(".takeover-thumb").waitFor();
+      assert.equal(await c.getByRole("button").count(), 0, "a decided card has no button, the thumbnail included");
+      assert.equal(await c.locator(".takeover-done-host").innerText(), "login.example.test", "the resolved row names the site");
+      assert.equal(await c.locator(".tb-device").count(), 0, "no dark device once decided");
+      assert.equal(await c.locator(".tb-facts").count(), 0, "facts drop away once decided");
       assert.deepEqual(errors, []);
-      results.push(`${label}: takeover renders and Done answers one word`);
+      results.push(`${label}: takeover shows the screenshot, caption and site; Done answers one word and settles to the strip`);
       await context.close();
     }
+    // No picture, a redacted one, one taken after the card, or one of another action: today's text card.
+    for (const [name, captures] of [["none", []], ["redacted", [snapshot({ redacted: true })]], ["later", [snapshot({ taken_at: "2026-10-20T12:00:30Z" })]], ["other action", [snapshot({ action: "browser.snapshot" })]], ["no attachment", [snapshot({ attachment_id: "" })]]]) {
+      const { context, page, errors } = await open({ question: takeover(), mobile, captures });
+      const c = card(page, "q-take");
+      await press(c, "Take over").waitFor();
+      await page.waitForTimeout(300);
+      assert.equal(await c.locator(".tb-device").count(), 0, `${name}: no device without a usable picture`);
+      assert.equal(await c.getByRole("button", { name: "Take over", exact: true }).count(), 1, `${name}: one Take over`);
+      await c.getByText("Enter the verification code for your account.").waitFor();
+      assert.ok((await c.innerText()).includes("login.example.test"));
+      await noOverflow(page);
+      assert.deepEqual(errors, []);
+      await context.close();
+    }
+    results.push(`${label}: no usable snapshot falls back to the text card`);
     {
       const { context, page, state } = await open({ question: takeover(), mobile });
-      await card(page, "q-take").getByRole("button", { name: "Can't do it", exact: true }).click();
-      await card(page, "q-take").getByText("Couldn't be done").waitFor();
+      await press(card(page, "q-take"), "Can't complete").click();
+      await card(page, "q-take").getByText("Not completed", { exact: true }).waitFor();
+      assert.equal(await card(page, "q-take").getByText("Bot informed").count(), 0, "the stamp stands alone");
       assert.deepEqual(answers(state), [{ result: "cannot" }]);
-      results.push(`${label}: takeover Can't do it`);
+      assert.equal(await card(page, "q-take").locator(".tb-approval-done.is-declined").count(), 1, "declined takes the danger stamp");
+      results.push(`${label}: takeover Can't complete (declined)`);
       await context.close();
     }
-    // Take over: modal, bound acquire, release before the answer, Back to chat keeps the request open.
+    // Take over: the overlay, bound acquire, the switch hands back after a release, Back to chat keeps the request open.
     {
-      const { context, page, state } = await open({ question: takeover(), mobile });
-      await card(page, "q-take").getByRole("button", { name: "Take over", exact: true }).click();
+      const { context, page, state } = await open({ question: takeover(), mobile, captures: [snapshot()] });
+      const c = card(page, "q-take");
+      await c.locator(".takeover-shot img").waitFor();
+      await press(c, "Take over").click();
       const dialog = page.getByRole("dialog");
       await dialog.waitFor();
       await noOverflow(page);
-      await page.waitForFunction(() => true);
       await dialog.getByRole("button", { name: "Back to chat", exact: true }).waitFor();
-      await state.requests.length;
-      await page.waitForTimeout(300);
+      assert.equal(await dialog.getByRole("button", { name: "Done", exact: true }).count(), 0, "no Done button in the overlay: the switch hands back");
+      await dialog.getByRole("switch", { name: "Hand back to Bot" }).waitFor();
+      await dialog.getByRole("button", { name: "Can't complete", exact: true }).waitFor();
+      await page.waitForTimeout(400);
       const acquire = state.requests.find(r => r.path === "desktop.control.acquire");
       assert.ok(acquire, "dialog acquires control on open");
       assert.deepEqual(JSON.parse(acquire.body), { handover_question: "q-take" }, "acquire is bound to the open card");
+      // In control: the card's device takes the person's colour and its plate, and the actions rest.
+      await c.locator(".tb-device--small.is-you").waitFor();
+      await c.locator(".tb-device-overlay", { hasText: "In your control" }).waitFor();
+      for (const name of ["Take over", "Done", "Can't complete"]) assert.ok(await c.locator("footer.tb-approval-actions button", { hasText: name }).isDisabled(), `${name} rests while in control`);
+      assert.equal(await c.locator(".takeover-hint, .takeover-status:not([role=alert])").count(), 0, "no descriptive sub-lines while in control");
       await dialog.getByRole("button", { name: "Back to chat", exact: true }).click();
       await dialog.waitFor({ state: "detached" });
       assert.ok(state.requests.some(r => r.path === "desktop.control.release"), "leaving releases control");
       assert.deepEqual(answers(state), [], "leaving does not answer");
-      await card(page, "q-take").getByRole("button", { name: "Done", exact: true }).waitFor();
-      state.requests.length = 0;
-      await card(page, "q-take").getByRole("button", { name: "Take over", exact: true }).click();
+      await press(c, "Done").waitFor();
+      assert.ok(await press(c, "Done").isEnabled(), "the card is waiting again");
+      // Hand back by the switch: release first, then done.
+      await press(c, "Take over").click();
       await page.waitForFunction(() => document.querySelector(".remote-desktop.in-control"));
-      state.requests.length = 0; // only what Done itself sends
-      await page.getByRole("dialog").getByRole("button", { name: "Done", exact: true }).click();
+      state.requests.length = 0; // only what the flip itself sends
+      await page.getByRole("dialog").getByRole("switch", { name: "Hand back to Bot" }).click();
       await page.getByRole("dialog").waitFor({ state: "detached" });
       const order = state.requests.map(r => r.path);
       assert.ok(order.indexOf("desktop.control.release") >= 0 && order.indexOf("desktop.control.release") < order.findIndex(p => p.endsWith("/answer")), `release precedes answer: ${order}`);
       assert.deepEqual(answers(state), [{ result: "done" }]);
-      results.push(`${label}: takeover dialog binds, releases before answering, back keeps it open`);
+      await c.getByText("Handed back", { exact: true }).waitFor();
+      results.push(`${label}: overlay binds, shows the in-control state, the switch releases then answers done, back keeps it open`);
+      await context.close();
+    }
+    {
+      const { context, page, state } = await open({ question: takeover(), mobile, captures: [snapshot()] });
+      await press(card(page, "q-take"), "Take over").click();
+      const dialog = page.getByRole("dialog");
+      await page.waitForFunction(() => document.querySelector(".remote-desktop.in-control"));
+      state.requests.length = 0;
+      await dialog.getByRole("button", { name: "Can't complete", exact: true }).click();
+      await dialog.waitFor({ state: "detached" });
+      const order = state.requests.map(r => r.path);
+      assert.ok(order.indexOf("desktop.control.release") < order.findIndex(p => p.endsWith("/answer")), `release precedes answer: ${order}`);
+      assert.deepEqual(answers(state), [{ result: "cannot" }]);
+      await card(page, "q-take").getByText("Not completed", { exact: true }).waitFor();
+      results.push(`${label}: overlay Can't complete answers cannot after a release`);
       await context.close();
     }
     // Connection card.
@@ -155,19 +217,59 @@ try {
       results.push(`${label}: connection blocked route reports failure`);
       await context.close();
     }
-    for (const [kind, make, text] of [["takeover", takeover, "Expired"], ["connection", connection, "Expired"]]) {
-      const { context, page } = await open({ question: make({ status: "expired" }), mobile });
+    for (const [kind, make, text] of [["takeover", takeover, "Expired · no handover"], ["connection", connection, "Expired"]]) {
+      const { context, page } = await open({ question: make({ status: "expired" }), mobile, captures: [snapshot()] });
       await card(page, make().question_id).getByText(text, { exact: true }).waitFor();
+      if (kind === "takeover") { assert.equal(await card(page, "q-take").locator(".tb-stamp").count(), 0, "expiry is not a decision: no stamp"); await card(page, "q-take").locator(".takeover-thumb").waitFor(); }
       assert.equal(await card(page, make().question_id).getByRole("button").count(), 0, `${kind}: an expired card offers no buttons`);
       await context.close();
     }
     results.push(`${label}: expired cards are inert`);
   }
 
+  // Reduced motion: the overlay opens in place, with no transform on the device.
+  {
+    const { context, page } = await open({ question: takeover(), captures: [snapshot()], reducedMotion: true });
+    await press(card(page, "q-take"), "Take over").click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForTimeout(50);
+    assert.equal(await page.locator(".takeover-stage").evaluate(el => el.style.transform), "", "no FLIP under reduced motion");
+    results.push("reduced motion opens without a transform");
+    await context.close();
+  }
+  // The overlay shows the card's screenshot before any live frame, never a black void.
+  {
+    const { context, page } = await open({ question: takeover(), captures: [snapshot()], pendingCapture: true });
+    const c = card(page, "q-take");
+    await c.locator(".takeover-shot img").waitFor();
+    await press(c, "Take over").click();
+    const still = page.locator(".takeover-sheet .takeover-still");
+    await still.waitFor();
+    assert.equal(await still.getAttribute("src"), "/api/attachments/att-snap", "the poster is the card's screenshot");
+    assert.ok(await still.evaluate(img => img.complete && img.naturalWidth > 0), "the still is decoded");
+    assert.ok(await page.locator(".takeover-sheet :is(.handover-video-pending, .handover-video-hidden)").count() === 1, "the empty video does not cover it");
+    results.push("overlay shows the card screenshot before any live frame");
+    await context.close();
+  }
+  // With motion: the device starts on the card's screenshot and ends with no transform left behind.
+  {
+    const { context, page } = await open({ question: takeover(), captures: [snapshot()] });
+    const c = card(page, "q-take");
+    await c.locator(".takeover-shot img").waitFor();
+    const from = await c.locator(".tb-device-screen").boundingBox();
+    await press(c, "Take over").click();
+    await page.getByRole("dialog").waitFor();
+    await page.waitForFunction(() => !document.querySelector(".takeover-stage")?.getAttribute("style")?.includes("transform"), null, { timeout: 5000 });
+    const to = await page.locator(".takeover-stage .tb-device-screen").boundingBox();
+    assert.ok(to.width > from.width * 1.5 && Math.abs(to.width / to.height - 1.6) < 0.02, "the screen grew to the large device");
+    results.push("FLIP settles with no transform left");
+    await context.close();
+  }
+
   // Interaction cost: typing into the takeover dialog must not re-lay-out the page per key.
   {
     const { context, page, state } = await open({ question: takeover() });
-    await card(page, "q-take").getByRole("button", { name: "Take over", exact: true }).click();
+    await press(card(page, "q-take"), "Take over").click();
     const dialog = page.getByRole("dialog");
     await dialog.waitFor();
     await page.waitForFunction(() => document.querySelector(".remote-desktop.in-control"));

@@ -625,21 +625,23 @@
     "site": "サイト",
     "service": "サービス",
     "done": "完了",
-    "cannot": "できません",
+    "cannot": "完了できない",
     "send_failed": "応答を送信できませんでした。もう一度お試しください。",
     "state_changed": "このリクエストは更新されました。最新の状態を確認してから続けてください。",
     "takeover": {
       "take": "引き継ぐ",
-      "hint": "Bot コンピューターを操作します。入力やコピーした内容はその画面にだけ残り、Bot には共有されません。",
-      "resolved_done": "Bot に戻しました",
-      "resolved_cannot": "完了できませんでした"
+      "resolved_done": "返却済み",
+      "resolved_cannot": "未完了",
+      "title": "手動での操作が必要",
+      "shot_alt": "リクエスト時点の Bot のコンピューター画面",
+      "in_control": "あなたが操作中",
+      "handback": "Bot に戻す",
+      "expired": "期限切れ · 引き継ぎなし"
     },
     "dialog": {
       "label": "{{site}} を引き継ぐ",
-      "subtitle": "Bot コンピューターを操作中です",
       "close": "チャットに戻る",
-      "screen_alt": "Bot コンピューター",
-      "footer": "操作中は Bot が待機します。終わったら「完了」を選んでください。"
+      "screen_alt": "Bot コンピューター"
     },
     "connection": {
       "connect": "接続",
