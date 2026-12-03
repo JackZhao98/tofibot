@@ -401,15 +401,23 @@ func (s *Store) addUserRunsSteeringOrigin(conv, content, client string, specs []
 	return m, runs, deliveries, false, nil
 }
 
+// groupFallbackOrder ranks active members for a message nobody was routed to:
+// the Primary Assistant, then the member that spoke last in this group, then
+// the earliest-created Bot. It is deterministic so people can predict who
+// answers (docs/design/group-rules.md option C).
+const groupFallbackOrder = ` ORDER BY b.id=COALESCE((SELECT primary_bot_id FROM user_preferences WHERE id=1),'') DESC,
+		COALESCE((SELECT MAX(x.seq) FROM messages x WHERE x.conversation_id=m.conversation_id AND x.sender_bot_id=b.id),-1) DESC,
+		b.created_at, b.id LIMIT 1`
+
 // defaultGroupRunSpecTx chooses who answers a group message that names no
 // one when triage is off, skipped or unavailable: the Primary Assistant when it
 // is an active member (the regular who fields general talk and can wake
-// others), otherwise a random active member. It runs inside the ingress
+// others), otherwise groupFallbackOrder; never random. It runs inside the ingress
 // transaction; the saved run makes retries stable.
 func (s *Store) defaultGroupRunSpecTx(tx *sql.Tx, conversationID string) (runSpec, error) {
 	var selected runSpec
 	err := tx.QueryRow(`SELECT b.id,b.model FROM members m JOIN bots b ON b.id=m.bot_id WHERE m.conversation_id=? AND b.archived=0
-		ORDER BY b.id=COALESCE((SELECT primary_bot_id FROM user_preferences WHERE id=1),'') DESC, RANDOM() LIMIT 1`, conversationID).Scan(&selected.BotID, &selected.Model)
+		`+groupFallbackOrder, conversationID).Scan(&selected.BotID, &selected.Model)
 	if err == sql.ErrNoRows {
 		return runSpec{}, ErrNoActiveMembers
 	}
@@ -1634,12 +1642,12 @@ func (s *Store) CancelRunTree(id string) error {
 }
 
 // fallbackGroupMember is the older rule outside a transaction: the Primary
-// Assistant when it is an active member, otherwise a random active member. A
+// Assistant when it is an active member, otherwise groupFallbackOrder. A
 // failed triage hands the message to it.
 func (s *Store) fallbackGroupMember(conversationID string) (string, error) {
 	var id string
 	err := s.db.QueryRow(`SELECT b.id FROM members m JOIN bots b ON b.id=m.bot_id WHERE m.conversation_id=? AND b.archived=0
-		ORDER BY b.id=COALESCE((SELECT primary_bot_id FROM user_preferences WHERE id=1),'') DESC, RANDOM() LIMIT 1`, conversationID).Scan(&id)
+		`+groupFallbackOrder, conversationID).Scan(&id)
 	if err == sql.ErrNoRows {
 		return "", ErrNoActiveMembers
 	}

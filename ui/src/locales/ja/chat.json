@@ -943,5 +943,23 @@
     "stopped": "停止しました",
     "partial_kept": "途中までの返信を保持しました",
     "withdraw_failed": "メッセージを取り戻せませんでした"
+  },
+  "memoryMarker": {
+    "saved": "記憶しました：{{title}}",
+    "undone": "元に戻しました。{{title}} を削除しました。",
+    "removed": "{{title}} は削除されました。",
+    "changed": "{{title}} はその後変更されました。",
+    "open": "開く",
+    "open_aria": "メモリで {{title}} を開く",
+    "undo": "元に戻す",
+    "undo_aria": "元に戻す：{{title}}",
+    "retry": "再試行",
+    "undo_failed": "元に戻せませんでした。",
+    "many_other": "{{count}} 件を記憶しました",
+    "scope": {
+      "bot": "このBotのみ",
+      "shared": "Bot間で共有",
+      "group": "このグループのみ"
+    }
   }
 }

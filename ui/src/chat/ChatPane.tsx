@@ -172,6 +172,9 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
   const [atTop, setAtTop] = useState(true);
   const ready = !!active && loadedId === active.id && !loadingMessages;
   const hasMark = conversationItems.length > 0;
+  // The memory marker of a run draws once, under the run's last reply.
+  const lastReplyOfRun = new Map<string, string>();
+  for (const item of conversationItems) if (item.kind === "message" && item.message.role === "assistant" && item.message.run_id && item.message.kind !== "notice" && item.message.kind !== "message_ref") lastReplyOfRun.set(item.message.run_id, item.message.id);
   // The mark at the head of the list says where the view is; scroll position is never read per frame (PLAN 8.1). While a conversation
   // opens the previous position holds; once its messages are in, a fresh observer reports where the list really sits. The switch lies
   // 64px below the header: content that comes within reach of the big cat's name ends the top position. An empty list has no mark.
@@ -290,7 +293,7 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
                         canFollowUp: active.kind === "dm" && !active.archived && !activeBot?.archived, hasBar, copyText, activityRunId, activityToggle: Boolean(activityRunId && !showActivity), activityOpen: activityRunId ? revealedRuns.has(activityRunId) : false, canReply: !active.archived,
                         botNames, menuPosition: reactionMenu?.messageId === message.id ? reactionMenu : null,
                         ownerNodes: ownersHere.length ? ownersHere.map(renderPlacement) : undefined, ownerSig: ownersHere.length ? ownersHere.flatMap(placementSig) : undefined, ownsNext: ownersHere.some(placementDraws),
-                        taskCards: taskView?.byMessage.get(message.id),
+                        taskCards: taskView?.byMessage.get(message.id), memoryRunId: message.run_id && lastReplyOfRun.get(message.run_id) === message.id ? message.run_id : undefined,
                       };
                       return <MessageRow key={blockKey(message)} model={model} h={rowHandlers} stream={draftStream} />;
                     })}

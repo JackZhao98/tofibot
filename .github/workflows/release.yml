@@ -291,7 +291,11 @@ jobs:
           sudo docker image prune --all --force
           df -h /
       - name: Host tools for the image assembler
-        run: sudo apt-get update -qq && sudo apt-get install -y -qq e2fsprogs zstd python3 curl
+        # A mirror in mid-sync can fail the index update (hash sum mismatch). The tools come from the
+        # main archive, so a partial update is tolerated; the install still fails if a tool is missing.
+        run: |
+          sudo apt-get update -qq -o Acquire::Retries=3 || echo "::warning::apt index update was incomplete"
+          sudo apt-get install -y -qq e2fsprogs zstd python3 curl
       - name: Build the Guest binary (Dockerfile guest-artifact stage)
         run: |
           docker build --target guest-artifact --output type=local,dest=deploy/microvm .

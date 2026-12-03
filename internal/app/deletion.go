@@ -87,6 +87,19 @@ func (s *Store) deleteWorkspaceTargetWith(id string, bot bool, actor *Run, succe
 		}
 	}
 	conv := result.ConversationID
+	// What the person shared with every Bot outlives where it was written: it
+	// moves to another active Bot (none left: nobody is left to share with).
+	except := ""
+	if bot {
+		except = id
+	}
+	if heir, herr := firstActiveBotTx(tx, except); herr != nil {
+		return DeleteResult{}, herr
+	} else if heir != "" {
+		if _, err = tx.Exec(`UPDATE memories SET conversation_id=(SELECT dm_conversation_id FROM bots WHERE id=?),bot_id=?,source_message_id='',source_run_id='' WHERE scope='shared' AND (conversation_id=? OR bot_id=?)`, heir, heir, conv, id); err != nil {
+			return DeleteResult{}, err
+		}
+	}
 	if bot {
 		// The tasks the Bot gave and held, its waits, and the runs that worked on
 		// those tasks end with it. This shares the transaction with the checks

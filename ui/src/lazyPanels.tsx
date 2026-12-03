@@ -15,6 +15,7 @@ const loaders = {
   onboarding: () => import("./Onboarding"),
   work: () => import("./WorkPanel"),
   memory: () => import("./MemoryPanel"),
+  memories: () => import("./MemoriesPage"),
   archive: () => import("./ArchivePanel"),
   artifacts: () => import("./ArtifactsPanel"),
   viewOnly: () => import("./ViewOnlyChat"),
@@ -87,6 +88,7 @@ export const BotDesktopPanel = chunk("desktop", module => module.BotDesktopPanel
 export const FloatingDesktop = chunk("desktop", module => module.FloatingDesktop);
 export const WorkPanel = chunk("work", module => module.WorkPanel);
 export const MemoryPanel = chunk("memory", module => module.MemoryPanel);
+export const MemoriesPage = chunk("memories", module => module.MemoriesPage);
 export const ArchivePanel = chunk("archive", module => module.ArchivePanel);
 export const ArtifactsPanel = chunk("artifacts", module => module.ArtifactsPanel);
 export const ArtifactsWidget = chunk("artifacts", module => module.ArtifactsWidget);
