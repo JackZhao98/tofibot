@@ -1,3 +1,4 @@
+@layer legacy {
 .revise-strip { display:flex; flex-direction:column; gap:var(--space-1); margin:var(--space-1) 0 var(--space-2); }
 .revise-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
 .revise-history { display:flex; flex-direction:column; align-items:flex-end; gap:var(--space-1); }
@@ -9,3 +10,4 @@
 .revise-editor textarea { font:inherit; resize:vertical; padding:var(--space-2); border-radius:var(--radius-md, 10px); border:1px solid var(--border); background:var(--surface); color:var(--text); }
 .revise-editor-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
 .revise-error { margin:0; text-align:right; color:var(--danger, #c0392b); font-size:var(--text-xs, 12px); }
+}
