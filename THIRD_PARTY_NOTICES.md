@@ -12,6 +12,7 @@ These modules are compiled into the programs under `cmd/`. The list comes from `
 |---|---|---|---|
 | `github.com/creack/pty` | v1.1.24 | MIT | https://pkg.go.dev/github.com/creack/pty@v1.1.24 |
 | `github.com/dustin/go-humanize` | v1.0.1 | MIT | https://pkg.go.dev/github.com/dustin/go-humanize@v1.0.1 |
+| `github.com/golang-jwt/jwt/v5` | v5.3.1 | MIT | https://pkg.go.dev/github.com/golang-jwt/jwt/v5@v5.3.1 |
 | `github.com/google/jsonschema-go` | v0.4.3 | MIT | https://pkg.go.dev/github.com/google/jsonschema-go@v0.4.3 |
 | `github.com/google/uuid` | v1.6.0 | BSD-3-Clause | https://pkg.go.dev/github.com/google/uuid@v1.6.0 |
 | `github.com/mattn/go-isatty` | v0.0.20 | MIT | https://pkg.go.dev/github.com/mattn/go-isatty@v0.0.20 |
@@ -20,6 +21,7 @@ These modules are compiled into the programs under `cmd/`. The list comes from `
 | `github.com/remyoudompheng/bigfft` | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | https://pkg.go.dev/github.com/remyoudompheng/bigfft@v0.0.0-20230129092748-24d4a6f8daec |
 | `github.com/segmentio/asm` | v1.1.3 | MIT | https://pkg.go.dev/github.com/segmentio/asm@v1.1.3 |
 | `github.com/segmentio/encoding` | v0.5.4 | MIT | https://pkg.go.dev/github.com/segmentio/encoding@v0.5.4 |
+| `github.com/SherClockHolmes/webpush-go` | v1.4.0 | MIT | https://pkg.go.dev/github.com/SherClockHolmes/webpush-go@v1.4.0 |
 | `github.com/tidwall/gjson` | v1.18.0 | MIT | https://pkg.go.dev/github.com/tidwall/gjson@v1.18.0 |
 | `github.com/tidwall/match` | v1.1.1 | MIT | https://pkg.go.dev/github.com/tidwall/match@v1.1.1 |
 | `github.com/tidwall/pretty` | v1.2.0 | MIT | https://pkg.go.dev/github.com/tidwall/pretty@v1.2.0 |
