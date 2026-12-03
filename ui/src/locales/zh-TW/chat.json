@@ -344,7 +344,8 @@
     "artifacts_scope_chat": "本對話",
     "artifacts_scope_group": "本群組",
     "artifacts_scope_bot": "這個 Bot",
-    "artifacts_scope_all": "全部"
+    "artifacts_scope_all": "全部",
+    "share_public": "分享公開連結"
   },
   "history": {
     "boundary_failed": "暫時無法載入未讀位置。",

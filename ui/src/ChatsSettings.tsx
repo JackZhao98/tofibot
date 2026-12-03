@@ -11,6 +11,7 @@ import {useBrowserNotifierState} from "./attentionNotifier";
 import type {DesktopNotifierSettings, DesktopNotifierStatus} from "./desktop";
 import {Button} from "./ds/Button/Button";
 import {checkPush, disablePush, enablePush, listPushDevices, removePushDevice, setPushDeviceContent, usePushState, type PushDevice} from "./webPush";
+import {request} from "./api";
 import "./settings/general.css";
 
 type Bridge = NonNullable<NonNullable<Window["tofiDesktop"]>["notifications"]>;
@@ -86,6 +87,7 @@ export function ChatsSettings() {
     {unsupported && <p className="gen-note gen-note--danger" role="status" data-setting="notify-server-unsupported">{t("settings:chats.server_unsupported")}</p>}
     {blocked && <p className="gen-note gen-note--danger" role="status" data-setting="notify-blocked">{permission === "unsupported" ? t("chat:notifications.unsupported") : t("chat:notifications.off")}</p>}
     {deviceProblem && <p className="gen-note gen-note--danger" role="status" data-setting="notify-device-attention">{deviceText}</p>}
+    <SharedLinks/>
     <ServerAddressRow/>
   </SettingsSection>;
 }
@@ -149,4 +151,27 @@ function PushNotifications() {
     </SettingsRow>)}
     {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
   </section>;
+}
+
+type Share = {token: string; title: string; message_count: number; created_at: string; path: string};
+
+/** Settings > Chats > Shared links: every public snapshot of this account, each with Open and Remove. */
+function SharedLinks() {
+  const {t} = useTranslation(["settings"]);
+  const [shares, setShares] = useState<Share[] | null>(null);
+  const [failed, setFailed] = useState(false);
+  const load = () => request<{shares: Share[]}>("/api/shares").then(result => setShares(result.shares), () => setShares([]));
+  useEffect(() => { void load(); }, []);
+  async function remove(token: string) {
+    setFailed(false);
+    try { await request(`/api/shares/${encodeURIComponent(token)}`, {method: "DELETE"}); await load(); } catch { setFailed(true); }
+  }
+  if (!shares?.length) return null;
+  return <ExpandRow label={t("settings:chats.shared_links")} summary={String(shares.length)} reveal={{tab: "general", section: "chats"}} data-setting="shared-links">
+    {shares.map(share => <SettingsRow key={share.token} label={share.title} data-setting="shared-link">
+      <a className="tb-btn tb-btn--ghost tb-btn--sm" href={share.path} target="_blank" rel="noreferrer noopener">{t("settings:chats.shared_open")}</a>
+      <Button variant="ghost" size="sm" onClick={() => void remove(share.token)}>{t("settings:chats.push_remove")}</Button>
+    </SettingsRow>)}
+    {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
+  </ExpandRow>;
 }

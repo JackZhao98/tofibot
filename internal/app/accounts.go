@@ -488,6 +488,21 @@ func (g *AccountGateway) handle(w http.ResponseWriter, r *http.Request) {
 		g.serveDeletedExport(w, r)
 		return
 	}
+	if account, token, ok := shareToken(r.URL.Path); ok {
+		// A public share link names its account; the token alone authorizes the read (share.go).
+		var a Account
+		if account == "" || g.root.store.db.QueryRow(`SELECT id,username,email,role,disabled,must_change_password,legacy FROM accounts WHERE id=? AND disabled=0`, account).Scan(&a.ID, &a.Username, &a.Email, &a.Role, &a.Disabled, &a.MustChangePassword, &a.Legacy) != nil {
+			http.NotFound(w, r)
+			return
+		}
+		workspace, err := g.workspace(a)
+		if err != nil {
+			http.NotFound(w, r)
+			return
+		}
+		workspace.serveShare(w, r, token)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		g.root.handle(w, r)
 		return

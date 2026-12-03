@@ -354,7 +354,8 @@
     "artifacts_scope_chat": "Ce chat",
     "artifacts_scope_group": "Ce groupe",
     "artifacts_scope_bot": "Ce Bot",
-    "artifacts_scope_all": "Tous"
+    "artifacts_scope_all": "Tous",
+    "share_public": "Partager un lien public"
   },
   "history": {
     "boundary_failed": "Impossible de charger la position non lue.",

@@ -1795,7 +1795,9 @@
     "push_state_denied": "浏览器已屏蔽本站通知",
     "push_state_desktop": "Mac 应用自行发送通知",
     "push_unnamed": "未命名设备",
-    "push_remove": "移除"
+    "push_remove": "移除",
+    "shared_links": "已分享的链接",
+    "shared_open": "打开"
   },
   "approval": {
     "label": "当前账号的审批模式",

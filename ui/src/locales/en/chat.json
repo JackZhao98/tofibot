@@ -349,7 +349,8 @@
     "artifacts_scope_chat": "This chat",
     "artifacts_scope_group": "This group",
     "artifacts_scope_bot": "This Bot",
-    "artifacts_scope_all": "All"
+    "artifacts_scope_all": "All",
+    "share_public": "Share public link"
   },
   "history": {
     "boundary_failed": "Couldn't load your unread position.",

@@ -1795,7 +1795,9 @@
     "push_state_denied": "브라우저에서 이 사이트의 알림이 차단되었습니다",
     "push_state_desktop": "Mac 앱이 직접 알림을 보냅니다",
     "push_unnamed": "이름 없는 기기",
-    "push_remove": "제거"
+    "push_remove": "제거",
+    "shared_links": "공유한 링크",
+    "shared_open": "열기"
   },
   "approval": {
     "label": "이 계정의 승인 모드",

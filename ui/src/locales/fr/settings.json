@@ -1825,7 +1825,9 @@
     "push_state_denied": "Les notifications de ce site sont bloquées dans le navigateur",
     "push_state_desktop": "L'app Mac envoie elle-même les notifications",
     "push_unnamed": "Appareil sans nom",
-    "push_remove": "Retirer"
+    "push_remove": "Retirer",
+    "shared_links": "Liens partagés",
+    "shared_open": "Ouvrir"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

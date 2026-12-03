@@ -1810,7 +1810,9 @@
     "push_state_denied": "Notifications are blocked for this site in the browser",
     "push_state_desktop": "The Mac app sends notifications itself",
     "push_unnamed": "Unnamed device",
-    "push_remove": "Remove"
+    "push_remove": "Remove",
+    "shared_links": "Shared links",
+    "shared_open": "Open"
   },
   "approval": {
     "label": "Approval mode for this account",

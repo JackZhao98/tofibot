@@ -1795,7 +1795,9 @@
     "push_state_denied": "瀏覽器已封鎖本站通知",
     "push_state_desktop": "Mac App 自行傳送通知",
     "push_unnamed": "未命名裝置",
-    "push_remove": "移除"
+    "push_remove": "移除",
+    "shared_links": "已分享的連結",
+    "shared_open": "開啟"
   },
   "approval": {
     "label": "此帳號的核准模式",

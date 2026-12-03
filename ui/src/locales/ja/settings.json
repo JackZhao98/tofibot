@@ -1795,7 +1795,9 @@
     "push_state_denied": "ブラウザでこのサイトの通知がブロックされています",
     "push_state_desktop": "Mac アプリが通知を送信します",
     "push_unnamed": "名前のないデバイス",
-    "push_remove": "削除"
+    "push_remove": "削除",
+    "shared_links": "共有中のリンク",
+    "shared_open": "開く"
   },
   "approval": {
     "label": "このアカウントの承認モード",

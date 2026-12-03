@@ -344,7 +344,8 @@
     "artifacts_scope_chat": "このチャット",
     "artifacts_scope_group": "このグループ",
     "artifacts_scope_bot": "この Bot",
-    "artifacts_scope_all": "すべて"
+    "artifacts_scope_all": "すべて",
+    "share_public": "公開リンクを共有"
   },
   "history": {
     "boundary_failed": "未読位置を読み込めませんでした。",

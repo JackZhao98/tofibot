@@ -1810,7 +1810,9 @@
     "push_state_denied": "Mitteilungen für diese Seite sind im Browser blockiert",
     "push_state_desktop": "Die Mac-App sendet Mitteilungen selbst",
     "push_unnamed": "Unbenanntes Gerät",
-    "push_remove": "Entfernen"
+    "push_remove": "Entfernen",
+    "shared_links": "Geteilte Links",
+    "shared_open": "Öffnen"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",
