@@ -179,6 +179,7 @@ func (g *AccountGateway) oldFileStore(cfg fileStoreConfig, stamp, gen string) (f
 func (g *AccountGateway) wireFileStore(c *Config, a Account) {
 	id := a.ID
 	c.FileStore = func(ctx context.Context) (FileBackend, error) { return g.fileBackendFor(ctx, id) }
+	c.ShareIndex = func(token string, add bool) error { return g.indexShare(token, id, add) }
 }
 
 // watchedStore marks the resource as failing when the bucket refuses or cannot

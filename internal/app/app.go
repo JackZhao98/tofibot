@@ -220,9 +220,10 @@ const (
 )
 
 type Config struct {
-	BrowserInstanceID   string                   // Root instance identity, supplied by the gateway.
-	BrowserSessionValid func(*http.Request) bool // Live account session check for previews.
-	AccountID           string                   // Set by the account gateway; never accepted from an HTTP body.
+	BrowserInstanceID   string                             // Root instance identity, supplied by the gateway.
+	BrowserSessionValid func(*http.Request) bool           // Live account session check for previews.
+	AccountID           string                             // Set by the account gateway; never accepted from an HTTP body.
+	ShareIndex          func(token string, add bool) error // Set by the account gateway: records which account holds a public share token.
 	// AccountIsAdmin is set by the account gateway: it reads the account's
 	// current role, so a demotion takes effect on the next check.
 	AccountIsAdmin         func() bool
@@ -327,7 +328,8 @@ type Server struct {
 	attentionWaiters                     attentionWaiters // open long polls of GET /api/notifications
 	webPush                              webPushRuntime   // the Web Push outlet (web_push.go)
 	telegram                             telegramRuntime  // the Telegram channel (telegram.go)
-	desktopStarting                      atomic.Int32     // desktop.start calls in flight; the computer info reports it as desktop_starting
+	shareIndex                           func(token string, add bool) error
+	desktopStarting                      atomic.Int32 // desktop.start calls in flight; the computer info reports it as desktop_starting
 	gogStatus                            gogStatusCache
 	accountID                            string
 	accountIsAdmin                       func() bool                                       // nil outside a gateway
@@ -3281,7 +3283,7 @@ func NewServer(c Config) (*Server, error) {
 	if savedSettings.ReasoningEffort == "" {
 		savedSettings.ReasoningEffort = "medium"
 	}
-	server := &Server{browserInstanceID: c.BrowserInstanceID, browserSessionValid: c.BrowserSessionValid, accountID: c.AccountID, accountIsAdmin: c.AccountIsAdmin, orgPolicy: c.OrgPolicy, orgCredential: c.OrgCredential, orgUsage: c.OrgUsage, orgConfig: c.OrgConfig, orgOutcome: c.OrgResourceOutcome, orgE2BTemplate: c.OrgE2BTemplate, isolatedWorkspace: c.IsolatedWorkspace, localRunnerURL: c.LocalRunnerURL, localRunnerTokenFile: c.LocalRunnerTokenFile, instance: identity, hosting: hosting, store: st, engine: engine, codex: codex, codexManaged: codexManaged, defaultModel: c.DefaultModel, defaultReasoning: savedSettings.ReasoningEffort, provider: c.Provider, transcriptionAPIKey: c.TranscriptionAPIKey, transcriptionURL: strings.TrimRight(c.TranscriptionURL, "/"), listen: c.Listen, uiDir: c.UIDir, publicOrigin: strings.TrimRight(c.PublicOrigin, "/"), convMu: map[string]*sync.Mutex{}, runs: map[string]context.CancelFunc{}, queues: map[string]*conversationQueue{}, triageModel: os.Getenv("TOFI_TRIAGE_MODEL"), microVM: microVM, computerFactory: computerFactory, computerSlots: map[string]*computerSlot{}, computerLeases: map[string]*sync.Mutex{}, computerOwners: map[string]string{}, vmOAuth: map[string]*vmOAuthSession{}, toolSnapshots: map[toolSnapshotKey]toolSnapshot{}, providerEndpoints: map[string]string{}, envProviderKeys: map[string]string{}, envProviderErrors: map[string]string{}, providerCatalogs: map[string]providerCatalog{}}
+	server := &Server{browserInstanceID: c.BrowserInstanceID, browserSessionValid: c.BrowserSessionValid, accountID: c.AccountID, shareIndex: c.ShareIndex, accountIsAdmin: c.AccountIsAdmin, orgPolicy: c.OrgPolicy, orgCredential: c.OrgCredential, orgUsage: c.OrgUsage, orgConfig: c.OrgConfig, orgOutcome: c.OrgResourceOutcome, orgE2BTemplate: c.OrgE2BTemplate, isolatedWorkspace: c.IsolatedWorkspace, localRunnerURL: c.LocalRunnerURL, localRunnerTokenFile: c.LocalRunnerTokenFile, instance: identity, hosting: hosting, store: st, engine: engine, codex: codex, codexManaged: codexManaged, defaultModel: c.DefaultModel, defaultReasoning: savedSettings.ReasoningEffort, provider: c.Provider, transcriptionAPIKey: c.TranscriptionAPIKey, transcriptionURL: strings.TrimRight(c.TranscriptionURL, "/"), listen: c.Listen, uiDir: c.UIDir, publicOrigin: strings.TrimRight(c.PublicOrigin, "/"), convMu: map[string]*sync.Mutex{}, runs: map[string]context.CancelFunc{}, queues: map[string]*conversationQueue{}, triageModel: os.Getenv("TOFI_TRIAGE_MODEL"), microVM: microVM, computerFactory: computerFactory, computerSlots: map[string]*computerSlot{}, computerLeases: map[string]*sync.Mutex{}, computerOwners: map[string]string{}, vmOAuth: map[string]*vmOAuthSession{}, toolSnapshots: map[toolSnapshotKey]toolSnapshot{}, providerEndpoints: map[string]string{}, envProviderKeys: map[string]string{}, envProviderErrors: map[string]string{}, providerCatalogs: map[string]providerCatalog{}}
 	server.personalComputers = c.PersonalComputers
 	st.storage = storageGate{limit: c.StorageLimit, minFree: c.HostMinFreeBytes}
 	st.spendSnapshot = c.SpendSnapshot
@@ -3459,7 +3461,7 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "version": Version, "environment": s.instance.Environment, "instance_id": s.instance.ID})
 		return
 	}
-	if account, token, ok := shareToken(r.URL.Path); ok && account == "" {
+	if token, ok := shareToken(r.URL.Path); ok && s.shareIndex == nil {
 		s.serveShare(w, r, token)
 		return
 	}

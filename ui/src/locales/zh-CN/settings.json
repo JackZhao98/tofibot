@@ -1809,7 +1809,8 @@
     "telegram_repair": "重新配对",
     "telegram_unlink": "断开",
     "telegram_token_rejected": "Telegram 不接受这个 token",
-    "telegram_unreachable": "无法连接 Telegram"
+    "telegram_unreachable": "无法连接 Telegram",
+    "telegram_open": "在 Telegram 中打开"
   },
   "approval": {
     "label": "当前账号的审批模式",

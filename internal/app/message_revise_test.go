@@ -150,3 +150,16 @@ func toolCall(t *testing.T, s *Store, bot Bot, run Run, id, name string) {
 		t.Fatal(err)
 	}
 }
+
+func TestReviseChecksDescendantRuns(t *testing.T) {
+	s, bot, _, run := reviseFixture(t, "plan the trip", "planned")
+	child := Run{ID: "child-run"}
+	if _, err := s.db.Exec(`INSERT INTO runs(id,conversation_id,bot_id,status,parent_run_id,model,kind,queue_seq,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?,?)`,
+		child.ID, bot.DMConversationID, bot.ID, "completed", run.ID, "model", "", 99, now(), now()); err != nil {
+		t.Fatal(err)
+	}
+	toolCall(t, s, bot, child, "c1", "computer_action")
+	if check, _ := s.reviseCheck(bot.DMConversationID); check.Regenerate != "has_effects" {
+		t.Fatalf("descendant effect missed: %+v", check)
+	}
+}

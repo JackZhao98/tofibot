@@ -1824,7 +1824,8 @@
     "telegram_repair": "Pair again",
     "telegram_unlink": "Unlink",
     "telegram_token_rejected": "Telegram did not accept this token",
-    "telegram_unreachable": "Telegram could not be reached"
+    "telegram_unreachable": "Telegram could not be reached",
+    "telegram_open": "Open in Telegram"
   },
   "approval": {
     "label": "Approval mode for this account",

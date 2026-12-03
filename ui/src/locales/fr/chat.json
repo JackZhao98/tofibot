@@ -1027,7 +1027,7 @@
     "edited": "Modifié",
     "regenerated": "Régénéré",
     "failed": "Échec. Réessayez.",
-    "reason_has_effects": "Ce tour a agi hors du chat ; envoyez un nouveau message",
+    "reason_has_effects": "A agi hors du chat",
     "reason_run_active": "En cours",
     "reason_not_latest": "Seulement le dernier message",
     "reason_not_direct_chat": "Discussions directes uniquement",

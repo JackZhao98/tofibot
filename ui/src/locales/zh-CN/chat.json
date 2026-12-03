@@ -973,7 +973,7 @@
     "edited": "已编辑",
     "regenerated": "已重新生成",
     "failed": "操作失败，请重试",
-    "reason_has_effects": "这一轮在对话外执行过操作，请发新消息",
+    "reason_has_effects": "这一轮在对话外执行过操作",
     "reason_run_active": "仍在进行",
     "reason_not_latest": "只能修改最新一条",
     "reason_not_direct_chat": "仅限私聊",

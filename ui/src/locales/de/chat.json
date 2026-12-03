@@ -1000,7 +1000,7 @@
     "edited": "Bearbeitet",
     "regenerated": "Neu erzeugt",
     "failed": "Das hat nicht geklappt. Bitte erneut versuchen.",
-    "reason_has_effects": "Dieser Durchlauf hat außerhalb des Chats gehandelt; sende eine neue Nachricht",
+    "reason_has_effects": "Außerhalb des Chats gehandelt",
     "reason_run_active": "Läuft noch",
     "reason_not_latest": "Nur die neueste Nachricht",
     "reason_not_direct_chat": "Nur in Direktchats",

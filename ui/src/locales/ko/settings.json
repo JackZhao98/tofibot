@@ -1809,7 +1809,8 @@
     "telegram_repair": "다시 페어링",
     "telegram_unlink": "연결 해제",
     "telegram_token_rejected": "Telegram이 이 토큰을 거부했습니다",
-    "telegram_unreachable": "Telegram에 연결할 수 없습니다"
+    "telegram_unreachable": "Telegram에 연결할 수 없습니다",
+    "telegram_open": "Telegram에서 열기"
   },
   "approval": {
     "label": "이 계정의 승인 모드",

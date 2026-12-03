@@ -3,8 +3,8 @@ package app
 // Public share links (contracts/share-links.md): a read-only snapshot of a conversation, frozen when it is shared and
 // served at /s/<token> without sign-in. Only the person's and the Bots' text is copied (no attachments, tool calls,
 // internal notes or memories). The page is rendered by the server with every character escaped; no app code runs on
-// it. Revoking deletes the snapshot. In account mode the path carries the account id (/s/<account>/<token>) so the
-// gateway can find the workspace; the token alone authorizes reading.
+// it. Revoking deletes the snapshot. In account mode the gateway keeps a token -> account index, so an unknown token is
+// a 404 that starts no workspace; the token alone authorizes reading.
 
 import (
 	"crypto/rand"
@@ -50,12 +50,7 @@ func newShareToken() string {
 	return base64.RawURLEncoding.EncodeToString(b)
 }
 
-func (s *Server) sharePath(token string) string {
-	if s.accountID != "" {
-		return "/s/" + s.accountID + "/" + token
-	}
-	return "/s/" + token
-}
+func (s *Server) sharePath(token string) string { return "/s/" + token }
 
 var errShareEmpty = errors.New("nothing_to_share")
 
@@ -143,6 +138,13 @@ func (s *Server) routeShares(w http.ResponseWriter, r *http.Request, path string
 		case err != nil:
 			writeErr(w, 500, "storage", err.Error())
 		default:
+			if s.shareIndex != nil {
+				if err = s.shareIndex(row.Token, true); err != nil {
+					_, _ = s.store.db.Exec(`DELETE FROM shares WHERE token=?`, row.Token)
+					writeErr(w, 500, "storage", "share not saved")
+					return true
+				}
+			}
 			row.Path = s.sharePath(row.Token)
 			writeJSON(w, 201, row)
 		}
@@ -159,7 +161,11 @@ func (s *Server) routeShares(w http.ResponseWriter, r *http.Request, path string
 		writeJSON(w, 200, map[string]any{"shares": list})
 		return true
 	case strings.HasPrefix(path, "shares/") && r.Method == http.MethodDelete:
-		_, _ = s.store.db.Exec(`DELETE FROM shares WHERE token=?`, strings.TrimPrefix(path, "shares/"))
+		token := strings.TrimPrefix(path, "shares/")
+		_, _ = s.store.db.Exec(`DELETE FROM shares WHERE token=?`, token)
+		if s.shareIndex != nil {
+			_ = s.shareIndex(token, false)
+		}
 		w.WriteHeader(http.StatusNoContent)
 		return true
 	}
@@ -224,18 +230,33 @@ h1{font-size:20px;margin:0 0 4px}.meta{color:var(--muted);font-size:13px;margin:
 	_, _ = io.WriteString(w, b.String())
 }
 
-// shareToken reads /s/<token> (single workspace) or /s/<account>/<token> (account mode) from a path.
-func shareToken(path string) (account, token string, ok bool) {
-	rest, found := strings.CutPrefix(path, "/s/")
-	if !found || rest == "" {
-		return "", "", false
+// shareToken reads /s/<token> from a path.
+func shareToken(path string) (string, bool) {
+	token, found := strings.CutPrefix(path, "/s/")
+	if !found || token == "" || len(token) > 64 || strings.Contains(token, "/") {
+		return "", false
 	}
-	parts := strings.Split(rest, "/")
-	switch len(parts) {
-	case 1:
-		return "", parts[0], parts[0] != ""
-	case 2:
-		return parts[0], parts[1], parts[0] != "" && parts[1] != ""
+	return token, true
+}
+
+// indexShare records in the gateway's own database which account holds a token, so an anonymous request is
+// answered 404 without starting any workspace unless the token exists.
+func (g *AccountGateway) indexShare(token, account string, add bool) error {
+	db := g.root.store.db
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS share_index(token TEXT PRIMARY KEY,account_id TEXT NOT NULL)`); err != nil {
+		return err
 	}
-	return "", "", false
+	if add {
+		_, err := db.Exec(`INSERT OR REPLACE INTO share_index(token,account_id) VALUES(?,?)`, token, account)
+		return err
+	}
+	_, err := db.Exec(`DELETE FROM share_index WHERE token=? AND account_id=?`, token, account)
+	return err
+}
+
+func (g *AccountGateway) shareAccount(token string) (Account, bool) {
+	var a Account
+	err := g.root.store.db.QueryRow(`SELECT a.id,a.username,a.email,a.role,a.disabled,a.must_change_password,a.legacy FROM share_index i JOIN accounts a ON a.id=i.account_id WHERE i.token=? AND a.disabled=0`, token).
+		Scan(&a.ID, &a.Username, &a.Email, &a.Role, &a.Disabled, &a.MustChangePassword, &a.Legacy)
+	return a, err == nil
 }

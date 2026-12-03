@@ -1839,7 +1839,8 @@
     "telegram_repair": "Associer à nouveau",
     "telegram_unlink": "Dissocier",
     "telegram_token_rejected": "Telegram a refusé ce jeton",
-    "telegram_unreachable": "Telegram est injoignable"
+    "telegram_unreachable": "Telegram est injoignable",
+    "telegram_open": "Ouvrir dans Telegram"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

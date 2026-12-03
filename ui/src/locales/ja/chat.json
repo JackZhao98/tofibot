@@ -973,7 +973,7 @@
     "edited": "編集済み",
     "regenerated": "再生成済み",
     "failed": "実行できませんでした。もう一度お試しください",
-    "reason_has_effects": "このターンはチャット外で操作したため、新しいメッセージを送ってください",
+    "reason_has_effects": "チャット外で操作済み",
     "reason_run_active": "処理中",
     "reason_not_latest": "最新のメッセージのみ",
     "reason_not_direct_chat": "個別チャットのみ",

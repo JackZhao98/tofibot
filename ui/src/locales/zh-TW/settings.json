@@ -1809,7 +1809,8 @@
     "telegram_repair": "重新配對",
     "telegram_unlink": "中斷連接",
     "telegram_token_rejected": "Telegram 不接受這個 token",
-    "telegram_unreachable": "無法連線至 Telegram"
+    "telegram_unreachable": "無法連線至 Telegram",
+    "telegram_open": "在 Telegram 中開啟"
   },
   "approval": {
     "label": "此帳號的核准模式",

@@ -11,11 +11,11 @@ import (
 	"context"
 	"crypto/rand"
 	"database/sql"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
 	"io"
-	"math/big"
 	"net/http"
 	"regexp"
 	"strconv"
@@ -38,8 +38,8 @@ var telegramTokenPattern = regexp.MustCompile(`^[0-9]{5,15}:[A-Za-z0-9_-]{30,64}
 func migrateTelegram(db *sql.DB) error {
 	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS telegram_link(id INTEGER PRIMARY KEY CHECK(id=1),sealed_token BLOB NOT NULL,bot_username TEXT NOT NULL,
  pairing_code TEXT NOT NULL DEFAULT '',pairing_expires TEXT NOT NULL DEFAULT '',user_id INTEGER NOT NULL DEFAULT 0,chat_id INTEGER NOT NULL DEFAULT 0,
- user_name TEXT NOT NULL DEFAULT '',update_offset INTEGER NOT NULL DEFAULT 0,reply_after INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);
-CREATE TABLE IF NOT EXISTS telegram_inbound(message_id TEXT PRIMARY KEY,update_id INTEGER NOT NULL UNIQUE,
+ user_name TEXT NOT NULL DEFAULT '',pairing_misses INTEGER NOT NULL DEFAULT 0,update_offset INTEGER NOT NULL DEFAULT 0,reply_after INTEGER NOT NULL DEFAULT 0,created_at TEXT NOT NULL);
+CREATE TABLE IF NOT EXISTS telegram_inbound(message_id TEXT PRIMARY KEY,update_id INTEGER NOT NULL,
  FOREIGN KEY(message_id) REFERENCES messages(id) ON DELETE CASCADE);`)
 	return err
 }
@@ -139,10 +139,14 @@ func (s *Store) telegramState() telegramState {
 	return st
 }
 
+// pairingCode is 128 random bits, sent as the deep link t.me/<bot>?start=<code>; guessing it is not practical.
 func pairingCode() string {
-	n, _ := rand.Int(rand.Reader, big.NewInt(900000))
-	return strconv.FormatInt(n.Int64()+100000, 10)
+	b := make([]byte, 16)
+	_, _ = rand.Read(b)
+	return base64.RawURLEncoding.EncodeToString(b)
 }
+
+const telegramMaxPairingMisses = 5
 
 // linkTelegram checks the token with getMe, seals it and starts pairing.
 func (s *Server) linkTelegram(ctx context.Context, token string) (telegramState, error) {
@@ -165,10 +169,11 @@ func (s *Server) linkTelegram(ctx context.Context, token string) (telegramState,
 	}
 	expires := stampTime(time.Now().Add(telegramPairingTTL))
 	if _, err = s.store.db.Exec(`INSERT INTO telegram_link(id,sealed_token,bot_username,pairing_code,pairing_expires,created_at) VALUES(1,?,?,?,?,?)
-		ON CONFLICT(id) DO UPDATE SET sealed_token=excluded.sealed_token,bot_username=excluded.bot_username,pairing_code=excluded.pairing_code,pairing_expires=excluded.pairing_expires,
+		ON CONFLICT(id) DO UPDATE SET sealed_token=excluded.sealed_token,bot_username=excluded.bot_username,pairing_code=excluded.pairing_code,pairing_expires=excluded.pairing_expires,pairing_misses=0,
 		user_id=0,chat_id=0,user_name='',update_offset=0,reply_after=0`, sealed, me.Username, pairingCode(), expires, now()); err != nil {
 		return telegramState{}, err
 	}
+	s.stopTelegram()
 	s.startTelegram()
 	return s.store.telegramState(), nil
 }
@@ -231,6 +236,12 @@ func (s *Server) telegramHandle(ctx context.Context, token string, u telegramUpd
 	if userID == 0 {
 		// Pairing: only "/start <code>" with the current, unexpired code binds a sender.
 		fields := strings.Fields(m.Text)
+		if len(fields) == 2 && fields[0] == "/start" && code != "" && fields[1] != code {
+			// A wrong code: after a few, the code is withdrawn and a new one must be made in Tofi.
+			_, _ = s.store.db.Exec(`UPDATE telegram_link SET pairing_misses=pairing_misses+1 WHERE id=1`)
+			_, _ = s.store.db.Exec(`UPDATE telegram_link SET pairing_code='',pairing_expires='' WHERE id=1 AND pairing_misses>=?`, telegramMaxPairingMisses)
+			return
+		}
 		if len(fields) == 2 && fields[0] == "/start" && code != "" && fields[1] == code && time.Now().Before(parseAttentionTime(expires)) {
 			name = m.From.Username
 			if name == "" {
@@ -255,7 +266,7 @@ func (s *Server) telegramHandle(ctx context.Context, token string, u telegramUpd
 	if len([]rune(text)) > 32000 {
 		text = string([]rune(text)[:32000])
 	}
-	msg, runs, _, dup, err := s.store.addUserRunsSteeringOrigin(conv.ID, text, "telegram-"+strconv.FormatInt(u.UpdateID, 10), []runSpec{{BotID: conv.BotID, Model: s.botModel(conv.BotID)}}, nil, "")
+	msg, runs, _, dup, err := s.store.addUserRunsSteeringOrigin(conv.ID, text, "telegram-"+s.telegramBotKey()+"-"+strconv.FormatInt(u.UpdateID, 10), []runSpec{{BotID: conv.BotID, Model: s.botModel(conv.BotID)}}, nil, "")
 	if err != nil || dup {
 		return
 	}
@@ -267,6 +278,13 @@ func (s *Server) telegramHandle(ctx context.Context, token string, u telegramUpd
 	if len(runs) == 0 {
 		s.startConversationWorker(conv.ID)
 	}
+}
+
+// telegramBotKey names the linked Telegram bot, so update ids of a relinked bot never collide with older ones.
+func (s *Server) telegramBotKey() string {
+	var name string
+	_ = s.store.db.QueryRow(`SELECT bot_username FROM telegram_link WHERE id=1`).Scan(&name)
+	return name
 }
 
 func (s *Server) botModel(botID string) string {
@@ -298,7 +316,7 @@ func (s *Server) telegramReplies(ctx context.Context) {
 		return
 	}
 	rows, err := s.store.db.Query(`SELECT m.seq,m.content FROM messages m JOIN runs r ON r.id=m.run_id JOIN telegram_inbound t ON t.message_id=r.trigger_message_id
-		WHERE m.role='assistant' AND m.kind IN ('','message') AND m.seq>? AND trim(m.content)<>'' AND r.status IN ('completed','done','failed','interrupted','cancelled','waiting')
+		WHERE m.conversation_id=r.conversation_id AND m.role='assistant' AND m.kind IN ('','message') AND m.seq>? AND trim(m.content)<>'' AND r.status IN ('completed','done','failed','interrupted','cancelled','waiting')
 		ORDER BY m.seq LIMIT 20`, after)
 	if err != nil {
 		return
@@ -369,6 +387,13 @@ func (s *Server) startTelegram() {
 		for ctx.Err() == nil {
 			err := s.telegramPoll(ctx)
 			if errors.Is(err, errTelegramNotLinked) || errors.Is(err, errTelegramToken) {
+				// Gone or rejected: clear the runtime so a new link can start it again.
+				cancel()
+				s.telegram.mu.Lock()
+				if s.telegram.done == done {
+					s.telegram.cancel, s.telegram.done = nil, nil
+				}
+				s.telegram.mu.Unlock()
 				return
 			}
 			if err != nil {
@@ -429,7 +454,7 @@ func (s *Server) routeTelegram(w http.ResponseWriter, r *http.Request, path stri
 			writeJSON(w, 200, state)
 		}
 	case path == "telegram/pairing" && r.Method == http.MethodPost:
-		res, err := s.store.db.Exec(`UPDATE telegram_link SET pairing_code=?,pairing_expires=?,user_id=0,chat_id=0,user_name='' WHERE id=1`, pairingCode(), stampTime(time.Now().Add(telegramPairingTTL)))
+		res, err := s.store.db.Exec(`UPDATE telegram_link SET pairing_code=?,pairing_expires=?,pairing_misses=0,user_id=0,chat_id=0,user_name='' WHERE id=1`, pairingCode(), stampTime(time.Now().Add(telegramPairingTTL)))
 		if n, _ := res.RowsAffected(); err != nil || n == 0 {
 			writeErr(w, 409, "telegram_not_linked", "no Telegram bot is linked")
 			return true

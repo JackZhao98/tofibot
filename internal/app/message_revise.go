@@ -77,17 +77,44 @@ func latestExchangeTx(tx *sql.Tx, conv string) (msgID string, seq int64, runs []
 	} else if err != nil {
 		return
 	}
-	rows, qerr := tx.Query(`SELECT id,status FROM runs WHERE conversation_id=? AND trigger_message_id=?`, conv, msgID)
-	if qerr != nil {
-		err = qerr
+	// The family: runs this message triggered, runs whose messages sit in the exchange (bot-to-bot turns), and every
+	// descendant of those through parent_run_id.
+	family := map[string]bool{}
+	queue := []string{}
+	add := func(q string, args ...any) error {
+		rows, qerr := tx.Query(q, args...)
+		if qerr != nil {
+			return qerr
+		}
+		defer rows.Close()
+		for rows.Next() {
+			var id string
+			if e := rows.Scan(&id); e != nil {
+				return e
+			}
+			if !family[id] {
+				family[id] = true
+				queue = append(queue, id)
+			}
+		}
+		return rows.Err()
+	}
+	if err = add(`SELECT id FROM runs WHERE conversation_id=? AND trigger_message_id=?`, conv, msgID); err != nil {
 		return
 	}
-	active := false
-	for rows.Next() {
-		var id, status string
-		if err = rows.Scan(&id, &status); err != nil {
-			rows.Close()
+	if err = add(`SELECT DISTINCT run_id FROM messages WHERE conversation_id=? AND seq>=? AND run_id IS NOT NULL AND run_id<>''`, conv, seq); err != nil {
+		return
+	}
+	for i := 0; i < len(queue); i++ {
+		if err = add(`SELECT id FROM runs WHERE parent_run_id=?`, queue[i]); err != nil {
 			return
+		}
+	}
+	active := false
+	for _, id := range queue {
+		var status string
+		if e := tx.QueryRow(`SELECT status FROM runs WHERE id=?`, id).Scan(&status); e != nil {
+			continue
 		}
 		switch status {
 		case "completed", "done", "failed", "interrupted", "cancelled":
@@ -95,10 +122,6 @@ func latestExchangeTx(tx *sql.Tx, conv string) (msgID string, seq int64, runs []
 			active = true
 		}
 		runs = append(runs, id)
-	}
-	rows.Close()
-	if err = rows.Err(); err != nil {
-		return
 	}
 	if active {
 		err = errReviseRunActive
@@ -126,7 +149,7 @@ func familyEffectsTx(tx *sql.Tx, conv string, runs []string) error {
 		}
 		rows.Close()
 		var n int
-		if err = tx.QueryRow(`SELECT (SELECT COUNT(*) FROM memories WHERE source_run_id=?)+(SELECT COUNT(*) FROM runs WHERE parent_run_id=? AND conversation_id<>?)`, run, run, conv).Scan(&n); err != nil {
+		if err = tx.QueryRow(`SELECT (SELECT COUNT(*) FROM memories WHERE source_run_id=?)+(SELECT COUNT(*) FROM runs WHERE id=? AND conversation_id<>?)`, run, run, conv).Scan(&n); err != nil {
 			return err
 		}
 		if n > 0 {
@@ -392,10 +415,13 @@ func (s *Server) routeRevise(w http.ResponseWriter, r *http.Request, c Conversat
 			return true
 		}
 		var in struct {
-			Content string `json:"content"`
+			Content         string `json:"content"`
+			ClientMessageID string `json:"client_message_id"`
+			Mode            string `json:"mode"`
 		}
-		if json.Unmarshal(body, &in) != nil || strings.TrimSpace(in.Content) == "" {
-			writeErr(w, 400, "empty_message", "content required")
+		// Check what the send path would reject before anything moves.
+		if json.Unmarshal(body, &in) != nil || strings.TrimSpace(in.Content) == "" || in.ClientMessageID == "" || !validMessageMode(in.Mode) {
+			writeErr(w, 400, "invalid_request", "content and client_message_id are required")
 			return true
 		}
 		revision, err := s.store.beginEdit(c.ID, mid)
@@ -411,6 +437,9 @@ func (s *Server) routeRevise(w http.ResponseWriter, r *http.Request, c Conversat
 		s.postMessage(rec, r2, c)
 		if id := rec.messageID(); id != "" {
 			s.store.finishEdit(revision, id)
+		} else {
+			// The send was refused: the edited exchange comes back as it was.
+			s.store.restoreRevision(c.ID, revision)
 		}
 	default:
 		return false
@@ -437,4 +466,24 @@ func (c *captureWriter) messageID() string {
 	}
 	_ = json.Unmarshal(c.buf, &out)
 	return out.Message.ID
+}
+
+// restoreRevision moves a revision's rows back into messages (an edit whose new message was refused).
+func (s *Store) restoreRevision(conv, revision string) {
+	tx, err := s.db.Begin()
+	if err != nil {
+		return
+	}
+	defer tx.Rollback()
+	if _, err = tx.Exec(`INSERT OR IGNORE INTO messages(id,conversation_id,seq,role,kind,sender_bot_id,run_id,content,created_at)
+		SELECT id,conversation_id,seq,role,kind,sender_bot_id,run_id,content,created_at FROM superseded_messages WHERE conversation_id=? AND revision_id=?`, conv, revision); err != nil {
+		return
+	}
+	if _, err = tx.Exec(`DELETE FROM superseded_messages WHERE conversation_id=? AND revision_id=?`, conv, revision); err != nil {
+		return
+	}
+	if err = insertEventTx(tx, conv, "revision", map[string]any{"conversation_id": conv, "restored": revision}, now()); err != nil {
+		return
+	}
+	_ = tx.Commit()
 }

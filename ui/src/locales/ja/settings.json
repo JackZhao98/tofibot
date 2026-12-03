@@ -1809,7 +1809,8 @@
     "telegram_repair": "再ペアリング",
     "telegram_unlink": "接続解除",
     "telegram_token_rejected": "Telegram がこのトークンを受け付けませんでした",
-    "telegram_unreachable": "Telegram に接続できません"
+    "telegram_unreachable": "Telegram に接続できません",
+    "telegram_open": "Telegram で開く"
   },
   "approval": {
     "label": "このアカウントの承認モード",

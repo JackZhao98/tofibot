@@ -231,7 +231,7 @@ function TelegramSetting() {
       <Button variant="primary" size="sm" busy={busy} disabled={busy || !token.trim()} onClick={() => void act(async () => { await request("/api/telegram", {method: "PUT", body: JSON.stringify({token})}); setToken(""); })}>{t("settings:chats.telegram_link")}</Button>
     </SettingsRow>}
     {state?.linked && !state.paired && state.pairing_code && <SettingsRow label={`@${state.bot_username}`} data-setting="telegram-pairing">
-      <code>/start {state.pairing_code}</code>
+      <a className="tb-btn tb-btn--primary tb-btn--sm" href={`https://t.me/${encodeURIComponent(state.bot_username ?? "")}?start=${encodeURIComponent(state.pairing_code)}`} target="_blank" rel="noreferrer noopener">{t("settings:chats.telegram_open")}</a>
     </SettingsRow>}
     {state?.linked && <SettingsRow label={state.paired ? (state.user_name ?? "") : `@${state.bot_username}`} data-setting="telegram-linked">
       {state.paired && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act(() => request("/api/telegram/pairing", {method: "POST"}))}>{t("settings:chats.telegram_repair")}</Button>}
