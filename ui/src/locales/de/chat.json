@@ -1006,5 +1006,14 @@
     "reason_not_direct_chat": "Nur in Direktchats",
     "reason_nothing_to_revise": "Nichts zu wiederholen",
     "reason_unavailable": "Nicht verfügbar"
+  },
+  "canvas": {
+    "edit": "Bearbeiten",
+    "save": "Als neue Version speichern",
+    "cancel": "Abbrechen",
+    "revise": "Vom Bot überarbeiten lassen",
+    "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+    "saved_message": "Ich habe {{name}} bearbeitet.",
+    "revise_prompt": "Überarbeite diese Stelle in {{name}}:"
   }
 }

@@ -979,5 +979,14 @@
     "reason_not_direct_chat": "僅限私訊",
     "reason_nothing_to_revise": "沒有可重做的內容",
     "reason_unavailable": "無法使用"
+  },
+  "canvas": {
+    "edit": "編輯",
+    "save": "另存為新版本",
+    "cancel": "取消",
+    "revise": "請 Bot 改寫",
+    "failed": "儲存失敗，請重試",
+    "saved_message": "我編輯了 {{name}}。",
+    "revise_prompt": "請改寫 {{name}} 中的這段："
   }
 }

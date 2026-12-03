@@ -1033,5 +1033,14 @@
     "reason_not_direct_chat": "Discussions directes uniquement",
     "reason_nothing_to_revise": "Rien à refaire",
     "reason_unavailable": "Indisponible"
+  },
+  "canvas": {
+    "edit": "Modifier",
+    "save": "Enregistrer comme nouvelle version",
+    "cancel": "Annuler",
+    "revise": "Faire réviser par le Bot",
+    "failed": "Échec de l'enregistrement. Réessayez.",
+    "saved_message": "J'ai modifié {{name}}.",
+    "revise_prompt": "Révise ce passage de {{name}} :"
   }
 }

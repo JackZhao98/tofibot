@@ -1006,5 +1006,14 @@
     "reason_not_direct_chat": "Direct chats only",
     "reason_nothing_to_revise": "Nothing to redo",
     "reason_unavailable": "Not available"
+  },
+  "canvas": {
+    "edit": "Edit",
+    "save": "Save as new version",
+    "cancel": "Cancel",
+    "revise": "Revise with Bot",
+    "failed": "Couldn't save. Try again.",
+    "saved_message": "I edited {{name}}.",
+    "revise_prompt": "Revise this passage of {{name}}:"
   }
 }

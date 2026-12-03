@@ -979,5 +979,14 @@
     "reason_not_direct_chat": "개인 채팅만 가능",
     "reason_nothing_to_revise": "다시 할 내용이 없음",
     "reason_unavailable": "사용할 수 없음"
+  },
+  "canvas": {
+    "edit": "편집",
+    "save": "새 버전으로 저장",
+    "cancel": "취소",
+    "revise": "봇에게 다시 쓰기 요청",
+    "failed": "저장하지 못했습니다. 다시 시도하세요",
+    "saved_message": "{{name}}을(를) 편집했습니다.",
+    "revise_prompt": "{{name}}의 이 부분을 다시 써 주세요:"
   }
 }

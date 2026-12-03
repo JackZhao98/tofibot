@@ -979,5 +979,14 @@
     "reason_not_direct_chat": "仅限私聊",
     "reason_nothing_to_revise": "没有可重做的内容",
     "reason_unavailable": "不可用"
+  },
+  "canvas": {
+    "edit": "编辑",
+    "save": "另存为新版本",
+    "cancel": "取消",
+    "revise": "让 Bot 改写",
+    "failed": "保存失败，请重试",
+    "saved_message": "我编辑了 {{name}}。",
+    "revise_prompt": "请改写 {{name}} 中的这段："
   }
 }

@@ -629,6 +629,17 @@ export function Workspace() {
   useEffect(() => { setNarrowSidebarOpen(false); }, [activeId]);
   // The Mac app's main process notifies; it needs to know which conversation is in view. A browser ignores this.
   useEffect(() => { attentionNotifier.setView(activeId ?? null); }, [attentionNotifier, activeId]);
+  // Canvas (CanvasEditor.tsx) hands a passage to the composer of its conversation.
+  useEffect(() => {
+    const fill = (event: Event) => {
+      const { conversationId, text } = (event as CustomEvent<{ conversationId: string; text: string }>).detail;
+      selectConversation(conversationId); setMobileList(false);
+      updateComposerDraft(conversationId, draft => ({ ...draft, content: draft.content.trim() ? `${text}${draft.content}` : text }));
+      requestAnimationFrame(() => { const box = document.querySelector<HTMLTextAreaElement>(".composer textarea"); box?.focus(); box?.setSelectionRange(box.value.length, box.value.length); });
+    };
+    window.addEventListener("tofi:compose", fill);
+    return () => window.removeEventListener("tofi:compose", fill);
+  });
   const reportPushView = (conversationId: string | null) => { if ("serviceWorker" in navigator) navigator.serviceWorker.controller?.postMessage({ type: "view", conversationId }); };
   // Web Push (webPush.ts): the service worker skips a push for the conversation a focused tab shows, words items in the
   // account language, and hands a click back to this page.
