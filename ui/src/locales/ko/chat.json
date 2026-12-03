@@ -961,5 +961,20 @@
       "shared": "Bot 간 공유",
       "group": "이 그룹만"
     }
+  },
+  "revise": {
+    "edit": "편집",
+    "regenerate": "다시 생성",
+    "send": "보내기",
+    "cancel": "취소",
+    "edited": "편집됨",
+    "regenerated": "다시 생성됨",
+    "failed": "실패했습니다. 다시 시도하세요",
+    "reason_has_effects": "이번 턴은 채팅 밖에서 작업했으므로 새 메시지를 보내세요",
+    "reason_run_active": "작업 중",
+    "reason_not_latest": "최신 메시지만 가능",
+    "reason_not_direct_chat": "개인 채팅만 가능",
+    "reason_nothing_to_revise": "다시 할 내용이 없음",
+    "reason_unavailable": "사용할 수 없음"
   }
 }

@@ -963,6 +963,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 	if err := migrateWebPush(s.db); err != nil {
 		return err
 	}
+	if err := migrateMessageRevise(s.db); err != nil {
+		return err
+	}
 	if err := migrateAttention(s.db); err != nil {
 		return err
 	}
@@ -3954,6 +3957,9 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 			s.putMessageReaction(w, r, c, parts[1])
 			return
 		}
+	}
+	if s.routeRevise(w, r, c) {
+		return
 	}
 	if mid, action, ok := queuedMessageAction(r.URL.Path, id); ok {
 		s.routeQueuedMessage(w, r, c, mid, action)

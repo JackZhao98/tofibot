@@ -7,7 +7,7 @@ import { precedingBlockBotIds, previousRenderedIndex } from "../messageTimeline"
 import { DelayedFeedback } from "../DelayedFeedback";
 import { isDesktop } from "../desktop";
 import { dateInTimezone } from "../timezone";
-import { GreetingSetup, QuestionCard, PlanDock } from "../lazyPanels";
+import { GreetingSetup, QuestionCard, PlanDock, ReviseStrip } from "../lazyPanels";
 import { TofiIcon as Icon } from "../icons";
 import { Suspense, useEffect, useState } from "react";
 import { type AvatarMotion } from "../BotAvatar";
@@ -297,6 +297,13 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
                       };
                       return <MessageRow key={blockKey(message)} model={model} h={rowHandlers} stream={draftStream} />;
                     })}
+                  {active.kind === "dm" && !active.archived && loadedId === active.id && (() => {
+                    // Edit and resend, regenerate: only the newest exchange, once its runs have ended (ReviseStrip.tsx).
+                    const lastUser = [...messages].reverse().find(item => item.role === "user" && !item.local);
+                    const settled = !runs.some(run => run.conversation_id === active.id && (run.status === "queued" || run.status === "running" || run.status === "waiting"));
+                    const last = messages.at(-1);
+                    return lastUser ? <Suspense fallback={null}><ReviseStrip conversationId={active.id} lastUser={lastUser} settled={settled} version={`${last?.id ?? ""}:${runs.filter(run => run.conversation_id === active.id).map(run => run.status).join(",")}`} /></Suspense> : null;
+                  })()}
                   {greeting.stage === "typing" && activeBot && <CompactLiveLine key={`greeting-${greeting.shown}`} label={`${t("live.thinking")}…`} botId={activeBot.id} botName={activeBot.name} at={activeBot.created_at} showName={false} ariaLabel={t("live.status_label", { name: activeBot.name })} />}
                   {active.kind === "dm" && !active.archived && activeBot && !activeBot.archived && loadedId === active.id && !loadingMessages && !snapshotError && greeting.stage === "done" && messages.every(message => message.role !== "user") && <Suspense fallback={null}>{activeBot.onboarding_pending
                     ? <HandoverChips botId={activeBot.id} onPick={message => { updateComposerDraft(active.id, draft => ({ ...draft, content: message })); focusComposerEnd(message); }} />
