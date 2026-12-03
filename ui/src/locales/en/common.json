@@ -4,7 +4,8 @@
     "usage": "Usage",
     "connection": "Models and providers",
     "archived": "Archived conversations",
-    "artifacts": "Artifacts"
+    "artifacts": "Artifacts",
+    "memory": "Memory"
   },
   "language": {
     "label": "Language",

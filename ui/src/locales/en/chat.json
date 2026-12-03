@@ -274,7 +274,6 @@
     "note_group_no_computer": "This can't be undone in the app."
   },
   "delivery": {
-    "queued": "Queued, read at next step",
     "read": "Read"
   },
   "detail": {
@@ -954,5 +953,40 @@
     },
     "next_title": "Next",
     "facts_label": "Key facts"
+  },
+  "queued": {
+    "stamp": "Queued",
+    "edit": "Edit",
+    "cancel": "Cancel",
+    "send_now": "Send now",
+    "send_now_aria": "Send now: {{excerpt}}",
+    "sending": "Sending",
+    "actions_label": "Queued message actions",
+    "send_now_failed": "Couldn't send now",
+    "already_read": "Already read",
+    "not_sent": "Not sent",
+    "restore": "Restore",
+    "stopped": "Stopped",
+    "partial_kept": "Partial reply kept",
+    "withdraw_failed": "Couldn't take the message back"
+  },
+  "memoryMarker": {
+    "saved": "Remembered: {{title}}",
+    "undone": "Undone. {{title}} was removed.",
+    "removed": "{{title}} was removed.",
+    "changed": "{{title}} has changed since.",
+    "open": "Open",
+    "open_aria": "Open {{title}} in Memory",
+    "undo": "Undo",
+    "undo_aria": "Undo: {{title}}",
+    "retry": "Try again",
+    "undo_failed": "Couldn't undo.",
+    "many_one": "Remembered {{count}} thing",
+    "many_other": "Remembered {{count}} things",
+    "scope": {
+      "bot": "This Bot only",
+      "shared": "Shared across Bots",
+      "group": "This group only"
+    }
   }
 }

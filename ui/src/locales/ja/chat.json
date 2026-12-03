@@ -270,7 +270,6 @@
     "note_group_no_computer": "アプリ内では元に戻せません。"
   },
   "delivery": {
-    "queued": "待機中、次のステップで読み取り",
     "read": "既読"
   },
   "detail": {
@@ -928,5 +927,39 @@
     },
     "next_title": "次の一手",
     "facts_label": "主な数値"
+  },
+  "queued": {
+    "stamp": "待機中",
+    "edit": "編集",
+    "cancel": "取り消し",
+    "send_now": "今すぐ送信",
+    "send_now_aria": "今すぐ送信: {{excerpt}}",
+    "sending": "送信中",
+    "actions_label": "待機中メッセージの操作",
+    "send_now_failed": "今すぐ送信できませんでした",
+    "already_read": "すでに読み取られました",
+    "not_sent": "未送信",
+    "restore": "復元",
+    "stopped": "停止しました",
+    "partial_kept": "途中までの返信を保持しました",
+    "withdraw_failed": "メッセージを取り戻せませんでした"
+  },
+  "memoryMarker": {
+    "saved": "記憶しました：{{title}}",
+    "undone": "元に戻しました。{{title}} を削除しました。",
+    "removed": "{{title}} は削除されました。",
+    "changed": "{{title}} はその後変更されました。",
+    "open": "開く",
+    "open_aria": "メモリで {{title}} を開く",
+    "undo": "元に戻す",
+    "undo_aria": "元に戻す：{{title}}",
+    "retry": "再試行",
+    "undo_failed": "元に戻せませんでした。",
+    "many_other": "{{count}} 件を記憶しました",
+    "scope": {
+      "bot": "このBotのみ",
+      "shared": "Bot間で共有",
+      "group": "このグループのみ"
+    }
   }
 }

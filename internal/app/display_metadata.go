@@ -25,6 +25,9 @@ type MemoryPatch struct {
 	Description *string       `json:"description"`
 	Content     *string       `json:"content"`
 	Expected    *EditBaseline `json:"expected,omitempty"`
+	// Scope moves a memory between "bot" and "shared"; the Bot's own tools
+	// never set it.
+	Scope *string `json:"scope,omitempty"`
 }
 
 // Opt-in field comparisons protect edit sessions without conflicting with

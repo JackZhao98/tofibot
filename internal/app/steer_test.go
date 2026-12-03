@@ -465,3 +465,72 @@ func TestInterruptStepEndpoint(t *testing.T) {
 	}
 	end()
 }
+
+// A message dropped by Stop all is told to open clients and listed as not sent
+// in history, so it never shows as queued forever.
+func TestStopAllMarksDroppedMessagesAndTellsClients(t *testing.T) {
+	s, c, old := steerFixture(t, false)
+	if ok, err := s.store.SetRunStatus(old.ID, "running", ""); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	m, _, _ := sendWhileWorking(t, s, c, old, "Never mind.", "never-mind-2")
+	if err := s.store.CancelRunTree(old.ID); err != nil {
+		t.Fatal(err)
+	}
+	msgs, _, _ := s.store.Messages(c.ID, 0, 20)
+	if got := msgs[len(msgs)-1]; got.ID != m.ID || got.Delivery != "dropped" {
+		t.Fatalf("delivery=%q", got.Delivery)
+	}
+	var n int
+	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM events WHERE type='inbox' AND data LIKE '%"dropped"%'`).Scan(&n); err != nil || n != 1 {
+		t.Fatalf("dropped events=%d %v", n, err)
+	}
+}
+
+func TestWithdrawQueuedMessageDeletesItAndRefusesOnceRead(t *testing.T) {
+	s, c, old := steerFixture(t, false)
+	if ok, err := s.store.SetRunStatus(old.ID, "running", ""); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	m, _, _ := sendWhileWorking(t, s, c, old, "Take this back.", "take-back")
+	post := func(id, action string) (int, string) {
+		w := httptest.NewRecorder()
+		r := httptest.NewRequest(http.MethodPost, "/api/conversations/"+c.ID+"/messages/"+id+"/"+action, nil)
+		s.routeQueuedMessage(w, r, c, id, action)
+		return w.Code, w.Body.String()
+	}
+	if code, body := post(m.ID, "steer"); code != 200 || !strings.Contains(body, `"interrupted":false`) {
+		t.Fatalf("steer: %d %s", code, body)
+	}
+	if code, body := post(m.ID, "withdraw"); code != 200 || !strings.Contains(body, "Take this back.") {
+		t.Fatalf("withdraw: %d %s", code, body)
+	}
+	if msgs, _, _ := s.store.Messages(c.ID, 0, 20); len(msgs) != 0 && msgs[len(msgs)-1].ID == m.ID {
+		t.Fatal("the withdrawn message is still in the timeline")
+	}
+	if code, body := post(m.ID, "withdraw"); code != 409 {
+		t.Fatalf("second withdraw: %d %s", code, body)
+	}
+	m2, _, _ := sendWhileWorking(t, s, c, old, "Read me.", "read-me")
+	if rows, err := s.store.drainInboxForRun(old, maxInjectionsPerRun); err != nil || len(rows) == 0 {
+		t.Fatalf("drain: %v %v", rows, err)
+	}
+	if code, body := post(m2.ID, "withdraw"); code != 409 || !strings.Contains(body, "already_read") {
+		t.Fatalf("after read: %d %s", code, body)
+	}
+}
+
+func TestRestoreTakesBackAMessageStopAllDropped(t *testing.T) {
+	s, c, old := steerFixture(t, false)
+	if ok, err := s.store.SetRunStatus(old.ID, "running", ""); err != nil || !ok {
+		t.Fatal(ok, err)
+	}
+	m, _, _ := sendWhileWorking(t, s, c, old, "Try again later.", "try-later")
+	if err := s.store.CancelRunTree(old.ID); err != nil {
+		t.Fatal(err)
+	}
+	text, err := s.store.WithdrawQueuedMessage(c.ID, m.ID)
+	if err != nil || text != "Try again later." {
+		t.Fatalf("restore: %q %v", text, err)
+	}
+}

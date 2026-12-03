@@ -278,7 +278,6 @@
     "note_group_no_computer": "Impossible à annuler dans l'app."
   },
   "delivery": {
-    "queued": "En attente, lu à la prochaine étape",
     "read": "Lu"
   },
   "detail": {
@@ -980,5 +979,41 @@
     },
     "next_title": "Ensuite",
     "facts_label": "Chiffres clés"
+  },
+  "queued": {
+    "stamp": "En attente",
+    "edit": "Modifier",
+    "cancel": "Retirer",
+    "send_now": "Envoyer maintenant",
+    "send_now_aria": "Envoyer maintenant : {{excerpt}}",
+    "sending": "Envoi",
+    "actions_label": "Actions du message en attente",
+    "send_now_failed": "Envoi immédiat impossible",
+    "already_read": "Déjà lu",
+    "not_sent": "Non envoyé",
+    "restore": "Restaurer",
+    "stopped": "Arrêté",
+    "partial_kept": "Réponse partielle conservée",
+    "withdraw_failed": "Impossible de retirer le message"
+  },
+  "memoryMarker": {
+    "saved": "Mémorisé : {{title}}",
+    "undone": "Annulé. {{title}} a été retiré.",
+    "removed": "{{title}} a été retiré.",
+    "changed": "{{title}} a été modifié depuis.",
+    "open": "Ouvrir",
+    "open_aria": "Ouvrir {{title}} dans la mémoire",
+    "undo": "Annuler",
+    "undo_aria": "Annuler : {{title}}",
+    "retry": "Réessayer",
+    "undo_failed": "Annulation impossible.",
+    "many_one": "{{count}} chose mémorisée",
+    "many_many": "{{count}} choses mémorisées",
+    "many_other": "{{count}} choses mémorisées",
+    "scope": {
+      "bot": "Ce Bot uniquement",
+      "shared": "Partagé entre les Bots",
+      "group": "Ce groupe uniquement"
+    }
   }
 }

@@ -9,7 +9,7 @@ import type { OwnerSession } from "./ownerAuthApi";
 import { Note } from "./ds/Notice/Notice";
 
 /** The sidebar account menu body; kept out of the entry chunk. */
-export function AccountMenu({ setOpen, name, trigger, session, logout, onSettings, onUsage, onArtifacts }: { setOpen: (open: boolean) => void; name: string; trigger: RefObject<HTMLButtonElement | null>; session: OwnerSession | null; logout: () => Promise<void>; onSettings: () => void; onUsage: () => void; onArtifacts: () => void; }) {
+export function AccountMenu({ setOpen, name, trigger, session, logout, onSettings, onUsage, onArtifacts, onMemory }: { setOpen: (open: boolean) => void; name: string; trigger: RefObject<HTMLButtonElement | null>; session: OwnerSession | null; logout: () => Promise<void>; onSettings: () => void; onUsage: () => void; onArtifacts: () => void; onMemory: () => void; }) {
   const appearance = useAppearance();
   const { preference: language } = useLanguage();
   const browserLanguage = matchLanguage(typeof navigator === "undefined" ? [] : navigator.languages ?? [navigator.language]) ?? "en";
@@ -23,6 +23,7 @@ export function AccountMenu({ setOpen, name, trigger, session, logout, onSetting
       <button onClick={() => navigate(onSettings)}><TofiIcon name="settings" size={16}/>{t("common:nav.settings")}</button>
       <button onClick={() => navigate(onUsage)}><TofiIcon name="activity" size={16}/>{t("common:nav.usage")}</button>
       <button onClick={() => navigate(onArtifacts)}><TofiIcon name="folder" size={16}/>{t("common:nav.artifacts")}</button>
+      <button onClick={() => navigate(onMemory)}><TofiIcon name="memory" size={16}/>{t("common:nav.memory")}</button>
       <OverlaySubmenu label={t("common:language.label")} icon={<TofiIcon name="globe" size={16}/>} className="sidebar-account-menu sidebar-account-submenu">
         {languageChoices(browserLanguage).map(choice => <button key={choice.value} role="menuitemradio" lang={choice.lang} aria-checked={selectedLanguageChoice(language, browserLanguage) === choice.value} data-keep-open="" onClick={() => pickLanguage(choice.value)}>{choice.label}{choice.tag && <span className="menu-default-tag">{t("settings:language.default")}</span>}</button>)}
       </OverlaySubmenu>

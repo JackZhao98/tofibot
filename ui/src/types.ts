@@ -159,8 +159,8 @@ export interface Message {
   run_id?: string;
   /** The sender's retry identity, present on a person's own messages. The server echoes it so an optimistic copy can be matched. */
   client_message_id?: string;
-  /** A person's message sent while the addressed Bot was working: "queued" until the run reads it at its next step, then "read". Absent for ordinary messages. */
-  delivery?: "queued" | "read";
+  /** A person's message sent while the addressed Bot was working: "queued" until the run reads it at its next step, then "read"; "dropped" when the run ended (Stop all) without reading it. "sending_now" is client only. Absent for ordinary messages. */
+  delivery?: "queued" | "sending_now" | "read" | "dropped";
   /** The part (a task with a parent) this message of its holder belongs to; the timeline folds it under the parent's card. */
   task_id?: string;
   /** Client only: this message has not been stored by the server (yet). It never comes from the API. */
@@ -456,6 +456,9 @@ export interface RunPlan {
 
 export interface MemoryInput { title: string; description: string; content: string; }
 export type ContentPatch = Partial<MemoryInput> & { expected?: Partial<MemoryInput> };
+/** How far a memory reaches: this Bot only, every Bot, or the group it was written in. */
+export type MemoryScope = "bot" | "shared" | "group";
+export type MemoryPatch = ContentPatch & { scope?: "bot" | "shared" };
 /** PATCH /api/schedules/{id}: content fields plus optional timing, with the timing it was opened against. */
 export type SchedulePatchInput = ContentPatch & {
   kind?: ScheduleKind; run_at?: string; interval_seconds?: number; daily_time?: string; weekdays?: Weekday[]; timezone?: string;
@@ -472,6 +475,20 @@ export interface Memory {
   revision: number;
   created_at: string;
   updated_at: string;
+  scope: MemoryScope;
+  /** The turn that caused a Bot's save; absent for what the person typed. */
+  source_message_id?: string;
+  source_run_id?: string;
+}
+
+/** One row of GET /api/memories: the memory plus whose it is and where it came from. */
+export interface MemoryEntry extends Memory {
+  bot_name?: string;
+  conversation_name?: string;
+  conversation_kind?: "dm" | "group";
+  origin: "user" | "bot_stated" | "bot_inferred";
+  source_excerpt?: string;
+  source_at?: string;
 }
 
 /** GET /api/computer/capabilities, and `computer` in GET /api/config. */

@@ -46,7 +46,36 @@
       "bot": "この Bot が保存したメモリーがここに表示されます。"
     },
     "cat_name": "もち",
-    "add": "記憶を追加"
+    "add": "記憶を追加",
+    "page": {
+      "loading": "メモリを読み込み中…",
+      "load_error": "メモリを読み込めませんでした",
+      "retry": "再試行",
+      "empty_title": "まだ何も覚えていません",
+      "no_match": "一致するメモリはありません。",
+      "clear": "絞り込みを解除",
+      "filter": "範囲で絞り込む",
+      "count_other": "{{count}} 件のメモリ",
+      "unnamed": "名称未設定",
+      "change_scope": "範囲を変更",
+      "scope_error": "範囲を変更できませんでした",
+      "delete_question": "「{{title}}」を削除しますか？Botはこれを覚えていなくなります。",
+      "all_link": "すべてのBotのメモリを見る"
+    },
+    "scope": {
+      "all": "すべての範囲",
+      "bot": "このBotのみ",
+      "shared": "Bot間で共有",
+      "group": "このグループのみ"
+    },
+    "origin": {
+      "user": "あなたが書いたもの",
+      "bot": "{{bot}} が保存"
+    },
+    "source": {
+      "link": "会話から",
+      "gone": "元の会話は利用できません"
+    }
   },
   "apiError": {
     "archive_busy": "まだ終わっていないタスクがあります。終わるまで待つか、停止してから復元してください。",

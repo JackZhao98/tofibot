@@ -1,0 +1,15 @@
+/* The workspace Memory page places kit parts (Card quiet, Tag, Select, Field, Button); how they look is the kit's. Layout only. */
+@layer legacy {
+.memories-page { display:flex; flex-direction:column; gap:14px; padding:4px 4px 20px; min-height:0; }
+.memories-lede { margin:0; color:var(--muted); }
+.memories-toolbar { display:grid; grid-template-columns:1fr 220px; gap:12px; align-items:end; }
+.memories-scroll { overflow-y:auto; scrollbar-gutter:stable; display:grid; gap:22px; }
+.memories-section-head { display:flex; align-items:baseline; gap:10px; margin:0 0 8px; font-size:14px; }
+.memories-section-head span { color:var(--muted); font-weight:400; font-size:12px; }
+.memories-card-head { display:flex; align-items:flex-start; justify-content:space-between; gap:10px; }
+.memories-card-head .memory-title { flex:1; min-width:0; }
+.memories-meta { margin:6px 0 4px; font-size:12px; color:var(--muted); }
+.memory-card.is-arrived { outline:2px solid var(--focus); outline-offset:2px; }
+.memories-scope-pick { min-width:170px; }
+@media (max-width:640px) { .memories-toolbar { grid-template-columns:1fr; } .memories-scope-pick { min-width:0; flex:1; } }
+}

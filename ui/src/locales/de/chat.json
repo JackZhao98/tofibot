@@ -274,7 +274,6 @@
     "note_group_no_computer": "Das lässt sich in der App nicht rückgängig machen."
   },
   "delivery": {
-    "queued": "In Warteschlange, wird beim nächsten Schritt gelesen",
     "read": "Gelesen"
   },
   "detail": {
@@ -954,5 +953,40 @@
     },
     "next_title": "Als Nächstes",
     "facts_label": "Kennzahlen"
+  },
+  "queued": {
+    "stamp": "In Warteschlange",
+    "edit": "Bearbeiten",
+    "cancel": "Zurückziehen",
+    "send_now": "Jetzt senden",
+    "send_now_aria": "Jetzt senden: {{excerpt}}",
+    "sending": "Wird gesendet",
+    "actions_label": "Aktionen für wartende Nachricht",
+    "send_now_failed": "Konnte nicht sofort gesendet werden",
+    "already_read": "Bereits gelesen",
+    "not_sent": "Nicht gesendet",
+    "restore": "Wiederherstellen",
+    "stopped": "Gestoppt",
+    "partial_kept": "Teilantwort behalten",
+    "withdraw_failed": "Nachricht konnte nicht zurückgezogen werden"
+  },
+  "memoryMarker": {
+    "saved": "Gemerkt: {{title}}",
+    "undone": "Rückgängig gemacht. {{title}} wurde entfernt.",
+    "removed": "{{title}} wurde entfernt.",
+    "changed": "{{title}} wurde seitdem geändert.",
+    "open": "Öffnen",
+    "open_aria": "{{title}} im Gedächtnis öffnen",
+    "undo": "Rückgängig",
+    "undo_aria": "Rückgängig: {{title}}",
+    "retry": "Erneut versuchen",
+    "undo_failed": "Rückgängig machen fehlgeschlagen.",
+    "many_one": "{{count}} Sache gemerkt",
+    "many_other": "{{count}} Dinge gemerkt",
+    "scope": {
+      "bot": "Nur dieser Bot",
+      "shared": "Für alle Bots",
+      "group": "Nur diese Gruppe"
+    }
   }
 }
