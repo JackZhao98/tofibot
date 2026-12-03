@@ -1825,7 +1825,16 @@
     "push_state_denied": "Les notifications de ce site sont bloquées dans le navigateur",
     "push_state_desktop": "L'app Mac envoie elle-même les notifications",
     "push_unnamed": "Appareil sans nom",
-    "push_remove": "Retirer"
+    "push_remove": "Retirer",
+    "telegram": "Telegram",
+    "telegram_token": "Jeton du bot fourni par BotFather",
+    "telegram_link": "Associer",
+    "telegram_waiting": "En attente du message d'association",
+    "telegram_connected": "Connecté · {{name}}",
+    "telegram_repair": "Associer à nouveau",
+    "telegram_unlink": "Dissocier",
+    "telegram_token_rejected": "Telegram a refusé ce jeton",
+    "telegram_unreachable": "Telegram est injoignable"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

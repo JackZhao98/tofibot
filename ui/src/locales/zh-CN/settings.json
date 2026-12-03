@@ -1795,7 +1795,16 @@
     "push_state_denied": "浏览器已屏蔽本站通知",
     "push_state_desktop": "Mac 应用自行发送通知",
     "push_unnamed": "未命名设备",
-    "push_remove": "移除"
+    "push_remove": "移除",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather 给的 Bot token",
+    "telegram_link": "连接",
+    "telegram_waiting": "等待配对消息",
+    "telegram_connected": "已连接 · {{name}}",
+    "telegram_repair": "重新配对",
+    "telegram_unlink": "断开",
+    "telegram_token_rejected": "Telegram 不接受这个 token",
+    "telegram_unreachable": "无法连接 Telegram"
   },
   "approval": {
     "label": "当前账号的审批模式",

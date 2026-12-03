@@ -1795,7 +1795,16 @@
     "push_state_denied": "ブラウザでこのサイトの通知がブロックされています",
     "push_state_desktop": "Mac アプリが通知を送信します",
     "push_unnamed": "名前のないデバイス",
-    "push_remove": "削除"
+    "push_remove": "削除",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather の Bot トークン",
+    "telegram_link": "接続",
+    "telegram_waiting": "ペアリングメッセージを待っています",
+    "telegram_connected": "接続済み · {{name}}",
+    "telegram_repair": "再ペアリング",
+    "telegram_unlink": "接続解除",
+    "telegram_token_rejected": "Telegram がこのトークンを受け付けませんでした",
+    "telegram_unreachable": "Telegram に接続できません"
   },
   "approval": {
     "label": "このアカウントの承認モード",

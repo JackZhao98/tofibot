@@ -1795,7 +1795,16 @@
     "push_state_denied": "브라우저에서 이 사이트의 알림이 차단되었습니다",
     "push_state_desktop": "Mac 앱이 직접 알림을 보냅니다",
     "push_unnamed": "이름 없는 기기",
-    "push_remove": "제거"
+    "push_remove": "제거",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather의 봇 토큰",
+    "telegram_link": "연결",
+    "telegram_waiting": "페어링 메시지 대기 중",
+    "telegram_connected": "연결됨 · {{name}}",
+    "telegram_repair": "다시 페어링",
+    "telegram_unlink": "연결 해제",
+    "telegram_token_rejected": "Telegram이 이 토큰을 거부했습니다",
+    "telegram_unreachable": "Telegram에 연결할 수 없습니다"
   },
   "approval": {
     "label": "이 계정의 승인 모드",

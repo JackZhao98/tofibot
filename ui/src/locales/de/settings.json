@@ -1810,7 +1810,16 @@
     "push_state_denied": "Mitteilungen für diese Seite sind im Browser blockiert",
     "push_state_desktop": "Die Mac-App sendet Mitteilungen selbst",
     "push_unnamed": "Unbenanntes Gerät",
-    "push_remove": "Entfernen"
+    "push_remove": "Entfernen",
+    "telegram": "Telegram",
+    "telegram_token": "Bot-Token von BotFather",
+    "telegram_link": "Verbinden",
+    "telegram_waiting": "Warte auf die Kopplungsnachricht",
+    "telegram_connected": "Verbunden · {{name}}",
+    "telegram_repair": "Neu koppeln",
+    "telegram_unlink": "Trennen",
+    "telegram_token_rejected": "Telegram hat dieses Token nicht akzeptiert",
+    "telegram_unreachable": "Telegram ist nicht erreichbar"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",
