@@ -48,3 +48,12 @@ func TestShareLinkServesAnEscapedSnapshotAndRevokes(t *testing.T) {
 		}
 	}
 }
+
+func TestShareMarkupEscapesFirst(t *testing.T) {
+	got := shareMarkup("**bold** `x<y>` [site](https://example.com/a?b=1&c=2) [bad](javascript:alert(1)) <b>raw</b>")
+	for _, want := range []string{"<strong>bold</strong>", "<code>x&lt;y&gt;</code>", `<a href="https://example.com/a?b=1&amp;c=2"`, "[bad](javascript:alert(1))", "&lt;b&gt;raw&lt;/b&gt;"} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("missing %q in %s", want, got)
+		}
+	}
+}

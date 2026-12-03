@@ -1825,7 +1825,8 @@
     "telegram_unlink": "Trennen",
     "telegram_token_rejected": "Telegram hat dieses Token nicht akzeptiert",
     "telegram_unreachable": "Telegram ist nicht erreichbar",
-    "telegram_open": "In Telegram öffnen"
+    "telegram_open": "In Telegram öffnen",
+    "telegram_off": "Nicht verbunden"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",

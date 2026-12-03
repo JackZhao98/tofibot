@@ -14,6 +14,7 @@ import (
 	"io"
 	"net/http"
 	"regexp"
+	"strings"
 )
 
 const dailyBriefDefaultTime = "08:00"
@@ -64,7 +65,7 @@ func (s *Store) dailyBrief() (dailyBriefState, error) {
 
 var errNoPrimaryAssistant = errors.New("no_primary_assistant")
 
-func (s *Store) setDailyBrief(enabled bool, clock string) (dailyBriefState, error) {
+func (s *Store) setDailyBrief(enabled bool, clock, title string) (dailyBriefState, error) {
 	current, err := s.dailyBrief()
 	if err != nil {
 		return current, err
@@ -88,7 +89,7 @@ func (s *Store) setDailyBrief(enabled bool, clock string) (dailyBriefState, erro
 	if err = s.db.QueryRow(`SELECT c.id FROM bots b JOIN conversations c ON c.id=b.dm_conversation_id WHERE b.id=? AND c.kind='dm' AND c.user_visible=1`, botID).Scan(&conv); err != nil {
 		return current, errNoPrimaryAssistant
 	}
-	sch, err := s.CreateSchedule(conv, botID, ScheduleSpec{Title: "Daily brief", CreatedBy: "user", Content: dailyBriefInstructions, Kind: "daily", DailyTime: clock})
+	sch, err := s.CreateSchedule(conv, botID, ScheduleSpec{Title: title, CreatedBy: "user", Content: dailyBriefInstructions, Kind: "daily", DailyTime: clock})
 	if err != nil {
 		return current, err
 	}
@@ -114,6 +115,7 @@ func (s *Server) routeDailyBrief(w http.ResponseWriter, r *http.Request, path st
 		var in struct {
 			Enabled bool   `json:"enabled"`
 			Time    string `json:"time"`
+			Title   string `json:"title"` // the schedule's name in the person's language
 		}
 		if err := json.NewDecoder(io.LimitReader(r.Body, 1024)).Decode(&in); err != nil {
 			writeErr(w, 400, "bad_json", "invalid body")
@@ -126,7 +128,11 @@ func (s *Server) routeDailyBrief(w http.ResponseWriter, r *http.Request, path st
 			writeErr(w, 400, "invalid_time", "time must be HH:MM")
 			return true
 		}
-		state, err := s.store.setDailyBrief(in.Enabled, in.Time)
+		title := strings.TrimSpace(in.Title)
+		if title == "" || len([]rune(title)) > 80 {
+			title = "Daily brief"
+		}
+		state, err := s.store.setDailyBrief(in.Enabled, in.Time, title)
 		switch {
 		case errors.Is(err, errNoPrimaryAssistant):
 			writeErr(w, http.StatusConflict, "no_primary_assistant", "no Primary Assistant with a direct chat")

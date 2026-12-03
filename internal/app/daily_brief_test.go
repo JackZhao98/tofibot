@@ -12,22 +12,22 @@ func TestDailyBriefIsOneScheduleOnThePrimaryAssistant(t *testing.T) {
 		t.Fatal(err)
 	}
 	bot, _ := s.CreateBot("Ada", "", "model")
-	on, err := s.setDailyBrief(true, "07:30")
+	on, err := s.setDailyBrief(true, "07:30", "每日简报")
 	if err != nil || !on.Enabled || on.BotID != bot.ID || on.Time != "07:30" {
 		t.Fatalf("on: %+v %v", on, err)
 	}
-	again, _ := s.setDailyBrief(true, "07:30")
+	again, _ := s.setDailyBrief(true, "07:30", "每日简报")
 	if again.ScheduleID != on.ScheduleID {
 		t.Fatalf("made a second schedule: %+v", again)
 	}
-	moved, _ := s.setDailyBrief(true, "09:00")
+	moved, _ := s.setDailyBrief(true, "09:00", "每日简报")
 	if moved.ScheduleID == on.ScheduleID || moved.Time != "09:00" {
 		t.Fatalf("time change: %+v", moved)
 	}
 	if old, _ := s.GetSchedule(on.ScheduleID); old.Status != "deleted" {
 		t.Fatalf("old schedule kept: %+v", old)
 	}
-	off, _ := s.setDailyBrief(false, "09:00")
+	off, _ := s.setDailyBrief(false, "09:00", "每日简报")
 	if off.Enabled {
 		t.Fatalf("off: %+v", off)
 	}

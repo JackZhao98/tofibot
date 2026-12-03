@@ -15,6 +15,7 @@ import (
 	"html"
 	"io"
 	"net/http"
+	"regexp"
 	"strings"
 	"time"
 )
@@ -205,6 +206,8 @@ h1{font-size:20px;margin:0 0 4px}.meta{color:var(--muted);font-size:13px;margin:
 .who{font-size:12px;color:var(--muted);margin:0 0 4px}
 .b{padding:10px 14px;border-radius:14px;max-width:88%;white-space:pre-wrap;overflow-wrap:anywhere;background:var(--bot)}
 .user .b{background:var(--me)}
+code{font:13px ui-monospace,monospace;background:rgba(127,127,127,.15);padding:1px 4px;border-radius:4px}
+a{color:inherit}
 </style></head><body><main><h1>`)
 	b.WriteString(html.EscapeString(title))
 	b.WriteString(`</h1><p class="meta">`)
@@ -221,7 +224,7 @@ h1{font-size:20px;margin:0 0 4px}.meta{color:var(--muted);font-size:13px;margin:
 		if role == "bot" && m.Name != "" {
 			b.WriteString(`<p class="who">` + html.EscapeString(m.Name) + `</p>`)
 		}
-		b.WriteString(`<div class="b">` + html.EscapeString(m.Content) + `</div></section>`)
+		b.WriteString(`<div class="b">` + shareMarkup(m.Content) + `</div></section>`)
 	}
 	b.WriteString(`</main></body></html>`)
 	if r.Method == http.MethodHead {
@@ -259,4 +262,20 @@ func (g *AccountGateway) shareAccount(token string) (Account, bool) {
 	err := g.root.store.db.QueryRow(`SELECT a.id,a.username,a.email,a.role,a.disabled,a.must_change_password,a.legacy FROM share_index i JOIN accounts a ON a.id=i.account_id WHERE i.token=? AND a.disabled=0`, token).
 		Scan(&a.ID, &a.Username, &a.Email, &a.Role, &a.Disabled, &a.MustChangePassword, &a.Legacy)
 	return a, err == nil
+}
+
+var (
+	shareBold = regexp.MustCompile(`\*\*([^*\n]+)\*\*`)
+	shareCode = regexp.MustCompile("`([^`\n]+)`")
+	shareLink = regexp.MustCompile(`\[([^\]\n]+)\]\((https?://[^\s)]+)\)`)
+)
+
+// shareMarkup escapes the text, then draws the light markdown a chat shows: bold, inline code and http(s) links.
+// The patterns run on escaped text, so nothing a message contains can become markup of its own.
+func shareMarkup(content string) string {
+	out := html.EscapeString(content)
+	out = shareLink.ReplaceAllString(out, `<a href="$2" rel="noopener noreferrer nofollow" target="_blank">$1</a>`)
+	out = shareBold.ReplaceAllString(out, `<strong>$1</strong>`)
+	out = shareCode.ReplaceAllString(out, `<code>$1</code>`)
+	return out
 }

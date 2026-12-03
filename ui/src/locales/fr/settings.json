@@ -1840,7 +1840,8 @@
     "telegram_unlink": "Dissocier",
     "telegram_token_rejected": "Telegram a refusé ce jeton",
     "telegram_unreachable": "Telegram est injoignable",
-    "telegram_open": "Ouvrir dans Telegram"
+    "telegram_open": "Ouvrir dans Telegram",
+    "telegram_off": "Non associé"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

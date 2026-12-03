@@ -167,7 +167,7 @@ function DailyBriefSetting() {
   useEffect(() => { void request<DailyBrief>("/api/daily-brief").then(setState, () => setState({enabled: false, time: "08:00"})); }, []);
   async function save(next: DailyBrief) {
     setBusy(true); setError("");
-    try { setState(await request<DailyBrief>("/api/daily-brief", {method: "PUT", body: JSON.stringify(next)})); }
+    try { setState(await request<DailyBrief>("/api/daily-brief", {method: "PUT", body: JSON.stringify({...next, title: t("settings:chats.brief")})})); }
     catch (cause) { setError(cause instanceof ApiError && cause.code === "no_primary_assistant" ? t("settings:chats.brief_no_primary") : t("settings:general.activity_save_failed")); }
     finally { setBusy(false); }
   }
@@ -224,7 +224,7 @@ function TelegramSetting() {
     finally { setBusy(false); }
   }
   const label = t("settings:chats.telegram");
-  const summary = !state ? undefined : state.paired ? t("settings:chats.telegram_connected", {name: state.user_name ?? ""}) : state.linked ? t("settings:chats.telegram_waiting") : t("settings:chats.summary_all_off");
+  const summary = !state ? undefined : state.paired ? t("settings:chats.telegram_connected", {name: state.user_name ?? ""}) : state.linked ? t("settings:chats.telegram_waiting") : t("settings:chats.telegram_off");
   return <ExpandRow label={label} summary={summary} reveal={{tab: "general", section: "chats"}} data-setting="telegram">
     {!state?.linked && <SettingsRow label={t("settings:chats.telegram_token")} data-setting="telegram-token">
       <TextInput type="password" autoComplete="off" spellCheck={false} aria-label={t("settings:chats.telegram_token")} value={token} disabled={busy} onChange={event => setToken(event.target.value)}/>

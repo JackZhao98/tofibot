@@ -56,8 +56,9 @@ function deviceLabel(): string {
 /** Read this device's state without asking for anything. */
 export async function checkPush(): Promise<void> {
   if (window.tofiDesktop?.notifications) { set("desktop"); return; }
-  if (!supported()) { set("unsupported"); return; }
+  // An http page has no PushManager at all: name the certificate, not the browser.
   if (!window.isSecureContext) { set("insecure"); return; }
+  if (!supported()) { set("unsupported"); return; }
   if (Notification.permission === "denied") { set("denied"); return; }
   try {
     const reg = await navigator.serviceWorker.getRegistration("/");
@@ -71,8 +72,8 @@ export async function checkPush(): Promise<void> {
 
 /** Turn push on for this device. Must run from a tap (iOS asks only then). */
 export async function enablePush(): Promise<PushState> {
-  if (!supported()) { set("unsupported"); return state; }
   if (!window.isSecureContext) { set("insecure"); return state; }
+  if (!supported()) { set("unsupported"); return state; }
   const permission = Notification.permission === "default" ? await Notification.requestPermission() : Notification.permission;
   if (permission !== "granted") { set(permission === "denied" ? "denied" : "off"); return state; }
   let reg: ServiceWorkerRegistration;
