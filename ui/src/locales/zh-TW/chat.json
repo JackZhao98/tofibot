@@ -175,7 +175,8 @@
     "stop_menu": "停止選項",
     "stop_step": "停止目前步驟",
     "stop_step_named": "停止 {{name}} 的目前步驟",
-    "too_large": "{{name}} 超過 20MB"
+    "too_large": "{{name}} 超過 20MB",
+    "research": "深度研究"
   },
   "computer": {
     "failed": "Bot 電腦準備失敗",

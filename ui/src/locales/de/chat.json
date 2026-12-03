@@ -176,7 +176,8 @@
     "stop_menu": "Stopp-Optionen",
     "stop_step": "Aktuellen Schritt stoppen",
     "stop_step_named": "Aktuellen Schritt von {{name}} stoppen",
-    "too_large": "{{name}} ist größer als 20 MB"
+    "too_large": "{{name}} ist größer als 20 MB",
+    "research": "Tiefenrecherche"
   },
   "computer": {
     "failed": "Bot-Computer konnte nicht starten",
