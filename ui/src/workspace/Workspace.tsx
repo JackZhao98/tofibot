@@ -2445,7 +2445,7 @@ export function Workspace() {
     retrySummary: runId => retryToolSummary(runId),
     navigate: id => { if (conversations.some(item => item.id === id)) { selectConversation(id); setMobileList(false); } },
     openRelated: target => openRelatedChat(target),
-    draftReply: message => send(t("message.draft_reply_request", { from: message.card?.from, subject: message.card?.subject, source: message.card?.source }), crypto.randomUUID()),
+    draftReply: message => send(t("message.draft_reply_request", { from: message.card?.from, subject: message.card?.subject, source: message.card?.source }), messageId()),
     mention: bot => { if (active) setAvatarMention({ name: bot.name, conversationId: active.id, nonce: Date.now() }); },
     setReaction: async (message, emoji, present) => {
       // Optimistic: the chip changes in this frame; the server's list replaces it only if no newer toggle on this message has started.

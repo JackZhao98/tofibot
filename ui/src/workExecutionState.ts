@@ -1,6 +1,7 @@
 import { api, ApiError } from "./api";
 import { i18n } from "./i18n";
 import type { RunStatus, WorkItem } from "./types";
+import { messageId } from "./chat/shared";
 
 /** Catalog keys (work namespace) for a work item's execution status. */
 export const workExecutionStatusKeys = {
@@ -27,7 +28,7 @@ export function startWorkExecution(id: string) {
   if (current) return current;
   let requestID = requests.get(id);
   try { requestID ||= sessionStorage.getItem(storageKey(id)) || undefined; } catch { /* memory fallback */ }
-  requestID ||= crypto.randomUUID();
+  requestID ||= messageId();
   requests.set(id, requestID);
   try { sessionStorage.setItem(storageKey(id), requestID); } catch { /* memory fallback */ }
   const resolveRequest = () => {

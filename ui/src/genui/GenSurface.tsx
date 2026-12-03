@@ -12,6 +12,7 @@ import { useTranslation } from "../i18n";
 import { MiniChart, chartColor } from "./MiniChart";
 import { cellText, choiceMessage, parseSpec, type Cell, type GenComponent } from "./spec";
 import "../ds/GenCard/GenCard.css";
+import { messageId } from "../chat/shared";
 
 type Of<T extends GenComponent["type"]> = Extract<GenComponent, { type: T }>;
 const FOLD_ROWS = 10;
@@ -59,7 +60,7 @@ function GenChoice({ block, conversationId }: { block: Of<"choice">; conversatio
     if (!conversationId || !picked.length) return;
     setState("busy");
     try {
-      await api.sendMessage(conversationId, { content: choiceMessage(block, picked), client_message_id: crypto.randomUUID() });
+      await api.sendMessage(conversationId, { content: choiceMessage(block, picked), client_message_id: messageId() });
       setState("sent");
     } catch (cause) { setState(cause instanceof ApiError || cause instanceof Error ? "error" : "error"); }
   }

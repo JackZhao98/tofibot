@@ -8,6 +8,7 @@
 import { useRef, useState } from "react";
 import { useTranslation } from "./i18n";
 import { closeFilePreview, type PreviewTarget } from "./filePreviewModel";
+import { messageId } from "./chat/shared";
 
 async function call<T>(path: string, init: RequestInit): Promise<T> {
   const response = await fetch(path, { ...init, credentials: "same-origin" });
@@ -37,7 +38,7 @@ export function CanvasEditor({ target, text, onCancel }: { target: PreviewTarget
       body.append("file", new File([value], target.name, { type: target.mime || "text/plain" }));
       const uploaded = await call<{ id: string }>(`/api/conversations/${encodeURIComponent(conversationId)}/attachments`, { method: "POST", body });
       await call(`/api/conversations/${encodeURIComponent(conversationId)}/messages`, { method: "POST", headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ content: t("canvas.saved_message", { name: target.name }), client_message_id: crypto.randomUUID(), attachment_ids: [uploaded.id] }) });
+        body: JSON.stringify({ content: t("canvas.saved_message", { name: target.name }), client_message_id: messageId(), attachment_ids: [uploaded.id] }) });
       closeFilePreview();
     } catch { setFailed(true); }
     finally { setBusy(false); }

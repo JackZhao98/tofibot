@@ -10,6 +10,7 @@ import { Button } from "../ds/Button/Button";
 import { readReplyMarker } from "../replyMarker";
 import type { Message } from "../types";
 import "./revise.css";
+import { messageId } from "./shared";
 
 type Check = { message_id?: string; edit: string; regenerate: string };
 type Revision = { id: string; reason: "edited" | "regenerated"; replaced_by: string; superseded_at: string; messages: { id: string; role: string; content: string; created_at: string }[] };
@@ -49,7 +50,7 @@ export function ReviseStrip({ conversationId, lastUser, settled, version }: { co
     if (!lastUser || !text.trim()) return;
     setBusy(true); setFailed("");
     try {
-      await request(`${base(conversationId)}/messages/${encodeURIComponent(lastUser.id)}/edit`, { method: "POST", body: JSON.stringify({ content: text, client_message_id: crypto.randomUUID() }) });
+      await request(`${base(conversationId)}/messages/${encodeURIComponent(lastUser.id)}/edit`, { method: "POST", body: JSON.stringify({ content: text, client_message_id: messageId() }) });
       setEditing(false); setCheck(null);
     } catch (cause) { setFailed(cause instanceof ApiError && cause.code ? reason(cause.code) : t("revise.failed")); }
     finally { setBusy(false); }
