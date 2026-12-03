@@ -112,6 +112,7 @@ func TestEditSupersedesTheExchange(t *testing.T) {
 func TestReviseRefusesRunsThatActedOutsideTheChat(t *testing.T) {
 	s, bot, question, run := reviseFixture(t, "send the mail", "sent")
 	toolCall(t, s, bot, run, "1", "web_search")
+	toolCall(t, s, bot, run, "1b", "send_message")
 	if check, _ := s.reviseCheck(bot.DMConversationID); check.Regenerate != "ok" {
 		t.Fatalf("read-only tool blocked: %+v", check)
 	}

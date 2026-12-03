@@ -30,6 +30,8 @@ var revisableTools = map[string]bool{
 	"list_skills": true, "list_mcp_servers": true, "search_mcp_tools": true, "search_mcp_catalog": true, "workflow_guide": true,
 	"read_workflow_guide": true, "computer_help": true, "workspace_capabilities": true, "read_skill": true, "read_skill_file": true,
 	"web_search": true, "web_fetch": true, "manual": true, "update_plan": true, "extension_status": true, "google_drive_read": true,
+	// Posting into this chat. A Bot woken by it runs as a child run, which the family walk checks on its own.
+	"send_message": true, "say": true, "display_content": true, "react_to_message": true,
 }
 
 const (
