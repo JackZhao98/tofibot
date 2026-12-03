@@ -1795,7 +1795,10 @@
     "push_state_denied": "浏览器已屏蔽本站通知",
     "push_state_desktop": "Mac 应用自行发送通知",
     "push_unnamed": "未命名设备",
-    "push_remove": "移除"
+    "push_remove": "移除",
+    "brief": "每日简报",
+    "brief_time": "简报时间",
+    "brief_no_primary": "请先设置主助理"
   },
   "approval": {
     "label": "当前账号的审批模式",

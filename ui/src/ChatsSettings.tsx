@@ -11,6 +11,8 @@ import {useBrowserNotifierState} from "./attentionNotifier";
 import type {DesktopNotifierSettings, DesktopNotifierStatus} from "./desktop";
 import {Button} from "./ds/Button/Button";
 import {checkPush, disablePush, enablePush, listPushDevices, removePushDevice, setPushDeviceContent, usePushState, type PushDevice} from "./webPush";
+import {TextInput} from "./ds/TextInput/TextInput";
+import {request, ApiError} from "./api";
 import "./settings/general.css";
 
 type Bridge = NonNullable<NonNullable<Window["tofiDesktop"]>["notifications"]>;
@@ -86,6 +88,7 @@ export function ChatsSettings() {
     {unsupported && <p className="gen-note gen-note--danger" role="status" data-setting="notify-server-unsupported">{t("settings:chats.server_unsupported")}</p>}
     {blocked && <p className="gen-note gen-note--danger" role="status" data-setting="notify-blocked">{permission === "unsupported" ? t("chat:notifications.unsupported") : t("chat:notifications.off")}</p>}
     {deviceProblem && <p className="gen-note gen-note--danger" role="status" data-setting="notify-device-attention">{deviceText}</p>}
+    <DailyBriefSetting/>
     <ServerAddressRow/>
   </SettingsSection>;
 }
@@ -149,4 +152,29 @@ function PushNotifications() {
     </SettingsRow>)}
     {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
   </section>;
+}
+
+type DailyBrief = {enabled: boolean; time: string};
+
+/** Daily brief: one switch and its time. It is an ordinary daily schedule on the Primary Assistant (internal/app/daily_brief.go). */
+function DailyBriefSetting() {
+  const {t} = useTranslation(["settings"]);
+  const [state, setState] = useState<DailyBrief | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  useEffect(() => { void request<DailyBrief>("/api/daily-brief").then(setState, () => setState({enabled: false, time: "08:00"})); }, []);
+  async function save(next: DailyBrief) {
+    setBusy(true); setError("");
+    try { setState(await request<DailyBrief>("/api/daily-brief", {method: "PUT", body: JSON.stringify(next)})); }
+    catch (cause) { setError(cause instanceof ApiError && cause.code === "no_primary_assistant" ? t("settings:chats.brief_no_primary") : t("settings:general.activity_save_failed")); }
+    finally { setBusy(false); }
+  }
+  const label = t("settings:chats.brief");
+  return <>
+    <SettingsRow label={label} data-setting="daily-brief">
+      {state?.enabled && <TextInput type="time" aria-label={t("settings:chats.brief_time")} value={state.time} disabled={busy} onChange={event => { const time = event.target.value; if (/^\d{2}:\d{2}$/.test(time)) void save({enabled: true, time}); }}/>}
+      <SettingsSwitch label={label} checked={state?.enabled ?? false} disabled={!state || busy} busy={busy} onChange={on => save({enabled: on, time: state?.time ?? "08:00"})}/>
+    </SettingsRow>
+    {error && <p className="gen-note gen-note--danger" role="alert">{error}</p>}
+  </>;
 }
