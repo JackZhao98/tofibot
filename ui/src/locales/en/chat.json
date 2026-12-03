@@ -988,5 +988,14 @@
       "shared": "Shared across Bots",
       "group": "This group only"
     }
+  },
+  "canvas": {
+    "edit": "Edit",
+    "save": "Save as new version",
+    "cancel": "Cancel",
+    "revise": "Revise with Bot",
+    "failed": "Couldn't save. Try again.",
+    "saved_message": "I edited {{name}}.",
+    "revise_prompt": "Revise this passage of {{name}}:"
   }
 }

@@ -961,5 +961,14 @@
       "shared": "Bot間で共有",
       "group": "このグループのみ"
     }
+  },
+  "canvas": {
+    "edit": "編集",
+    "save": "新しいバージョンとして保存",
+    "cancel": "キャンセル",
+    "revise": "Bot に書き直してもらう",
+    "failed": "保存できませんでした。もう一度お試しください",
+    "saved_message": "{{name}} を編集しました。",
+    "revise_prompt": "{{name}} のこの部分を書き直してください："
   }
 }

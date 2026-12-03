@@ -988,5 +988,14 @@
       "shared": "Für alle Bots",
       "group": "Nur diese Gruppe"
     }
+  },
+  "canvas": {
+    "edit": "Bearbeiten",
+    "save": "Als neue Version speichern",
+    "cancel": "Abbrechen",
+    "revise": "Vom Bot überarbeiten lassen",
+    "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
+    "saved_message": "Ich habe {{name}} bearbeitet.",
+    "revise_prompt": "Überarbeite diese Stelle in {{name}}:"
   }
 }

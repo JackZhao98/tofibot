@@ -12,6 +12,7 @@ import "./file-preview.css";
 
 /** The unavailable-file helpers and notice load when a file fails to open; most previews never need them. */
 const problems = () => import("./attachmentProblem");
+const CanvasEditor = lazy(() => import("./CanvasEditor").then(module => ({ default: module.CanvasEditor })));
 const AttachmentNotice = lazy(() => import("./AttachmentNotice").then(module => ({ default: module.AttachmentNotice })));
 
 export { FileTile };
@@ -38,11 +39,12 @@ function Viewer({ target, canBack, previous }: { target: PreviewTarget; canBack:
   const [meta, setMeta] = useState(target);
   const [body, setBody] = useState<Body>({ state: "loading" });
   const [attempt, setAttempt] = useState(0);
+  const [editing, setEditing] = useState(false);
   const url = attachmentUrl(meta.id);
   const kind = fileKind(meta.name, meta.mime);
   const ref = useRef<HTMLDivElement>(null);
 
-  useEffect(() => { setMeta(target); setBody({ state: "loading" }); }, [target]);
+  useEffect(() => { setMeta(target); setBody({ state: "loading" }); setEditing(false); }, [target]);
   useEffect(() => {
     const abort = new AbortController();
     (async () => {
@@ -118,10 +120,11 @@ function Viewer({ target, canBack, previous }: { target: PreviewTarget; canBack:
       {canBack && <button type="button" className="fp-icon" onClick={popFilePreview} aria-label={t("attachment.viewer_back", { name: previous?.name ?? "" })}><TofiIcon name="arrow-left" size={18} /></button>}
       <FileTile name={meta.name} kind={kind} />
       <div className="fp-title"><h2 id="fp-title">{meta.name}</h2><small>{meta.size ? fileSize(meta.size) : ""}</small></div>
+      {body.state === "text" && !body.truncated && meta.conversationId && !editing && <button type="button" className="fp-action" data-action="edit" onClick={() => setEditing(true)}><TofiIcon name="edit" size={16} /><span>{t("canvas.edit")}</span></button>}
       {body.state !== "unavailable" && download}
       <button type="button" className="fp-icon" onClick={closeFilePreview} aria-label={t("attachment.viewer_close")}><TofiIcon name="close" size={18} /></button>
     </header>
-    <div className="fp-body" ref={ref} tabIndex={-1}>{content}</div>
+    <div className="fp-body" ref={ref} tabIndex={-1}>{editing && body.state === "text" ? <Suspense fallback={null}><CanvasEditor target={meta} text={body.text} onCancel={() => setEditing(false)} /></Suspense> : content}</div>
   </div>;
 }
 

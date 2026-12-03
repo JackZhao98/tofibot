@@ -1015,5 +1015,14 @@
       "shared": "Partagé entre les Bots",
       "group": "Ce groupe uniquement"
     }
+  },
+  "canvas": {
+    "edit": "Modifier",
+    "save": "Enregistrer comme nouvelle version",
+    "cancel": "Annuler",
+    "revise": "Faire réviser par le Bot",
+    "failed": "Échec de l'enregistrement. Réessayez.",
+    "saved_message": "J'ai modifié {{name}}.",
+    "revise_prompt": "Révise ce passage de {{name}} :"
   }
 }

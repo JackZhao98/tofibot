@@ -961,5 +961,14 @@
       "shared": "Bot 간 공유",
       "group": "이 그룹만"
     }
+  },
+  "canvas": {
+    "edit": "편집",
+    "save": "새 버전으로 저장",
+    "cancel": "취소",
+    "revise": "봇에게 다시 쓰기 요청",
+    "failed": "저장하지 못했습니다. 다시 시도하세요",
+    "saved_message": "{{name}}을(를) 편집했습니다.",
+    "revise_prompt": "{{name}}의 이 부분을 다시 써 주세요:"
   }
 }

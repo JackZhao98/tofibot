@@ -961,5 +961,14 @@
       "shared": "所有 Bot 共享",
       "group": "僅限此群組"
     }
+  },
+  "canvas": {
+    "edit": "編輯",
+    "save": "另存為新版本",
+    "cancel": "取消",
+    "revise": "請 Bot 改寫",
+    "failed": "儲存失敗，請重試",
+    "saved_message": "我編輯了 {{name}}。",
+    "revise_prompt": "請改寫 {{name}} 中的這段："
   }
 }
