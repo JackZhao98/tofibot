@@ -375,7 +375,8 @@
     "view_activity": "Voir l’activité",
     "hide_activity": "Masquer l’activité",
     "just_now": "À l’instant",
-    "more": "Plus"
+    "more": "Plus",
+    "read_aloud": "Lire à voix haute"
   },
   "list": {
     "separator": ", "

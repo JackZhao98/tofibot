@@ -23,6 +23,7 @@ export function MessageReactions({ message, botNames, onSet, menuPosition, onClo
   const items: MenuItem[] = [];
   if (onReply) items.push({ label: t("hover.reply"), icon: "reply", onSelect: () => { closeRef.current(); onReply(); } });
   if (onCopy) items.push({ label: t("hover.copy"), icon: "copy", onSelect: () => { closeRef.current(); onCopy(); } });
+  if (onCopy && message.role === "assistant" && typeof window !== "undefined" && "speechSynthesis" in window) items.push({ label: t("hover.read_aloud"), icon: "play", onSelect: () => { closeRef.current(); void import("./readAloud").then(module => module.readAloud(message, document.documentElement.lang)); } });
   if (onActivity) items.push({ label: t(activityOpen ? "hover.hide_activity" : "hover.view_activity"), icon: "activity", onSelect: () => { closeRef.current(); onActivity(); } });
   const grouped = new Map<string, Reaction[]>();
   for (const reaction of message.reactions ?? []) grouped.set(reaction.emoji, [...(grouped.get(reaction.emoji) ?? []), reaction]);
