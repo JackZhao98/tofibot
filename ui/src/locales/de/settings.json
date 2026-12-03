@@ -1815,7 +1815,16 @@
     "brief_time": "Uhrzeit des Briefings",
     "brief_no_primary": "Lege zuerst einen Hauptassistenten fest",
     "shared_links": "Geteilte Links",
-    "shared_open": "Öffnen"
+    "shared_open": "Öffnen",
+    "telegram": "Telegram",
+    "telegram_token": "Bot-Token von BotFather",
+    "telegram_link": "Verbinden",
+    "telegram_waiting": "Warte auf die Kopplungsnachricht",
+    "telegram_connected": "Verbunden · {{name}}",
+    "telegram_repair": "Neu koppeln",
+    "telegram_unlink": "Trennen",
+    "telegram_token_rejected": "Telegram hat dieses Token nicht akzeptiert",
+    "telegram_unreachable": "Telegram ist nicht erreichbar"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",

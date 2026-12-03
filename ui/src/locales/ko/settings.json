@@ -1800,7 +1800,16 @@
     "brief_time": "브리핑 시간",
     "brief_no_primary": "먼저 기본 어시스턴트를 설정하세요",
     "shared_links": "공유한 링크",
-    "shared_open": "열기"
+    "shared_open": "열기",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather의 봇 토큰",
+    "telegram_link": "연결",
+    "telegram_waiting": "페어링 메시지 대기 중",
+    "telegram_connected": "연결됨 · {{name}}",
+    "telegram_repair": "다시 페어링",
+    "telegram_unlink": "연결 해제",
+    "telegram_token_rejected": "Telegram이 이 토큰을 거부했습니다",
+    "telegram_unreachable": "Telegram에 연결할 수 없습니다"
   },
   "approval": {
     "label": "이 계정의 승인 모드",

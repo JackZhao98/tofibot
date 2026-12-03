@@ -90,6 +90,7 @@ export function ChatsSettings() {
     {deviceProblem && <p className="gen-note gen-note--danger" role="status" data-setting="notify-device-attention">{deviceText}</p>}
     <DailyBriefSetting/>
     <SharedLinks/>
+    <TelegramSetting/>
     <ServerAddressRow/>
   </SettingsSection>;
 }
@@ -200,5 +201,42 @@ function SharedLinks() {
       <Button variant="ghost" size="sm" onClick={() => void remove(share.token)}>{t("settings:chats.push_remove")}</Button>
     </SettingsRow>)}
     {failed && <p className="gen-note gen-note--danger" role="alert">{t("settings:general.activity_save_failed")}</p>}
+  </ExpandRow>;
+}
+
+type TelegramState = {linked: boolean; bot_username?: string; paired: boolean; user_name?: string; pairing_code?: string};
+
+/** Telegram: link a bot made with BotFather, pair the person with a one-time code, unlink (internal/app/telegram.go). */
+function TelegramSetting() {
+  const {t} = useTranslation(["settings"]);
+  const [state, setState] = useState<TelegramState | null>(null);
+  const [token, setToken] = useState("");
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const load = () => request<TelegramState>("/api/telegram").then(setState, () => setState({linked: false, paired: false}));
+  useEffect(() => { void load(); }, []);
+  // While waiting for the pairing message, look again every few seconds.
+  useEffect(() => { if (!state?.linked || state.paired) return; const id = window.setInterval(() => void load(), 4000); return () => window.clearInterval(id); }, [state?.linked, state?.paired]);
+  async function act(run: () => Promise<unknown>) {
+    setBusy(true); setError("");
+    try { await run(); await load(); }
+    catch (cause) { setError(cause instanceof ApiError && cause.code === "telegram_token_rejected" ? t("settings:chats.telegram_token_rejected") : cause instanceof ApiError && cause.code === "telegram_unreachable" ? t("settings:chats.telegram_unreachable") : t("settings:general.activity_save_failed")); }
+    finally { setBusy(false); }
+  }
+  const label = t("settings:chats.telegram");
+  const summary = !state ? undefined : state.paired ? t("settings:chats.telegram_connected", {name: state.user_name ?? ""}) : state.linked ? t("settings:chats.telegram_waiting") : t("settings:chats.summary_all_off");
+  return <ExpandRow label={label} summary={summary} reveal={{tab: "general", section: "chats"}} data-setting="telegram">
+    {!state?.linked && <SettingsRow label={t("settings:chats.telegram_token")} data-setting="telegram-token">
+      <TextInput type="password" autoComplete="off" spellCheck={false} aria-label={t("settings:chats.telegram_token")} value={token} disabled={busy} onChange={event => setToken(event.target.value)}/>
+      <Button variant="primary" size="sm" busy={busy} disabled={busy || !token.trim()} onClick={() => void act(async () => { await request("/api/telegram", {method: "PUT", body: JSON.stringify({token})}); setToken(""); })}>{t("settings:chats.telegram_link")}</Button>
+    </SettingsRow>}
+    {state?.linked && !state.paired && state.pairing_code && <SettingsRow label={`@${state.bot_username}`} data-setting="telegram-pairing">
+      <code>/start {state.pairing_code}</code>
+    </SettingsRow>}
+    {state?.linked && <SettingsRow label={state.paired ? (state.user_name ?? "") : `@${state.bot_username}`} data-setting="telegram-linked">
+      {state.paired && <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act(() => request("/api/telegram/pairing", {method: "POST"}))}>{t("settings:chats.telegram_repair")}</Button>}
+      <Button variant="ghost" size="sm" disabled={busy} onClick={() => void act(() => request("/api/telegram", {method: "DELETE"}))}>{t("settings:chats.telegram_unlink")}</Button>
+    </SettingsRow>}
+    {error && <p className="gen-note gen-note--danger" role="alert">{error}</p>}
   </ExpandRow>;
 }

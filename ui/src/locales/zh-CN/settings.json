@@ -1800,7 +1800,16 @@
     "brief_time": "简报时间",
     "brief_no_primary": "请先设置主助理",
     "shared_links": "已分享的链接",
-    "shared_open": "打开"
+    "shared_open": "打开",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather 给的 Bot token",
+    "telegram_link": "连接",
+    "telegram_waiting": "等待配对消息",
+    "telegram_connected": "已连接 · {{name}}",
+    "telegram_repair": "重新配对",
+    "telegram_unlink": "断开",
+    "telegram_token_rejected": "Telegram 不接受这个 token",
+    "telegram_unreachable": "无法连接 Telegram"
   },
   "approval": {
     "label": "当前账号的审批模式",

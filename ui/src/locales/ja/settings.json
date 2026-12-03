@@ -1800,7 +1800,16 @@
     "brief_time": "ブリーフの時刻",
     "brief_no_primary": "先にメインアシスタントを設定してください",
     "shared_links": "共有中のリンク",
-    "shared_open": "開く"
+    "shared_open": "開く",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather の Bot トークン",
+    "telegram_link": "接続",
+    "telegram_waiting": "ペアリングメッセージを待っています",
+    "telegram_connected": "接続済み · {{name}}",
+    "telegram_repair": "再ペアリング",
+    "telegram_unlink": "接続解除",
+    "telegram_token_rejected": "Telegram がこのトークンを受け付けませんでした",
+    "telegram_unreachable": "Telegram に接続できません"
   },
   "approval": {
     "label": "このアカウントの承認モード",

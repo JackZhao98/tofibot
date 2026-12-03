@@ -1815,7 +1815,16 @@
     "brief_time": "Brief time",
     "brief_no_primary": "Choose a Primary Assistant first",
     "shared_links": "Shared links",
-    "shared_open": "Open"
+    "shared_open": "Open",
+    "telegram": "Telegram",
+    "telegram_token": "Bot token from BotFather",
+    "telegram_link": "Link",
+    "telegram_waiting": "Waiting for the pairing message",
+    "telegram_connected": "Connected · {{name}}",
+    "telegram_repair": "Pair again",
+    "telegram_unlink": "Unlink",
+    "telegram_token_rejected": "Telegram did not accept this token",
+    "telegram_unreachable": "Telegram could not be reached"
   },
   "approval": {
     "label": "Approval mode for this account",

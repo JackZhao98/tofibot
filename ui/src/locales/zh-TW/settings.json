@@ -1800,7 +1800,16 @@
     "brief_time": "簡報時間",
     "brief_no_primary": "請先設定主助理",
     "shared_links": "已分享的連結",
-    "shared_open": "開啟"
+    "shared_open": "開啟",
+    "telegram": "Telegram",
+    "telegram_token": "BotFather 提供的 Bot token",
+    "telegram_link": "連接",
+    "telegram_waiting": "等待配對訊息",
+    "telegram_connected": "已連接 · {{name}}",
+    "telegram_repair": "重新配對",
+    "telegram_unlink": "中斷連接",
+    "telegram_token_rejected": "Telegram 不接受這個 token",
+    "telegram_unreachable": "無法連線至 Telegram"
   },
   "approval": {
     "label": "此帳號的核准模式",

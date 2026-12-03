@@ -326,6 +326,7 @@ type Server struct {
 	environmentRuns                      sync.Map
 	attentionWaiters                     attentionWaiters // open long polls of GET /api/notifications
 	webPush                              webPushRuntime   // the Web Push outlet (web_push.go)
+	telegram                             telegramRuntime  // the Telegram channel (telegram.go)
 	desktopStarting                      atomic.Int32     // desktop.start calls in flight; the computer info reports it as desktop_starting
 	gogStatus                            gogStatusCache
 	accountID                            string
@@ -973,6 +974,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 		return err
 	}
 	if err := migrateMessageModes(s.db); err != nil {
+		return err
+	}
+	if err := migrateTelegram(s.db); err != nil {
 		return err
 	}
 	if err := migrateAttention(s.db); err != nil {
@@ -3378,6 +3382,7 @@ func NewServer(c Config) (*Server, error) {
 	server.startStuckRunSweeper()
 	server.startWaitSweeper()
 	server.startWebPush()
+	server.startTelegram()
 	server.startCommandMonitor()
 	server.startFileStoreCopier()
 	server.startStorageReconciler()
@@ -3426,6 +3431,7 @@ func (s *Server) Close() error {
 	s.stopCommandMonitor()
 	s.stopWaitSweeper()
 	s.stopWebPush()
+	s.stopTelegram()
 	s.stopFileStoreCopier()
 	s.stopStorageReconciler()
 	s.settleOrgE2B()
@@ -3549,7 +3555,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeExtensions(w, r, p) {
 		return
 	}
-	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) || s.routeDailyBrief(w, r, p) || s.routeShares(w, r, p) {
+	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) || s.routeDailyBrief(w, r, p) || s.routeShares(w, r, p) || s.routeTelegram(w, r, p) {
 		return
 	}
 	if s.routeProviders(w, r, p) || s.routeWebTools(w, r, p) || s.routeEnvironments(w, r, p) {
