@@ -30,8 +30,8 @@ export function ReviseStrip({ conversationId, lastUser, settled, version }: { co
   useEffect(() => {
     let alive = true;
     if (!settled) { setCheck(null); return; }
-    void request<Check>(`${base(conversationId)}/revise`).then(next => { if (alive) setCheck(next); }, () => { if (alive) setCheck(null); });
-    void request<{ revisions: Revision[] }>(`${base(conversationId)}/revisions`).then(next => { if (alive) setRevisions(next.revisions); }, () => {});
+    void request<Check>(`${base(conversationId)}/revise`).then(next => { if (alive) setCheck(typeof next?.edit === "string" ? next : null); }, () => { if (alive) setCheck(null); });
+    void request<{ revisions: Revision[] }>(`${base(conversationId)}/revisions`).then(next => { if (alive) setRevisions(Array.isArray(next.revisions) ? next.revisions : []); }, () => {});
     return () => { alive = false; };
   }, [conversationId, settled, version]);
   useEffect(() => { setEditing(false); setFailed(""); setOpen(null); }, [conversationId]);
