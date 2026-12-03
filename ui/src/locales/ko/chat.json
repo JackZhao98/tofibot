@@ -175,7 +175,8 @@
     "stop_menu": "중지 옵션",
     "stop_step": "현재 단계 중지",
     "stop_step_named": "{{name}}의 현재 단계 중지",
-    "too_large": "{{name}}이(가) 20MB를 초과합니다"
+    "too_large": "{{name}}이(가) 20MB를 초과합니다",
+    "research": "딥 리서치"
   },
   "computer": {
     "failed": "Bot 컴퓨터를 준비하지 못했습니다",

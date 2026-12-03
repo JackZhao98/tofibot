@@ -175,7 +175,8 @@
     "stop_menu": "停止オプション",
     "stop_step": "現在のステップを停止",
     "stop_step_named": "{{name}} の現在のステップを停止",
-    "too_large": "{{name}} は 20MB を超えています"
+    "too_large": "{{name}} は 20MB を超えています",
+    "research": "ディープリサーチ"
   },
   "computer": {
     "failed": "Bot コンピューターの準備に失敗しました",

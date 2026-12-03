@@ -177,7 +177,8 @@
     "stop_menu": "Options d'arrêt",
     "stop_step": "Arrêter l'étape en cours",
     "stop_step_named": "Arrêter l'étape en cours de {{name}}",
-    "too_large": "{{name}} dépasse 20 Mo"
+    "too_large": "{{name}} dépasse 20 Mo",
+    "research": "Recherche approfondie"
   },
   "computer": {
     "failed": "Échec du démarrage de l’ordinateur Bot",

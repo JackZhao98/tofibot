@@ -963,6 +963,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 	if err := migrateWebPush(s.db); err != nil {
 		return err
 	}
+	if err := migrateMessageModes(s.db); err != nil {
+		return err
+	}
 	if err := migrateAttention(s.db); err != nil {
 		return err
 	}
@@ -4060,6 +4063,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 		RecipientBotID   string   `json:"recipient_bot_id"`
 		ClientMessageID  string   `json:"client_message_id"`
 		OriginComputerID string   `json:"origin_computer_id"`
+		Mode             string   `json:"mode"`
 	}
 	if decode(r, &x) != nil || (strings.TrimSpace(x.Content) == "" && len(x.AttachmentIDs) == 0) || x.ClientMessageID == "" {
 		writeErr(w, 400, "invalid_request", "content and client_message_id are required")
@@ -4146,7 +4150,24 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 		}
 		specs = []runSpec{{BotID: c.BotID, Model: b.Model}}
 	}
+	// "/research <request>" typed or picked in the composer's add menu is the same as mode research.
+	if x.Mode == "" {
+		if rest, ok := researchPrefix(x.Content); ok {
+			x.Mode, x.Content = messageModeResearch, rest
+		}
+	}
+	if !validMessageMode(x.Mode) {
+		writeErr(w, 400, "invalid_mode", "mode must be research or empty")
+		return
+	}
 	m, runs, queued, dup, e := s.store.addUserRunsSteeringOrigin(c.ID, x.Content, x.ClientMessageID, specs, x.AttachmentIDs, s.store.validMessageOrigin(x.OriginComputerID), interrupt)
+	if e == nil && !dup {
+		// Stored before any run of this message is enqueued, so the run's context sees it.
+		if modeErr := s.store.setMessageMode(m.ID, x.Mode); modeErr != nil {
+			writeErr(w, 500, "storage", modeErr.Error())
+			return
+		}
+	}
 	if e != nil {
 		if errors.Is(e, ErrConversationBusy) {
 			writeErr(w, 409, "conversation_busy", "conversation has an active run")
