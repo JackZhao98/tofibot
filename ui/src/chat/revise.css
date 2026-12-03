@@ -2,12 +2,12 @@
 .revise-strip { display:flex; flex-direction:column; gap:var(--space-1); margin:var(--space-1) 0 var(--space-2); }
 .revise-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
 .revise-history { display:flex; flex-direction:column; align-items:flex-end; gap:var(--space-1); }
-.revise-toggle { all:unset; cursor:pointer; font-size:var(--text-xs, 12px); color:var(--muted); }
+.revise-toggle { all:unset; cursor:pointer; font-size:12px; color:var(--muted); }
 .revise-toggle:hover, .revise-toggle:focus-visible { color:var(--ink); text-decoration:underline; }
 .revise-versions { list-style:none; margin:0; padding:var(--space-2); border-radius:var(--radius-md, 10px); background:var(--surface-2); color:var(--muted); max-width:min(88%, 640px); display:flex; flex-direction:column; gap:var(--space-2); white-space:pre-wrap; }
 .revise-versions li[data-role="user"] { align-self:flex-end; }
 .revise-editor { display:flex; flex-direction:column; gap:var(--space-1); align-self:flex-end; width:min(88%, 640px); }
 .revise-editor textarea { font:inherit; resize:vertical; padding:var(--space-2); border-radius:var(--radius-md, 10px); border:1px solid var(--line); background:var(--surface); color:var(--ink); }
 .revise-editor-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
-.revise-error { margin:0; text-align:right; color:var(--danger-text); font-size:var(--text-xs, 12px); }
+.revise-error { margin:0; text-align:right; color:var(--danger-text); font-size:12px; }
 }
