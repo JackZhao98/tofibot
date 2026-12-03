@@ -88,6 +88,8 @@ type DeliveryItem struct {
 	BotName   string `json:"bot_name"`
 	Preview   string `json:"preview"`
 	CreatedAt string `json:"created_at"`
+	// Language is set only in a Web Push payload (the response body carries it once).
+	Language string `json:"language,omitempty"`
 }
 
 // kindEnabled applies the per-kind account switch.

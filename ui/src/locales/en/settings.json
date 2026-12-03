@@ -1802,7 +1802,15 @@
     "summary_all_on": "All on",
     "summary_all_off": "All off",
     "summary_some": "{{on}} of {{total}} on",
-    "summary_attention": "Needs attention"
+    "summary_attention": "Needs attention",
+    "push_title": "Push",
+    "push_this_device": "This device",
+    "push_state_unsupported": "Push needs this site in a supported browser; on iPhone, add it to the Home Screen first",
+    "push_state_insecure": "Push needs a trusted HTTPS certificate on this server",
+    "push_state_denied": "Notifications are blocked for this site in the browser",
+    "push_state_desktop": "The Mac app sends notifications itself",
+    "push_unnamed": "Unnamed device",
+    "push_remove": "Remove"
   },
   "approval": {
     "label": "Approval mode for this account",

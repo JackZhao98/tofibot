@@ -1787,7 +1787,15 @@
     "summary_all_on": "全部打开",
     "summary_all_off": "全部关闭",
     "summary_some": "{{total}} 项中 {{on}} 项打开",
-    "summary_attention": "需要处理"
+    "summary_attention": "需要处理",
+    "push_title": "推送",
+    "push_this_device": "本设备",
+    "push_state_unsupported": "此浏览器不支持推送；iPhone 需先添加到主屏幕",
+    "push_state_insecure": "推送需要服务器使用受信任的 HTTPS 证书",
+    "push_state_denied": "浏览器已屏蔽本站通知",
+    "push_state_desktop": "Mac 应用自行发送通知",
+    "push_unnamed": "未命名设备",
+    "push_remove": "移除"
   },
   "approval": {
     "label": "当前账号的审批模式",

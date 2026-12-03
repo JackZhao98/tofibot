@@ -47,7 +47,8 @@ func acceptsGzip(r *http.Request) bool {
 }
 
 // uiInstallAsset reports whether the path is part of the install-as-app surface: the web app manifest and its icons.
-// There is no service worker on purpose (a caching worker would serve a stale UI after an update).
+// /sw.js is the Web Push worker only: it has no fetch handler and caches no UI (a caching worker would serve a stale
+// UI after an update), and it is served no-cache so an update reaches it at once.
 func uiInstallAsset(urlPath string) bool {
 	return urlPath == "/manifest.webmanifest" || strings.HasPrefix(urlPath, "/pwa/")
 }

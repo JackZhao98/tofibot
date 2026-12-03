@@ -101,6 +101,8 @@ export function OwnerSessionGate({ children }: { children: ReactNode }) {
   async function logout() {
     loggingOut.current = true; ++requestVersion.current;
     flushDesktopState();
+    // The next person on this browser must not get this account's pushes.
+    await Promise.race([import("./webPush").then(push => push.disablePush()).catch(() => undefined), new Promise(resolve => window.setTimeout(resolve, 3000))]);
     try { const next = await authRequest("logout", {}); setExpired(false); setSession(next); }
     finally { loggingOut.current = false; }
   }
