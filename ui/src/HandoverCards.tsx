@@ -1,9 +1,9 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "./ds/Button/Button";
 import { ApprovalCard, type ApprovalResolved } from "./ds/ApprovalCard/ApprovalCard";
 import { ScreenPanel } from "./ds/ScreenPanel/ScreenPanel";
 import { Skeleton } from "./ds/Skeleton/Skeleton";
-import { attachmentUrl } from "./filePreviewModel";
+const attachmentUrl = (id: string) => `/api/attachments/${encodeURIComponent(id)}`;
 import { ApiError, request } from "./api";
 import { BotAvatar } from "./BotAvatar";
 import { isDesktop } from "./desktop";
@@ -13,11 +13,12 @@ import { PasteBackDialog } from "./connections/PasteBackDialog";
 import { mcpOAuthRoute, type OAuthOptions } from "./mcpOAuthRoute";
 import { reconcileQuestion, type Question } from "./questionTimeline";
 import { canAnswerQuestion } from "./taskIssuePresentation";
-import { TakeoverDialog } from "./TakeoverDialog";
 import { VMOAuthDialog, type VMOAuthSession } from "./VMOAuthDialog";
 import type { Bot } from "./types";
 import "./handover.css";
 import { Note } from "./ds/Notice/Notice";
+
+const TakeoverDialog = lazy(() => import("./TakeoverDialog").then(module => ({ default: module.TakeoverDialog })));
 
 type CardProps = { item: Question; bot?: Bot; group?: boolean; archived?: boolean; onChanged: (resolved?: Question) => Promise<void> };
 type Result = "done" | "cannot" | "connected" | "failed" | "declined";
@@ -157,9 +158,9 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
         <MessageMarkdown content={item.question} />
       </> : null}
     </ApprovalCard>
-    {open && <TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
+    {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
       still={shot.image === "ok" ? shot.url : ""} getFrom={screenRect} ended={!active}
-      onResult={result => void send(result)} onClose={() => setOpen(false)} />}
+      onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
   </Frame>;
 }
 

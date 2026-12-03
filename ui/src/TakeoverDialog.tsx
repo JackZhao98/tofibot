@@ -13,6 +13,7 @@ import { Note } from "./ds/Notice/Notice";
 import { Skeleton } from "./ds/Skeleton/Skeleton";
 import { ScreenPanel } from "./ds/ScreenPanel/ScreenPanel";
 import { MessageMarkdown } from "./MessageMarkdown";
+import { animate } from "motion";
 import { EASE, MOTION } from "./motion";
 import { prefersReducedMotion } from "./motion/reduced";
 import { ModalDialog } from "./overlays/ModalDialog";
@@ -97,7 +98,7 @@ export function TakeoverDialog({ botId, questionId, site, prompt, busy, error, s
       node.style.transform = `translate(${start.x}px, ${start.y}px) scale(${start.scale})`;
       for (const part of [chin, ...rest]) if (part) part.style.opacity = "0";
     }
-    void import("motion").then(({ animate }) => {
+    void Promise.resolve().then(() => {
       if (!start) {
         if (sheet) void animate(sheet, { opacity: [0, 1] }, { duration: MOTION.quick / 1000, ease: curve(EASE.out) });
         return;
@@ -120,7 +121,6 @@ export function TakeoverDialog({ botId, questionId, site, prompt, busy, error, s
     const visible = from && from.bottom > 0 && from.top < innerHeight && from.right > 0 && from.left < innerWidth;
     const target = visible ? flipFrom(node, from) : null;
     try {
-      const { animate } = await import("motion");
       const timing = { duration: (reduced ? MOTION.press : MOTION.panelOut) / 1000, ease: curve(EASE.in) };
       const runs = [] as Promise<unknown>[];
       if (scrim) runs.push(animate(scrim, { opacity: [1, 0] }, timing).then(() => undefined));
