@@ -988,5 +988,20 @@
       "shared": "Shared across Bots",
       "group": "This group only"
     }
+  },
+  "revise": {
+    "edit": "Edit",
+    "regenerate": "Regenerate",
+    "send": "Send",
+    "cancel": "Cancel",
+    "edited": "Edited",
+    "regenerated": "Regenerated",
+    "failed": "Couldn't do that. Try again.",
+    "reason_has_effects": "This turn acted outside the chat; send a new message instead",
+    "reason_run_active": "Still working",
+    "reason_not_latest": "Only the latest message",
+    "reason_not_direct_chat": "Direct chats only",
+    "reason_nothing_to_revise": "Nothing to redo",
+    "reason_unavailable": "Not available"
   }
 }

@@ -961,5 +961,20 @@
       "shared": "所有 Bot 共享",
       "group": "仅限此群组"
     }
+  },
+  "revise": {
+    "edit": "编辑",
+    "regenerate": "重新生成",
+    "send": "发送",
+    "cancel": "取消",
+    "edited": "已编辑",
+    "regenerated": "已重新生成",
+    "failed": "操作失败，请重试",
+    "reason_has_effects": "这一轮在对话外执行过操作，请发新消息",
+    "reason_run_active": "仍在进行",
+    "reason_not_latest": "只能修改最新一条",
+    "reason_not_direct_chat": "仅限私聊",
+    "reason_nothing_to_revise": "没有可重做的内容",
+    "reason_unavailable": "不可用"
   }
 }

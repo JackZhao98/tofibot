@@ -31,6 +31,7 @@ const loaders = {
   coverShell: () => import("./CoverShell"),
   surfaceViews: () => import("./SurfaceViews"),
   greetingSetup: () => import("./GreetingSetup"),
+  reviseStrip: () => import("./chat/ReviseStrip"),
   questionCard: () => import("./QuestionCard"),
   runContext: () => import("./RunContext"),
   stopMenu: () => import("./ComposerStopMenu"),
@@ -104,6 +105,7 @@ export const SidebarView = chunk("surfaceViews", module => module.SidebarView);
 export const WidgetView = chunk("surfaceViews", module => module.WidgetView);
 export const CoverView = chunk("surfaceViews", module => module.CoverView);
 export const GreetingSetup = chunk("greetingSetup", module => module.GreetingSetup);
+export const ReviseStrip = chunk("reviseStrip", module => module.ReviseStrip);
 export const PermissionCoach = chunk("permissionCoach", module => module.PermissionCoach);
 export const UpdateBanner = chunk("updateBanner", module => module.UpdateBanner);
 export const QuestionCard = chunk("questionCard", module => module.QuestionCard);

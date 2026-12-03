@@ -961,5 +961,20 @@
       "shared": "Bot間で共有",
       "group": "このグループのみ"
     }
+  },
+  "revise": {
+    "edit": "編集",
+    "regenerate": "再生成",
+    "send": "送信",
+    "cancel": "キャンセル",
+    "edited": "編集済み",
+    "regenerated": "再生成済み",
+    "failed": "実行できませんでした。もう一度お試しください",
+    "reason_has_effects": "このターンはチャット外で操作したため、新しいメッセージを送ってください",
+    "reason_run_active": "処理中",
+    "reason_not_latest": "最新のメッセージのみ",
+    "reason_not_direct_chat": "個別チャットのみ",
+    "reason_nothing_to_revise": "やり直す内容がありません",
+    "reason_unavailable": "利用できません"
   }
 }

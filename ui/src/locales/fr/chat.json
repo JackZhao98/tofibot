@@ -1015,5 +1015,20 @@
       "shared": "Partagé entre les Bots",
       "group": "Ce groupe uniquement"
     }
+  },
+  "revise": {
+    "edit": "Modifier",
+    "regenerate": "Régénérer",
+    "send": "Envoyer",
+    "cancel": "Annuler",
+    "edited": "Modifié",
+    "regenerated": "Régénéré",
+    "failed": "Échec. Réessayez.",
+    "reason_has_effects": "Ce tour a agi hors du chat ; envoyez un nouveau message",
+    "reason_run_active": "En cours",
+    "reason_not_latest": "Seulement le dernier message",
+    "reason_not_direct_chat": "Discussions directes uniquement",
+    "reason_nothing_to_revise": "Rien à refaire",
+    "reason_unavailable": "Indisponible"
   }
 }
