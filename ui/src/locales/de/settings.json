@@ -1813,7 +1813,9 @@
     "push_remove": "Entfernen",
     "brief": "Tagesbriefing",
     "brief_time": "Uhrzeit des Briefings",
-    "brief_no_primary": "Lege zuerst einen Hauptassistenten fest"
+    "brief_no_primary": "Lege zuerst einen Hauptassistenten fest",
+    "shared_links": "Geteilte Links",
+    "shared_open": "Öffnen"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",

@@ -46,6 +46,7 @@ export function MoreMenu({ t, active, trigger, setOpen, hasComputer, tasks, memb
     <button onClick={pick(usage)}>{t("header.usage")}</button>
     <button onClick={pick(approvals)}>{t("header.remembered_approvals")}</button>
     <button onClick={pick(copyLink)}>{t("header.copy_link")}</button>
+    <button data-action="share" onClick={pick(() => void sharePublicly(active))}>{t("header.share_public")}</button>
     <button onClick={() => { trigger.current?.focus(); settings(); setOpen(false); }}>{group ? t("header.group_settings") : t("header.bot_settings")}</button>
     <button className="delete-menu-action" onClick={pick(remove)}>{group ? t("header.delete_group") : t("header.delete_bot")}</button>
   </OverlayMenu>;
@@ -59,3 +60,20 @@ export function SourceMenu({ entries, label, trigger, setOpen }: { entries: Comp
 
 export { botCatState } from "./botCatState";
 export { CatTravel, catTravelOut } from "../catMotion";
+
+/** Public share link (contracts/share-links.md): freeze the conversation's text, copy the link, and open the page so
+ * the person sees exactly what others will see. Revoked in Settings > Chats > Shared links. */
+async function sharePublicly(active: Conversation) {
+  const tab = window.open("about:blank", "_blank");
+  try {
+    // Plain fetch: importing api.ts from this lazy chunk would reshuffle the entry bundle (AGENTS.md).
+    const response = await fetch(`/api/conversations/${encodeURIComponent(active.id)}/shares`, { method: "POST", credentials: "same-origin", headers: { "Content-Type": "application/json" } });
+    if (!response.ok) throw new Error(String(response.status));
+    const row = await response.json() as { path: string };
+    const url = new URL(row.path, window.location.origin).href;
+    void navigator.clipboard?.writeText(url).catch(() => undefined);
+    if (tab) { tab.opener = null; tab.location.href = url; }
+  } catch {
+    tab?.close();
+  }
+}

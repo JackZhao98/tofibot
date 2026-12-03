@@ -1813,7 +1813,9 @@
     "push_remove": "Remove",
     "brief": "Daily brief",
     "brief_time": "Brief time",
-    "brief_no_primary": "Choose a Primary Assistant first"
+    "brief_no_primary": "Choose a Primary Assistant first",
+    "shared_links": "Shared links",
+    "shared_open": "Open"
   },
   "approval": {
     "label": "Approval mode for this account",

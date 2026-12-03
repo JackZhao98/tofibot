@@ -1828,7 +1828,9 @@
     "push_remove": "Retirer",
     "brief": "Brief quotidien",
     "brief_time": "Heure du brief",
-    "brief_no_primary": "Choisissez d'abord un assistant principal"
+    "brief_no_primary": "Choisissez d'abord un assistant principal",
+    "shared_links": "Liens partagés",
+    "shared_open": "Ouvrir"
   },
   "approval": {
     "label": "Mode d’approbation de ce compte",

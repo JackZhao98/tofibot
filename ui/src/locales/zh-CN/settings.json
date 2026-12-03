@@ -1798,7 +1798,9 @@
     "push_remove": "移除",
     "brief": "每日简报",
     "brief_time": "简报时间",
-    "brief_no_primary": "请先设置主助理"
+    "brief_no_primary": "请先设置主助理",
+    "shared_links": "已分享的链接",
+    "shared_open": "打开"
   },
   "approval": {
     "label": "当前账号的审批模式",

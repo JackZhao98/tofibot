@@ -1798,7 +1798,9 @@
     "push_remove": "移除",
     "brief": "每日簡報",
     "brief_time": "簡報時間",
-    "brief_no_primary": "請先設定主助理"
+    "brief_no_primary": "請先設定主助理",
+    "shared_links": "已分享的連結",
+    "shared_open": "開啟"
   },
   "approval": {
     "label": "此帳號的核准模式",

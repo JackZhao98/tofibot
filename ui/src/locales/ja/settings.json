@@ -1798,7 +1798,9 @@
     "push_remove": "削除",
     "brief": "デイリーブリーフ",
     "brief_time": "ブリーフの時刻",
-    "brief_no_primary": "先にメインアシスタントを設定してください"
+    "brief_no_primary": "先にメインアシスタントを設定してください",
+    "shared_links": "共有中のリンク",
+    "shared_open": "開く"
   },
   "approval": {
     "label": "このアカウントの承認モード",

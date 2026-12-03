@@ -344,7 +344,8 @@
     "artifacts_scope_chat": "이 채팅",
     "artifacts_scope_group": "이 그룹",
     "artifacts_scope_bot": "이 Bot",
-    "artifacts_scope_all": "전체"
+    "artifacts_scope_all": "전체",
+    "share_public": "공개 링크 공유"
   },
   "history": {
     "boundary_failed": "읽지 않은 위치를 불러오지 못했습니다.",

@@ -969,6 +969,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 	if err := migrateDailyBrief(s.db); err != nil {
 		return err
 	}
+	if err := migrateShares(s.db); err != nil {
+		return err
+	}
 	if err := migrateAttention(s.db); err != nil {
 		return err
 	}
@@ -3447,6 +3450,10 @@ func (s *Server) handle(w http.ResponseWriter, r *http.Request) {
 		writeJSON(w, 200, map[string]any{"ok": true, "version": Version, "environment": s.instance.Environment, "instance_id": s.instance.ID})
 		return
 	}
+	if account, token, ok := shareToken(r.URL.Path); ok && account == "" {
+		s.serveShare(w, r, token)
+		return
+	}
 	if !strings.HasPrefix(r.URL.Path, "/api/") {
 		s.serveUI(w, r)
 		return
@@ -3539,7 +3546,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeExtensions(w, r, p) {
 		return
 	}
-	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) || s.routeDailyBrief(w, r, p) {
+	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) || s.routeDailyBrief(w, r, p) || s.routeShares(w, r, p) {
 		return
 	}
 	if s.routeProviders(w, r, p) || s.routeWebTools(w, r, p) || s.routeEnvironments(w, r, p) {
@@ -3962,6 +3969,10 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 		}
 	}
 	if s.routeRevise(w, r, c) {
+		return
+	}
+	if r.Method == http.MethodPost && r.URL.Path == "/api/conversations/"+id+"/shares" {
+		s.routeShares(w, r, "conversations/"+c.ID+"/shares")
 		return
 	}
 	if mid, action, ok := queuedMessageAction(r.URL.Path, id); ok {

@@ -349,7 +349,8 @@
     "artifacts_scope_chat": "Dieser Chat",
     "artifacts_scope_group": "Diese Gruppe",
     "artifacts_scope_bot": "Dieser Bot",
-    "artifacts_scope_all": "Alle"
+    "artifacts_scope_all": "Alle",
+    "share_public": "Öffentlichen Link teilen"
   },
   "history": {
     "boundary_failed": "Ungelesen-Position konnte nicht geladen werden.",

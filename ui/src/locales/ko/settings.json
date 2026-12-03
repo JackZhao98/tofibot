@@ -1798,7 +1798,9 @@
     "push_remove": "제거",
     "brief": "데일리 브리핑",
     "brief_time": "브리핑 시간",
-    "brief_no_primary": "먼저 기본 어시스턴트를 설정하세요"
+    "brief_no_primary": "먼저 기본 어시스턴트를 설정하세요",
+    "shared_links": "공유한 링크",
+    "shared_open": "열기"
   },
   "approval": {
     "label": "이 계정의 승인 모드",
