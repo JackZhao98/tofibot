@@ -55,6 +55,9 @@ await mkdir(path.join(output,'previews'),{recursive:true});
 await mkdir(path.join(root,'src/icons'),{recursive:true});
 await Promise.all(entries.map(([name,content])=>writeFile(path.join(output,name),content)));
 await writeFile(path.join(root,'src/icons/catalog.json'),json);
+// The app bundles only what drawing needs (labels, tags and categories are design-page metadata; catalog.json keeps them).
+const runtime={motions,icons:Object.fromEntries(Object.entries(icons).map(([name,icon])=>[name,{motion:icon.motion,nodes:icon.nodes,filledNodes:icon.filledNodes}]))};
+await writeFile(path.join(root,'src/icons/runtime.json'),JSON.stringify(runtime)+'\n');
 
 if(process.argv.includes('--png')){
   for(const [name] of entries.filter(([name])=>name==='tofi-contact-sheet.svg'||name.startsWith('previews/'))){
@@ -66,6 +69,6 @@ if(process.argv.includes('--png')){
 for(const name of ['previews/tofi-motion.gif','tofi-contact-sheet.png',...Array.from({length:6},(_,i)=>`previews/tofi-rounded-${String(i+1).padStart(2,'0')}.png`)]){
   try{entries.push([name,await readFile(path.join(output,name))]);}catch(error){if(error.code!=='ENOENT')throw error;}
 }
-for(const name of ['index.tsx','catalog.json','README.md','motion.mjs','motion.d.mts'])entries.push([`react/${name}`,await readFile(path.join(root,'src/icons',name))]);
+for(const name of ['index.tsx','catalog.json','runtime.json','README.md','motion.mjs','motion.d.mts'])entries.push([`react/${name}`,await readFile(path.join(root,'src/icons',name))]);
 await writeFile(path.join(output,'tofi-icons.zip'),zip(entries));
 console.log(`Exported ${names.length} named icons, ${names.length*2} SVGs, ${categories.length} categories, paired grid sheets and ZIP.`);

@@ -1,14 +1,11 @@
 import { createElement, useEffect, useId, useRef, type SVGProps } from 'react';
-import catalog from './catalog.json';
+import catalog from './runtime.json';
 import { createTofiMotion, type IconMotion, type MotionCatalog } from './motion.mjs';
 export { createTofiMotion } from './motion.mjs';
 
 export type TofiIconName = keyof typeof catalog.icons;
 export type TofiIconNode = readonly [string, Record<string, string | number>];
 export type TofiIconDefinition = {
-  label: string;
-  category: string;
-  tags: string;
   motion: IconMotion;
   nodes: readonly TofiIconNode[];
   filledNodes: readonly TofiIconNode[];
@@ -16,7 +13,6 @@ export type TofiIconDefinition = {
 
 // JSON inference widens the generator's [element, attributes] tuples to arrays.
 export const tofiIcons = catalog.icons as unknown as Record<TofiIconName, TofiIconDefinition>;
-export const tofiIconCategories = catalog.categories;
 export const tofiIconNames = Object.keys(tofiIcons) as TofiIconName[];
 
 export type TofiIconProps = Omit<SVGProps<SVGSVGElement>, 'children' | 'dangerouslySetInnerHTML' | 'name' | 'title'> & {
