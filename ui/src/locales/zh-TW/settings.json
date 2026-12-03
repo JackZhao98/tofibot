@@ -1795,7 +1795,10 @@
     "push_state_denied": "瀏覽器已封鎖本站通知",
     "push_state_desktop": "Mac App 自行傳送通知",
     "push_unnamed": "未命名裝置",
-    "push_remove": "移除"
+    "push_remove": "移除",
+    "brief": "每日簡報",
+    "brief_time": "簡報時間",
+    "brief_no_primary": "請先設定主助理"
   },
   "approval": {
     "label": "此帳號的核准模式",

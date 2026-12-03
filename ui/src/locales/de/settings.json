@@ -1810,7 +1810,10 @@
     "push_state_denied": "Mitteilungen für diese Seite sind im Browser blockiert",
     "push_state_desktop": "Die Mac-App sendet Mitteilungen selbst",
     "push_unnamed": "Unbenanntes Gerät",
-    "push_remove": "Entfernen"
+    "push_remove": "Entfernen",
+    "brief": "Tagesbriefing",
+    "brief_time": "Uhrzeit des Briefings",
+    "brief_no_primary": "Lege zuerst einen Hauptassistenten fest"
   },
   "approval": {
     "label": "Freigabemodus für dieses Konto",

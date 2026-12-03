@@ -966,6 +966,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 	if err := migrateMessageRevise(s.db); err != nil {
 		return err
 	}
+	if err := migrateDailyBrief(s.db); err != nil {
+		return err
+	}
 	if err := migrateAttention(s.db); err != nil {
 		return err
 	}
@@ -3536,7 +3539,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeExtensions(w, r, p) {
 		return
 	}
-	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) {
+	if s.routeOnboardingHandovers(w, r, p) || s.routeUsage(w, r, p) || s.routeUsageRuns(w, r, p) || s.routeSpend(w, r, p) || s.routeNotifications(w, r, p) || s.routeWebPush(w, r, p) || s.routeDailyBrief(w, r, p) {
 		return
 	}
 	if s.routeProviders(w, r, p) || s.routeWebTools(w, r, p) || s.routeEnvironments(w, r, p) {

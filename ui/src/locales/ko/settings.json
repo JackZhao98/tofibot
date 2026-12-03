@@ -1795,7 +1795,10 @@
     "push_state_denied": "브라우저에서 이 사이트의 알림이 차단되었습니다",
     "push_state_desktop": "Mac 앱이 직접 알림을 보냅니다",
     "push_unnamed": "이름 없는 기기",
-    "push_remove": "제거"
+    "push_remove": "제거",
+    "brief": "데일리 브리핑",
+    "brief_time": "브리핑 시간",
+    "brief_no_primary": "먼저 기본 어시스턴트를 설정하세요"
   },
   "approval": {
     "label": "이 계정의 승인 모드",

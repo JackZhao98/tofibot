@@ -1795,7 +1795,10 @@
     "push_state_denied": "ブラウザでこのサイトの通知がブロックされています",
     "push_state_desktop": "Mac アプリが通知を送信します",
     "push_unnamed": "名前のないデバイス",
-    "push_remove": "削除"
+    "push_remove": "削除",
+    "brief": "デイリーブリーフ",
+    "brief_time": "ブリーフの時刻",
+    "brief_no_primary": "先にメインアシスタントを設定してください"
   },
   "approval": {
     "label": "このアカウントの承認モード",
