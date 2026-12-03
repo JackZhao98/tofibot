@@ -365,7 +365,8 @@
     "view_activity": "查看工作過程",
     "hide_activity": "收起工作過程",
     "just_now": "剛剛",
-    "more": "更多"
+    "more": "更多",
+    "read_aloud": "朗讀"
   },
   "list": {
     "separator": "、"

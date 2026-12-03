@@ -365,7 +365,8 @@
     "view_activity": "활동 보기",
     "hide_activity": "활동 숨기기",
     "just_now": "방금",
-    "more": "더 보기"
+    "more": "더 보기",
+    "read_aloud": "소리 내어 읽기"
   },
   "list": {
     "separator": ", "

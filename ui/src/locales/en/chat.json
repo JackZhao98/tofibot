@@ -370,7 +370,8 @@
     "view_activity": "View activity",
     "hide_activity": "Hide activity",
     "just_now": "Just now",
-    "more": "More"
+    "more": "More",
+    "read_aloud": "Read aloud"
   },
   "list": {
     "separator": ", "
