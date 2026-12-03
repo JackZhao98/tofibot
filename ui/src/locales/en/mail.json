@@ -52,5 +52,24 @@
     "draft_reply": "Ask the Bot to draft a reply",
     "copied": "Copied",
     "copy": "Copy"
+  },
+  "genui": {
+    "card": "Card",
+    "table": "Table",
+    "chart": "Chart",
+    "comparison": "Comparison",
+    "no_rows": "No rows",
+    "no_data": "No data",
+    "no_items": "No items yet",
+    "show_all": "Show all {{count}} rows",
+    "show_fewer": "Show fewer",
+    "submit": "Submit",
+    "sent": "Sent",
+    "failed": "Couldn't send. Try again.",
+    "recommended": "Recommended",
+    "progress": "{{done}} of {{total}} done",
+    "state_done": "Done",
+    "state_active": "In progress",
+    "state_pending": "Not started"
   }
 }

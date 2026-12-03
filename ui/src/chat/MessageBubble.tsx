@@ -98,7 +98,7 @@ export function MessageBubble({ receipt, message, replyTarget, replyTargetName, 
     const label = sender?.name ?? senderName ?? "Bot";
     return <article className={`message message-bot message-ui-card${showAvatar ? " is-group" : " is-dm"}`} title={`${formatExactTime(message.created_at, timezone)} · ${timezone}`}>
       {showAvatar && <div className="message-avatar tb-cat-only"><Avatar label={label} id={message.sender_bot_id ?? "bot"} mini /></div>}
-      <div className="message-body">{showIdentity && (!compact || showAvatar) && <div className="message-meta"><strong>{label}</strong></div>}<Suspense fallback={null}><DisplayCard card={message.card} bot={message.sender_bot_id ? { id: message.sender_bot_id, name: label } : undefined} onDraftReply={onDraftReply} /></Suspense>{tools && <div className="message-tools">{tools}</div>}</div>
+      <div className="message-body">{showIdentity && (!compact || showAvatar) && <div className="message-meta"><strong>{label}</strong></div>}<Suspense fallback={null}><DisplayCard card={message.card} conversationId={message.conversation_id} bot={message.sender_bot_id ? { id: message.sender_bot_id, name: label } : undefined} onDraftReply={onDraftReply} /></Suspense>{tools && <div className="message-tools">{tools}</div>}</div>
     </article>;
   }
   if (message.kind === "scheduled_task") {

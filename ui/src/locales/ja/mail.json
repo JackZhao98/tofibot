@@ -52,5 +52,24 @@
     "draft_reply": "Botに返信の下書きを依頼",
     "copied": "コピーしました",
     "copy": "コピー"
+  },
+  "genui": {
+    "card": "カード",
+    "table": "表",
+    "chart": "グラフ",
+    "comparison": "比較",
+    "no_rows": "行がありません",
+    "no_data": "データなし",
+    "no_items": "項目はまだありません",
+    "show_all": "全 {{count}} 行を表示",
+    "show_fewer": "折りたたむ",
+    "submit": "送信",
+    "sent": "送信済み",
+    "failed": "送信できませんでした。もう一度お試しください。",
+    "recommended": "おすすめ",
+    "progress": "{{total}} 件中 {{done}} 件完了",
+    "state_done": "完了",
+    "state_active": "進行中",
+    "state_pending": "未着手"
   }
 }

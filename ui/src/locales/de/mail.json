@@ -52,5 +52,24 @@
     "draft_reply": "Bot um einen Antwortentwurf bitten",
     "copied": "Kopiert",
     "copy": "Kopieren"
+  },
+  "genui": {
+    "card": "Karte",
+    "table": "Tabelle",
+    "chart": "Diagramm",
+    "comparison": "Vergleich",
+    "no_rows": "Keine Zeilen",
+    "no_data": "Keine Daten",
+    "no_items": "Noch keine Einträge",
+    "show_all": "Alle {{count}} Zeilen anzeigen",
+    "show_fewer": "Weniger anzeigen",
+    "submit": "Senden",
+    "sent": "Gesendet",
+    "failed": "Senden fehlgeschlagen. Bitte erneut versuchen.",
+    "recommended": "Empfohlen",
+    "progress": "{{done}} von {{total}} erledigt",
+    "state_done": "Erledigt",
+    "state_active": "In Arbeit",
+    "state_pending": "Offen"
   }
 }
