@@ -283,6 +283,9 @@ export function workspace(options: AppOptions): Synthetic {
       if (what === "schedules" || what === "schedule-occurrences" || what === "work-items" || what === "remembered-approvals") return json({ schedules: [], occurrences: [], work_items: [], grants: [] });
       if (what === "task-cards") return json({ tasks: options.tasks && id === "grp_launch" ? TASKS : [] });
       if (what === "read") return json({ read_seq: 99 });
+      // Edit and regenerate are offered on the newest exchange of a direct chat (contracts/message-revise.md).
+      if (what === "revise") { const last = [...list].reverse().find(item => item.role === "user"); return json({ message_id: last?.id, edit: "ok", regenerate: "ok" }); }
+      if (what === "revisions") return json({ revisions: [] });
     }
     if (p === "/api/usage/spend") return json({ month: "2026-11", month_start: "2026-11-01T00:00:00Z", month_end: "2026-12-01T00:00:00Z", timezone: "UTC", spend_usd: options.spend === "reached" ? 100 : options.spend === "near" ? 84.2 : 12, limit_usd: options.spend ? 100 : 0, state: options.spend ?? "off" });
     if (p === "/api/questions") return json({ questions: questions(url.searchParams.get("conversation_id") ?? "") });

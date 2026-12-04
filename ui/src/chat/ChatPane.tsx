@@ -302,7 +302,8 @@ export function ChatPane({ header, mobileList, modalPanelOpen, desktopExpanded, 
                     const lastUser = [...messages].reverse().find(item => item.role === "user" && !item.local);
                     const settled = !runs.some(run => run.conversation_id === active.id && (run.status === "queued" || run.status === "running" || run.status === "waiting"));
                     const last = messages.at(-1);
-                    return lastUser ? <Suspense fallback={null}><ReviseStrip conversationId={active.id} lastUser={lastUser} settled={settled} version={`${last?.id ?? ""}:${runs.filter(run => run.conversation_id === active.id).map(run => run.status).join(",")}`} /></Suspense> : null;
+                    const lastReply = [...messages].reverse().find(item => item.role === "assistant" && !item.local);
+                    return lastUser ? <Suspense fallback={null}><ReviseStrip conversationId={active.id} lastUser={lastUser} lastReply={lastReply} settled={settled} version={`${last?.id ?? ""}:${runs.filter(run => run.conversation_id === active.id).map(run => run.status).join(",")}`} /></Suspense> : null;
                   })()}
                   {greeting.stage === "typing" && activeBot && <CompactLiveLine key={`greeting-${greeting.shown}`} label={`${t("live.thinking")}…`} botId={activeBot.id} botName={activeBot.name} at={activeBot.created_at} showName={false} ariaLabel={t("live.status_label", { name: activeBot.name })} />}
                   {active.kind === "dm" && !active.archived && activeBot && !activeBot.archived && loadedId === active.id && !loadingMessages && !snapshotError && greeting.stage === "done" && messages.every(message => message.role !== "user") && <Suspense fallback={null}>{activeBot.onboarding_pending

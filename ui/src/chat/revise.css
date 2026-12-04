@@ -1,13 +1,22 @@
 @layer legacy {
-.revise-strip { display:flex; flex-direction:column; gap:var(--space-1); margin:var(--space-1) 0 var(--space-2); }
-.revise-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
+.revise-slot { display:contents; }
+.revise-strip { display:flex; flex-direction:column; gap:var(--space-1); margin-top:2px; }
+.revise-actions { display:flex; gap:var(--space-1); justify-content:flex-end; color:var(--muted); }
+.revise-actions--reply { justify-content:flex-start; margin-top:2px; }
+/* The pencil under your own message shows on hover or focus, like the message's other actions; always on touch. */
+@media (hover:hover) and (pointer:fine) {
+  .message-block .revise-strip .revise-actions { opacity:0; transition:opacity var(--m-fast, 120ms) ease; }
+  .message-block:is(:hover, :focus-within, :has(.message-hover-actions)) .revise-strip .revise-actions { opacity:1; }
+}
+.message-block.is-revising > :not(.revise-slot) { display:none; }
 .revise-history { display:flex; flex-direction:column; align-items:flex-end; gap:var(--space-1); }
 .revise-toggle { all:unset; cursor:pointer; font-size:12px; color:var(--muted); }
 .revise-toggle:hover, .revise-toggle:focus-visible { color:var(--ink); text-decoration:underline; }
-.revise-versions { list-style:none; margin:0; padding:var(--space-2); border-radius:var(--radius-md, var(--radius-sm)); background:var(--surface-2); color:var(--muted); max-width:min(88%, 640px); display:flex; flex-direction:column; gap:var(--space-2); white-space:pre-wrap; }
+.revise-versions { list-style:none; margin:0; padding:var(--space-2); border-radius:var(--radius-md); background:var(--surface-2); color:var(--muted); max-width:min(88%, 640px); display:flex; flex-direction:column; gap:var(--space-2); white-space:pre-wrap; }
 .revise-versions li[data-role="user"] { align-self:flex-end; }
-.revise-editor { display:flex; flex-direction:column; gap:var(--space-1); align-self:flex-end; width:min(88%, 640px); }
-.revise-editor textarea { font:inherit; resize:vertical; padding:var(--space-2); border-radius:var(--radius-md, var(--radius-sm)); border:1px solid var(--line); background:var(--surface); color:var(--ink); }
+.revise-editor { display:flex; flex-direction:column; gap:var(--space-2); align-self:flex-end; margin-left:auto; width:min(88%, 640px); }
+.revise-editor textarea { font:inherit; line-height:1.5; resize:none; min-height:88px; padding:12px 16px; border-radius:var(--radius-lg); border:1px solid var(--line); background:var(--surface); color:var(--ink); box-shadow:var(--shadow-sm); outline:none; }
+.revise-editor textarea:focus, .revise-editor textarea:focus-visible { outline:none; border-color:var(--ink-3, var(--muted)); }
 .revise-editor-actions { display:flex; gap:var(--space-1); justify-content:flex-end; }
 .revise-error { margin:0; text-align:right; color:var(--danger-text); font-size:12px; }
 }

@@ -3,10 +3,12 @@
  * The server decides whether the exchange can be revised (only when its run did nothing outside the chat); a refused
  * action is shown disabled with its named reason as the tooltip. Earlier versions fold under "Edited" / "Regenerated".
  */
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useLayoutEffect, useRef, useState } from "react";
+import { createPortal } from "react-dom";
 import { request, ApiError } from "../api";
 import { useTranslation } from "../i18n";
 import { Button } from "../ds/Button/Button";
+import { IconButton } from "../ds/IconButton/IconButton";
 import { readReplyMarker } from "../replyMarker";
 import type { Message } from "../types";
 import "./revise.css";
@@ -17,7 +19,29 @@ type Revision = { id: string; reason: "edited" | "regenerated"; replaced_by: str
 
 const base = (conversationId: string) => `/api/conversations/${encodeURIComponent(conversationId)}`;
 
-export function ReviseStrip({ conversationId, lastUser, settled, version }: { conversationId: string; lastUser: Message | undefined; settled: boolean; version: string }) {
+/** Finds a rendered message block and keeps a slot at its end for a portal (the block is React's; the slot is ours). */
+function useSlot(id: string | undefined, version: string) {
+  const [slot, setSlot] = useState<HTMLElement | null>(null);
+  useLayoutEffect(() => {
+    if (!id) { setSlot(null); return; }
+    const node = document.createElement("div");
+    node.className = "revise-slot";
+    // The block may be drawn after this strip (a windowed first paint, a re-keyed row): attach whenever it is there.
+    const attach = () => {
+      const block = document.querySelector<HTMLElement>(`.message-block[data-message-id="${CSS.escape(id)}"]`);
+      if (block && node.parentElement !== block) { block.appendChild(node); setSlot(node); }
+      else if (!block && node.parentElement) { node.remove(); setSlot(null); }
+    };
+    attach();
+    const list = document.querySelector(".message-list");
+    const watch = list ? new MutationObserver(attach) : null;
+    if (list) watch!.observe(list, { childList: true });
+    return () => { watch?.disconnect(); node.remove(); };
+  }, [id, version]);
+  return slot;
+}
+
+export function ReviseStrip({ conversationId, lastUser, lastReply, settled, version }: { conversationId: string; lastUser: Message | undefined; lastReply?: Message; settled: boolean; version: string }) {
   const { t } = useTranslation("chat");
   const [check, setCheck] = useState<Check | null>(null);
   const [revisions, setRevisions] = useState<Revision[]>([]);
@@ -61,8 +85,17 @@ export function ReviseStrip({ conversationId, lastUser, settled, version }: { co
     requestAnimationFrame(() => { box.current?.focus(); box.current?.setSelectionRange(box.current.value.length, box.current.value.length); });
   }
 
+  const userSlot = useSlot(lastUser?.id, version);
+  const replySlot = useSlot(lastReply && lastUser && lastReply.seq > lastUser.seq ? lastReply.id : undefined, version);
+  useEffect(() => {
+    const block = userSlot?.parentElement;
+    block?.classList.toggle("is-revising", editing);
+    return () => { block?.classList.remove("is-revising"); };
+  }, [userSlot, editing]);
+  const can = Boolean(check && lastUser && check.message_id === lastUser.id);
   if (!lastUser || (!check && !mine.length)) return null;
-  return <div className="revise-strip" data-revise={check?.edit ?? "loading"}>
+  return <>
+  {userSlot && createPortal(<div className="revise-strip" data-revise={check?.edit ?? "loading"}>
     {mine.map(revision => <div key={revision.id} className="revise-history">
       <button type="button" className="revise-toggle" aria-expanded={open === revision.id} onClick={() => setOpen(open === revision.id ? null : revision.id)}>
         {t(revision.reason === "edited" ? "revise.edited" : "revise.regenerated")}
@@ -78,10 +111,13 @@ export function ReviseStrip({ conversationId, lastUser, settled, version }: { co
         <Button variant="ghost" size="sm" onClick={() => setEditing(false)} disabled={busy}>{t("revise.cancel")}</Button>
         <Button variant="primary" size="sm" onClick={() => void save()} busy={busy} disabled={busy || !text.trim()}>{t("revise.send")}</Button>
       </div>
-    </div> : check && check.message_id === lastUser.id && <div className="revise-actions">
-      <Button variant="ghost" size="sm" icon="edit" disabled={busy || check.edit !== "ok"} title={check.edit === "ok" ? undefined : reason(check.edit)} data-action="edit" onClick={startEdit}>{t("revise.edit")}</Button>
-      <Button variant="ghost" size="sm" icon="retry" disabled={busy || check.regenerate !== "ok"} title={check.regenerate === "ok" ? undefined : reason(check.regenerate)} data-action="regenerate" onClick={() => void regenerate()}>{t("revise.regenerate")}</Button>
+    </div> : can && check!.edit === "ok" && <div className="revise-actions">
+      <IconButton size="sm" icon="edit" label={t("revise.edit")} disabled={busy} data-action="edit" onClick={startEdit} />
     </div>}
     {failed && <p className="revise-error" role="alert">{failed}</p>}
-  </div>;
+  </div>, userSlot)}
+  {replySlot && can && check!.regenerate === "ok" && !editing && createPortal(<div className="revise-actions revise-actions--reply">
+    <IconButton size="sm" icon="retry" label={t("revise.regenerate")} disabled={busy} data-action="regenerate" onClick={() => void regenerate()} />
+  </div>, replySlot)}
+  </>;
 }
