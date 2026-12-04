@@ -5,7 +5,7 @@
 .revise-actions--reply { justify-content:flex-start; margin-top:2px; }
 /* The pencil under your own message shows on hover or focus, like the message's other actions; always on touch. */
 @media (hover:hover) and (pointer:fine) {
-  .message-block .revise-strip .revise-actions { opacity:0; transition:opacity var(--m-fast) var(--ease-out); }
+  .message-block .revise-strip .revise-actions { opacity:0; transition:opacity var(--m-instant) var(--ease-out); }
   .message-block:hover .revise-strip .revise-actions, .message-block:focus-within .revise-strip .revise-actions, .message-block:has(.message-hover-actions) .revise-strip .revise-actions { opacity:1; }
 }
 .message-block.is-revising > :not(.revise-slot) { display:none; }
