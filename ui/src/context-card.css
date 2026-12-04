@@ -99,7 +99,7 @@
 /* Cold Memory and Usage chunks occupy their final surface on the first paint. */
 .surface-loading{padding:16px;min-height:160px}
 .surface-skeleton{display:grid;gap:12px;padding:14px;min-height:112px}
-.surface-skeleton i{display:block;height:16px;border-radius:6px;background:var(--surface-2)}
+.surface-skeleton i{display:block;height:16px;border-radius:var(--radius-xs);background:var(--surface-2)}
 .surface-skeleton i:last-child{width:65%}
 /* Narrow work panels open where they will be read, with no off-screen travel. */
 .workspace .detail-pane.context-panel:not(.widget-column){transform:none;translate:none;transition:opacity var(--m-quick) var(--ease-out),visibility var(--m-quick);opacity:0;background:color-mix(in srgb,var(--surface) 96%,transparent);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur)}

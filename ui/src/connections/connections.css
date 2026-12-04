@@ -35,7 +35,7 @@
 .connect-steps>li>*+*{margin-top:10px}
 .connect-steps>li::marker{color:var(--muted)}
 .connect-steps p{margin:0;color:var(--ink-soft)}
-.connect-code{display:block;overflow-wrap:anywhere;padding:9px 12px;border-radius:8px;background:var(--sunk);font-size:12px}
+.connect-code{display:block;overflow-wrap:anywhere;padding:9px 12px;border-radius:var(--radius-sm);background:var(--sunk);font-size:12px}
 .connect-link{display:inline-flex;align-items:center;min-height:44px;color:var(--ink);text-underline-offset:4px}
 .connect-dialog .sheet-actions{padding-top:4px}
 .connect-dialog .mcp-google-setup p{margin:12px 0 4px;color:var(--ink-soft);font:var(--type-meta)}
@@ -56,7 +56,7 @@
 /* A directory row is one surface: the button fills it, the hover fill covers the repo line too, and
    the + / Added sits at the right edge. Rows are separated by space, not rules. */
 .connect-dialog .integration-grid{display:grid;grid-template-columns:minmax(0,1fr);gap:2px}
-.connect-dialog .integration-item{position:relative;border-radius:12px;transition:background var(--m-quick) var(--ease-out)}
+.connect-dialog .integration-item{position:relative;border-radius:var(--radius-md);transition:background var(--m-quick) var(--ease-out)}
 .connect-dialog .integration-item:has(.integration-tile:not(:disabled)):hover{background:color-mix(in srgb,var(--ink) 5%,transparent)}
 .connect-dialog .integration-item .integration-tile,.connect-dialog .integration-item .integration-tile:hover:not(:disabled){width:100%;border:0;padding:12px;background:transparent}
 .integration-repo{padding:0 12px 12px 62px}
@@ -155,7 +155,7 @@
 .conn-bots-fold[data-open]{grid-template-rows:1fr;opacity:1;transition-duration:var(--m-panel-in),var(--m-base);transition-timing-function:var(--ease-out)}
 .conn-bots-fold>div{min-height:0;overflow:hidden}
 .conn-bots{display:grid;gap:2px;margin:0 0 8px;padding:6px;list-style:none;border-radius:18px;background:var(--surface-2)}
-.conn-bots label{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:12px;transition:background var(--m-quick) var(--ease-out)}
+.conn-bots label{display:flex;align-items:center;gap:10px;min-height:44px;padding:4px 10px;border-radius:var(--radius-md);transition:background var(--m-quick) var(--ease-out)}
 .conn-bots label:hover{background:var(--sunk)}
 .conn-bots .avatar,.conn-bots .tofi-avatar{flex:none;width:28px;height:28px}
 .conn-bots span{min-width:0;overflow-wrap:anywhere;font:500 13.5px/1.4 var(--font-body)}
@@ -165,7 +165,7 @@
    (a box-shadow transition over --m-quick); reduced motion drops it. */
 .connect-scope{border:0;padding:0;min-width:0}.connect-scope legend{padding:0;margin-bottom:6px}
 .connect-scope-cards{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
-.connect-scope-card{border:0;text-align:left;color:var(--ink);position:relative;display:grid;gap:3px;align-content:start;padding:12px 14px;border-radius:14px;background:var(--surface-2);box-shadow:inset 0 0 0 2px transparent;transition:box-shadow var(--m-quick) var(--ease-out),background var(--m-quick) var(--ease-out)}
+.connect-scope-card{border:0;text-align:left;color:var(--ink);position:relative;display:grid;gap:3px;align-content:start;padding:12px 14px;border-radius:var(--radius-md);background:var(--surface-2);box-shadow:inset 0 0 0 2px transparent;transition:box-shadow var(--m-quick) var(--ease-out),background var(--m-quick) var(--ease-out)}
 .connect-scope-card:hover{background:var(--sunk)}
 .connect-scope-card[data-state="checked"]{background:var(--surface);box-shadow:inset 0 0 0 2px var(--ink)}
 .connect-scope-card:focus-visible{outline:var(--focus-ring-width) solid var(--focus);outline-offset:2px}

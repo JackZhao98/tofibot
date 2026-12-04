@@ -15,20 +15,20 @@
 .group-menu-trigger .tb-btn-label{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .group-menu button{display:flex;align-items:center;gap:8px}
 .group-menu-gap{display:inline-block;width:16px;height:16px;flex:none}
-.admin-bulk{position:sticky;bottom:12px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;padding:10px 14px;border:0;box-shadow:var(--shadow-sm);border-radius:14px;background:var(--surface);box-shadow:var(--shadow-2,0 6px 18px color-mix(in srgb,var(--ink) 14%,transparent))}
+.admin-bulk{position:sticky;bottom:12px;z-index:2;display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin-top:12px;padding:10px 14px;border:0;box-shadow:var(--shadow-sm);border-radius:var(--radius-md);background:var(--surface);box-shadow:var(--shadow-2,0 6px 18px color-mix(in srgb,var(--ink) 14%,transparent))}
 .admin-bulk-count{flex:1 1 auto;color:var(--ink);font:600 13px/1.4 var(--font-body)}
 
 /* Groups: list on the left, editor on the right; one column on a phone */
 .admin-groups{display:grid;gap:22px;align-content:start;min-width:0;max-width:960px}
 .admin-groups .admin-intro{margin:0;color:var(--muted);font:13px/1.6 var(--font-body)}
-.admin-groups .admin-error{margin:0;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
+.admin-groups .admin-error{margin:0;padding:10px 12px;border:0;border-radius:var(--radius-md);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
 .ag-layout{display:grid;grid-template-columns:240px minmax(0,1fr);gap:24px;align-items:start}
 .ag-side{display:grid;gap:10px;min-width:0}
 .ag-side-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
 .ag-side-head h4{margin:0;color:var(--ink);font:600 16px/1.3 var(--font-display)}
 .ag-new{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 10px;font-size:13px}
 .ag-list{display:grid;gap:6px;min-width:0}
-.ag-item{display:grid;gap:3px;width:100%;padding:11px 13px;border:0;border-radius:14px;background:var(--surface-2);color:var(--ink);text-align:left;cursor:pointer;transition:background var(--m-quick) var(--ease-out),}
+.ag-item{display:grid;gap:3px;width:100%;padding:11px 13px;border:0;border-radius:var(--radius-md);background:var(--surface-2);color:var(--ink);text-align:left;cursor:pointer;transition:background var(--m-quick) var(--ease-out),}
 .ag-item:hover{background:var(--sunk)}
 .ag-item[aria-current="true"]{background:var(--surface);box-shadow:var(--shadow-sm)}
 .ag-item:focus-visible{outline:var(--focus-ring-width) solid var(--focus);outline-offset:2px}
@@ -52,7 +52,7 @@
 .ag-member-actions{margin:-38px 0 12px}
 .ag-member{display:grid;grid-template-columns:40px minmax(0,1fr) auto;align-items:center;gap:14px;padding:12px 16px}
 .ag-pick{display:grid;gap:4px;margin:0;padding:0;border:0;max-height:min(50vh,360px);overflow:auto}
-.ag-pick-row{display:grid;grid-template-columns:20px 40px minmax(0,1fr);align-items:center;gap:12px;padding:8px 6px;border-radius:10px;cursor:pointer}
+.ag-pick-row{display:grid;grid-template-columns:20px 40px minmax(0,1fr);align-items:center;gap:12px;padding:8px 6px;border-radius:var(--radius-sm);cursor:pointer}
 .ag-pick-row:hover{background:var(--surface-2)}
 .ag-pick-row input{width:18px;height:18px;margin:0;accent-color:var(--grape)}
 .ag-override-control{display:flex;flex-wrap:wrap;align-items:center;justify-content:flex-end;gap:10px}
@@ -61,7 +61,7 @@
 /* Organization resources */
 .admin-resources{display:grid;gap:26px;align-content:start;min-width:0;max-width:860px}
 .admin-resources .admin-intro{margin:0;color:var(--muted);font:13px/1.6 var(--font-body)}
-.admin-resources .admin-error{margin:0;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
+.admin-resources .admin-error{margin:0;padding:10px 12px;border:0;border-radius:var(--radius-md);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
 .admin-resources .org-card+.org-card,.admin-resources .org-card+.org-vm{margin-top:12px}
 .admin-resources .provider-key-line{display:flex;flex-wrap:wrap;align-items:center;gap:6px 10px}
 .admin-resources .org-template{display:grid;gap:4px;margin:6px 0 0;min-width:0}
@@ -97,7 +97,7 @@
 }
 
 /* Remote backups card: the Recovery Key is shown once, selectable and in monospace. */
-.backup-recovery-key { display: block; margin: 8px 0; padding: 10px 12px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; letter-spacing: 0.04em; word-break: break-all; user-select: all; border-radius: 8px; background: var(--sunk); }
+.backup-recovery-key { display: block; margin: 8px 0; padding: 10px 12px; font-family: var(--font-mono, ui-monospace, monospace); font-size: 15px; letter-spacing: 0.04em; word-break: break-all; user-select: all; border-radius: var(--radius-sm); background: var(--sunk); }
 .backup-key, .backup-settings, .backup-status, .backup-restore { display: grid; gap: 8px; margin-top: 16px; }
 .backup-hint { margin: -2px 0 4px; color: var(--muted); font: var(--type-meta); }
 .backup-settings > .provider-key-row { display: grid; grid-template-columns: minmax(0, 1fr) 120px; align-items: center; gap: 12px; }

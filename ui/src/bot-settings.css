@@ -26,9 +26,9 @@
 /* The avatar picker opens on its own button, in the layer root (outside .workspace), so it carries its own rules here. */
 .bot-style-pop { z-index:calc(var(--z-dialog) + 1); width:min(372px,calc(100vw - 24px)); max-height:min(640px,var(--radix-popover-content-available-height,640px)); overflow:hidden auto; overscroll-behavior:contain; padding:14px; outline:none; }
 .bot-style-pop .bot-avatar-picker.bot-avatar-v2 { display:grid; gap:14px; margin:0; padding:0; border:0; background:transparent; }
-.bot-style-pop .bot-avatar-stage { position:relative; display:grid; place-items:center; min-height:190px; overflow:hidden; border-radius:14px; background:var(--surface-2); }
+.bot-style-pop .bot-avatar-stage { position:relative; display:grid; place-items:center; min-height:190px; overflow:hidden; border-radius:var(--radius-md); background:var(--surface-2); }
 .bot-style-pop .bot-avatar-stage > .avatar, .bot-style-pop .bot-avatar-stage > .avatar > .tofi-avatar { display:block; width:150px; height:150px; }
-.bot-style-pop .bot-avatar-state { display:flex; gap:3px; padding:3px; border-radius:12px; background:var(--surface-2); }
+.bot-style-pop .bot-avatar-state { display:flex; gap:3px; padding:3px; border-radius:var(--radius-md); background:var(--surface-2); }
 .bot-style-pop .bot-avatar-sizes { display:flex; align-items:flex-end; justify-content:space-around; padding:2px 4px; }
 .bot-style-pop .bot-avatar-sizes > div { display:grid; justify-items:center; gap:5px; }
 .bot-style-pop .bot-avatar-sizes > div > span { display:block; }
@@ -40,15 +40,15 @@
 .bot-style-pop .bot-avatar-choice-heading h3 { margin:6px 0 0; }
 .bot-style-pop :is(.bot-avatar-state, .bot-avatar-shapes, .bot-avatar-palettes, .bot-avatar-patterns) button { border:0; background:var(--surface-2); color:var(--ink-soft); transition:background-color var(--m-press) var(--ease-out), color var(--m-press) var(--ease-out); }
 .bot-style-pop :is(.bot-avatar-state, .bot-avatar-shapes, .bot-avatar-palettes, .bot-avatar-patterns) button:hover { background:var(--sunk); }
-.bot-style-pop .bot-avatar-state button { flex:1; min-height:33px; border-radius:9px; background:transparent; font:600 12px/1.2 var(--font-body); }
+.bot-style-pop .bot-avatar-state button { flex:1; min-height:33px; border-radius:var(--radius-sm); background:transparent; font:600 12px/1.2 var(--font-body); }
 .bot-style-pop :is(.bot-avatar-state, .bot-avatar-shapes, .bot-avatar-palettes, .bot-avatar-patterns) button[data-state="checked"] { background:var(--ink); color:var(--bg); }
 .bot-style-pop .bot-avatar-shapes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:7px; }
-.bot-style-pop .bot-avatar-shapes button { display:grid; justify-items:center; gap:3px; min-width:0; padding:8px 4px; border-radius:12px; font:10px/1.2 var(--font-body); }
+.bot-style-pop .bot-avatar-shapes button { display:grid; justify-items:center; gap:3px; min-width:0; padding:8px 4px; border-radius:var(--radius-md); font:10px/1.2 var(--font-body); }
 .bot-style-pop .bot-avatar-shapes :is(.avatar, .tofi-avatar) { display:block; width:44px; height:44px; }
 .bot-style-pop .bot-avatar-patterns { display:flex; flex-wrap:wrap; gap:6px; }
-.bot-style-pop .bot-avatar-patterns button { min-height:32px; padding:5px 11px; border-radius:9px; font:500 12px/1.2 var(--font-body); }
+.bot-style-pop .bot-avatar-patterns button { min-height:32px; padding:5px 11px; border-radius:var(--radius-sm); font:500 12px/1.2 var(--font-body); }
 .bot-style-pop .bot-avatar-palettes { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:6px; }
-.bot-style-pop .bot-avatar-palettes button { display:flex; align-items:center; gap:6px; min-width:0; min-height:36px; padding:4px 8px; border-radius:10px; }
+.bot-style-pop .bot-avatar-palettes button { display:flex; align-items:center; gap:6px; min-width:0; min-height:36px; padding:4px 8px; border-radius:var(--radius-sm); }
 .bot-style-pop .bot-avatar-palettes button > span { display:block; flex:none; width:18px; height:18px; border:2px solid; border-radius:50%; }
 .bot-style-pop .bot-avatar-palettes button small { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; font:11px/1.2 var(--font-body); }
 .bot-style-pop .tb-note { margin:0; color:var(--muted); font:12px/1.5 var(--font-body); }

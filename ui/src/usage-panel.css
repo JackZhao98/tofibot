@@ -6,7 +6,7 @@
 .workspace .usage-explanation { max-width:65ch; margin:0 0 22px; color:var(--ink-soft); font:13px/1.65 var(--font-body); }
 .workspace .usage-layout { display:grid; grid-template-columns:minmax(170px,220px) minmax(0,1fr); gap:26px; }
 .workspace .usage-agents { display:flex; flex-direction:column; gap:5px; border-right:1px solid var(--line); padding-right:12px; }
-.workspace .usage-agents button { display:flex; align-items:center; gap:10px; min-width:0; width:100%; padding:8px; border:0; border-radius:12px; background:transparent; color:var(--ink); text-align:left; }
+.workspace .usage-agents button { display:flex; align-items:center; gap:10px; min-width:0; width:100%; padding:8px; border:0; border-radius:var(--radius-md); background:transparent; color:var(--ink); text-align:left; }
 .workspace .usage-agents button:hover { background:var(--surface-2); }
 .workspace .usage-agents button[aria-current="true"] { background:var(--surface-2); box-shadow:var(--shadow-sm); }
 .workspace .usage-agents .avatar { flex:none; width:30px; height:30px; }
@@ -54,5 +54,5 @@
 @media(prefers-reduced-motion:reduce){.web-usage-bar i{transition:none}}
 .workspace .usage-review { padding:4px 0 20px; border-bottom:1px solid var(--line); }
 .workspace .usage-review p { margin:12px 0 0; color:var(--muted); font:12px/1.5 var(--font-body); }
-.workspace .usage-call-kind { margin-right:6px; padding:1px 6px; border:0; background:var(--surface-2); border-radius:6px; color:var(--ink-soft); font-style:normal; font-size:12px; }
+.workspace .usage-call-kind { margin-right:6px; padding:1px 6px; border:0; background:var(--surface-2); border-radius:var(--radius-xs); color:var(--ink-soft); font-style:normal; font-size:12px; }
 }

@@ -16,6 +16,7 @@
 .tb-btn--primary:hover:not(:disabled) { transform: translate(-1px, -1px); box-shadow: var(--hard); }
 .tb-btn--primary:active:not(:disabled) { transform: translate(2px, 3px); box-shadow: none; }
 .tb-btn--secondary { background: var(--surface); }
+@media (hover: hover) and (pointer: fine) { .tb-btn--secondary:hover:not(:disabled) { box-shadow: var(--shadow-sm); } }
 .tb-btn--danger { background: var(--danger); color: var(--on-danger); border-color: var(--danger); }
 .tb-btn--ghost { background: transparent; border-color: transparent; box-shadow: none; }
 .tb-btn--ghost:hover:not(:disabled) { background-color: var(--hover); transform: none; box-shadow: none; }

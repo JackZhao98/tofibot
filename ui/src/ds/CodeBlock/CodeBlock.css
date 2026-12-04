@@ -1,11 +1,11 @@
 /* The terminal plate. The five syntax colours are the --syn-* roles of the skin. */
-.tb-code { max-width: 560px; margin: 0; overflow: hidden; border: var(--border-1) solid var(--line); border-radius: 12px; background: var(--code-bg); box-shadow: var(--shadow-sm); }
+.tb-code { max-width: 560px; margin: 0; overflow: hidden; border: var(--border-1) solid var(--line); border-radius: var(--radius-md); background: var(--code-bg); box-shadow: var(--shadow-sm); }
 .tb-code-head { display: flex; align-items: center; gap: 8px; padding: 6px 8px 6px 12px; border-bottom: var(--border-1) solid var(--line); background: var(--surface-2); font: 400 11px/1.3 var(--font-mono); color: var(--muted); }
 .tb-code-head b { font-weight: 600; color: var(--ink); }
 .tb-code-head > :not(:first-child):not(.tb-code-acts)::before { content: "·"; margin-right: 8px; color: var(--muted); }
 .tb-code-acts { display: flex; gap: 4px; margin-left: auto; }
 .tb-code-head > .tb-code-acts::before { content: none; }
-.tb-code-act { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: var(--border-1) solid var(--line); border-radius: 7px; background: var(--surface); color: var(--ink-soft); font: 600 11px/1 var(--font-display); cursor: pointer; }
+.tb-code-act { display: inline-flex; align-items: center; gap: 4px; padding: 4px 8px; border: var(--border-1) solid var(--line); border-radius: var(--radius-xs); background: var(--surface); color: var(--ink-soft); font: 600 11px/1 var(--font-display); cursor: pointer; }
 .tb-code-act:hover { color: var(--ink); border-color: var(--edge); }
 .tb-code-act:focus-visible, .tb-code-more:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 .tb-code-act.is-done { color: var(--lime-text); }

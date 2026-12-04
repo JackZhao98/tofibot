@@ -3,10 +3,10 @@
 .tb-card {
   --note: var(--note-info);
   font: 400 15px/1.6 var(--font-body);
-  border: 0; border-radius: var(--radius-xs); background: var(--note-glue), var(--note); color: var(--ink);
+  border: 0; border-radius: var(--radius-lg); background: var(--note-glue), var(--note); color: var(--ink);
   box-shadow: var(--note-lift); -webkit-backdrop-filter: none; backdrop-filter: none;
 }
-.tb-card--quiet { border: var(--border-1) solid var(--line); border-radius: var(--radius-sm); background: var(--surface); box-shadow: none; }
+.tb-card--quiet { border: var(--border-1) solid var(--line); border-radius: var(--radius-lg); background: var(--surface); box-shadow: none; }
 .tb-card--block { background: var(--note-glue), var(--mustard); color: var(--on-block); }
 /* Everything on the mustard block reads in --on-block (the frozen bundle leaves the eyebrow muted and the ghost action in --ink,
    both pale on mustard in Night). */
@@ -14,9 +14,21 @@
 .tb-card--block .tb-btn--ghost { color: var(--on-block); }
 .tb-card--block .tb-card-foot { border-top-color: color-mix(in srgb, var(--on-block) 22%, transparent); }
 .tb-card--raised { box-shadow: inset 0 0 0 var(--border-2) var(--grape), var(--note-lift); }
-.tb-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 16px 18px 0; }
-.tb-card-title { margin: 2px 0 0; font: 700 18px/1.2 var(--font-display); letter-spacing: -.01em; }
+.tb-card-head { display: flex; align-items: flex-start; justify-content: space-between; gap: 12px; padding: 18px 20px 0; }
+.tb-card-title { margin: 2px 0 0; font: 700 17px/1.25 var(--font-display); letter-spacing: -.015em; }
 .tb-card-actions { display: flex; gap: 8px; }
-.tb-card-body { padding: 14px 18px 18px; }
+.tb-card-body { padding: 14px 20px 20px; }
 .tb-card--flush .tb-card-body { padding: 0; }
-.tb-card-foot { padding: 12px 18px; border-top: var(--border-1) solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+.tb-card-foot { padding: 12px 20px; border-top: var(--border-1) solid var(--line); display: flex; justify-content: flex-end; gap: 8px; }
+/* Depth (owner 2026-12-04): a card that is itself a link or button lifts on hover; content cards never move. */
+:is(a, button).tb-card, .tb-card.is-interactive { transition: transform var(--m-quick) var(--ease-out), box-shadow var(--m-base) var(--ease-out); }
+@media (hover: hover) and (pointer: fine) {
+  :is(a, button).tb-card:hover, .tb-card.is-interactive:hover { transform: translateY(-2px); box-shadow: var(--edge-light), var(--shadow-hover); }
+  :is(a, button).tb-card:active, .tb-card.is-interactive:active { transform: none; transition-duration: var(--m-press); }
+}
+@media (prefers-reduced-motion: reduce) { :is(a, button).tb-card, .tb-card.is-interactive { transition: none; } :is(a, button).tb-card:hover, .tb-card.is-interactive:hover { transform: none; } }
+/* sheet: the one card that stands alone on the ground (sign-in, first run). Modal elevation, the xl radius and 46px controls. */
+.tb-card--sheet { border-radius: var(--radius-xl); background: var(--surface); box-shadow: var(--edge-light), var(--shadow-lg); }
+.tb-card--sheet :is(.tb-input, .tb-select) { min-height: 46px; border-radius: var(--radius-md); }
+.tb-card--sheet .tb-btn { height: 46px; border-radius: var(--radius-md); font-size: 15px; }
+@media (max-width: 767px) { .tb-card--sheet { border-radius: var(--radius-lg); } }

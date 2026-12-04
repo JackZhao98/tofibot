@@ -2,7 +2,7 @@
 .update-banner{position:relative;display:flex;align-items:center;gap:10px;flex-shrink:0;padding:8px 16px;border-bottom:1px solid var(--line);background:color-mix(in srgb,var(--teal) 10%,var(--surface));color:var(--ink);font:13px/1.45 var(--font-body)}
 .update-banner>svg{flex:none;color:var(--teal-text)}
 .update-banner p{flex:1;min-width:0;margin:0;overflow-wrap:anywhere}
-.update-banner code{padding:1px 6px;border-radius:6px;background:var(--sunk);font:12px var(--font-mono)}
+.update-banner code{padding:1px 6px;border-radius:var(--radius-xs);background:var(--sunk);font:12px var(--font-mono)}
 .update-banner-link{flex:none;color:var(--ink);font-weight:600;text-decoration:underline;text-underline-offset:3px}
 .update-banner-dismiss{flex:none}
 @media(max-width:700px){.update-banner{flex-wrap:wrap;padding:10px 44px 10px 12px}.update-banner p{flex:1 1 calc(100% - 30px)}.update-banner-link{margin-left:26px}.update-banner-dismiss{position:absolute;top:6px;right:6px}}
@@ -10,7 +10,7 @@
 .version-card .version-value code{font:13px var(--font-mono)}
 .version-card .version-value a{color:var(--ink);text-decoration:underline;text-underline-offset:3px}
 .version-card .version-muted{color:var(--muted)}
-.version-card .settings-row-copy code{padding:1px 6px;border-radius:6px;background:var(--sunk);font:12px var(--font-mono);overflow-wrap:anywhere}
+.version-card .settings-row-copy code{padding:1px 6px;border-radius:var(--radius-xs);background:var(--sunk);font:12px var(--font-mono);overflow-wrap:anywhere}
 @media(max-width:700px){.version-card .version-value{justify-content:flex-start}}
 .update-btn{flex:none}
 .update-banner .update-progress{flex:1}
@@ -19,7 +19,7 @@
 .update-progress.is-failed>svg{color:var(--danger-text)}
 .update-progress-copy{display:grid;gap:2px;min-width:0;overflow-wrap:anywhere}
 .update-progress-meta{display:flex;flex-wrap:wrap;gap:8px;color:var(--muted);font-size:12px}
-.update-progress-meta code{padding:1px 6px;border-radius:6px;background:var(--sunk);font:12px var(--font-mono)}
+.update-progress-meta code{padding:1px 6px;border-radius:var(--radius-xs);background:var(--sunk);font:12px var(--font-mono)}
 .update-progress-bar{flex:0 1 160px;width:160px}
 .update-dialog-channel{display:flex;align-items:center;gap:10px;margin-bottom:16px;color:var(--ink-soft);font-size:14px}
 .update-dialog-channel code{font:13px var(--font-mono);color:var(--ink)}

@@ -1,6 +1,6 @@
 /* Remote control this Mac: one filled block (settings-simplify.md 5). Tokens only; no borders around the group, a soft line between rows. */
 @layer legacy {
-.rc-block{display:block;margin:0 0 20px;padding:0 16px;border-radius:14px;background:var(--surface-2);min-width:0}
+.rc-block{display:block;margin:0 0 20px;padding:0 16px;border-radius:var(--radius-md);background:var(--surface-2);min-width:0}
 .rc-row{display:flex;align-items:center;gap:12px;min-height:52px;padding:10px 0;min-width:0}
 .rc-row+.rc-row,.rc-note+.rc-row{border-top:1px solid var(--line)}
 .rc-copy{flex:1;min-width:0}

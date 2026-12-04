@@ -1,4 +1,4 @@
-.tb-approval { --note: var(--note-ask); display: grid; gap: 12px; max-width: 560px; padding: 14px 16px; border: 0; border-radius: var(--radius-xs); background: var(--note-glue), var(--note); box-shadow: inset 0 0 0 var(--edge-bold) var(--ink), var(--hard); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
+.tb-approval { --note: var(--note-ask); display: grid; gap: 12px; max-width: 560px; padding: 16px 18px; border: 0; border-radius: var(--radius-lg); background: var(--note-glue), var(--note); box-shadow: inset 0 0 0 var(--edge-bold) var(--ink), var(--hard); color: var(--ink); -webkit-backdrop-filter: none; backdrop-filter: none; }
 .tb-approval.is-resolved { box-shadow: var(--note-lift); }
 .tb-approval-head { display: flex; gap: 12px; align-items: flex-start; }
 .tb-approval-mark { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border: var(--border-1) solid transparent; border-radius: var(--radius-sm); background: color-mix(in srgb, var(--grape) 22%, var(--surface)); color: var(--grape-text); }

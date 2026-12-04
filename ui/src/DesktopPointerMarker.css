@@ -14,7 +14,7 @@
 .desktop-pointer-glyph{position:absolute;left:0;top:0;display:block}
 .desktop-pointer-arrow{position:absolute;left:-4px;top:-3px;display:block;width:24px;height:24px}
 .desktop-pointer-arrow path{fill:var(--mark);stroke:var(--code-bg);stroke-width:1.5;stroke-linejoin:round}
-.web-desktop-pointer-name{position:absolute;left:16px;top:17px;max-width:140px;padding:2px 7px;overflow:hidden;border-radius:6px;background:var(--mark);color:var(--on-block);font:600 10px/1.4 var(--font-mono);white-space:nowrap;text-overflow:ellipsis}
+.web-desktop-pointer-name{position:absolute;left:16px;top:17px;max-width:140px;padding:2px 7px;overflow:hidden;border-radius:var(--radius-xs);background:var(--mark);color:var(--on-block);font:600 10px/1.4 var(--font-mono);white-space:nowrap;text-overflow:ellipsis}
 @media(prefers-reduced-motion:reduce){
   .web-desktop-pointer{transition:none}
   .desktop-click-ring{animation:none;opacity:0}

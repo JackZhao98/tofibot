@@ -2,7 +2,7 @@
 @layer legacy {
 .admin-accounts{display:grid;gap:22px;align-content:start;min-width:0;max-width:860px}
 .admin-accounts .admin-intro{margin:0;color:var(--muted);font:13px/1.6 var(--font-body)}
-.admin-accounts .admin-error{margin:0;padding:10px 12px;border:0;border-radius:12px;background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
+.admin-accounts .admin-error{margin:0;padding:10px 12px;border:0;border-radius:var(--radius-md);background:color-mix(in srgb,var(--danger) 9%,var(--surface));color:var(--danger-text);font:13px/1.5 var(--font-body);overflow-wrap:anywhere}
 
 /* Capacity summary */
 .admin-capacity{padding:16px}
@@ -53,7 +53,7 @@
 .admin-value{color:var(--ink);font:600 13px/1.4 var(--font-body)}
 .admin-danger-rows>*+*{border-top:1px solid var(--line)}
 .admin-danger-rows .settings-row-v2{padding-left:0;padding-right:0}
-.admin-danger-button{min-height:32px;padding:0 12px;border:0;border-radius:9px;background:var(--surface);box-shadow:var(--shadow-sm);color:var(--danger-text);font:600 13px/1 var(--font-body);}
+.admin-danger-button{min-height:32px;padding:0 12px;border:0;border-radius:var(--radius-sm);background:var(--surface);box-shadow:var(--shadow-sm);color:var(--danger-text);font:600 13px/1 var(--font-body);}
 .admin-sheet .admin-danger-button{min-height:40px;padding:0 16px;background:var(--danger);box-shadow:none;color:var(--on-danger)}
 .admin-danger-button:hover:not(:disabled){filter:brightness(1.06)}
 .admin-danger-button:disabled{opacity:.45;cursor:not-allowed}
@@ -76,7 +76,7 @@
 .admin-delete-list{display:grid;gap:6px;margin:0;padding:0 0 0 20px;color:var(--ink);font:14px/1.5 var(--font-body)}
 .admin-irreversible{display:flex;align-items:center;gap:8px;margin:0;color:var(--danger-text);font:600 13px/1.5 var(--font-body)}
 .admin-confirm-field,.admin-create label{display:grid;gap:7px;color:var(--ink-soft);font:13px/1.4 var(--font-body)}
-.admin-sheet input:not([type="checkbox"]):not([type="radio"]),.admin-sheet textarea{width:100%;min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--edge);border-radius:10px;background:var(--surface-2);color:var(--ink);font:14px/1.4 var(--font-body);box-sizing:border-box}
+.admin-sheet input:not([type="checkbox"]):not([type="radio"]),.admin-sheet textarea{width:100%;min-width:0;min-height:42px;padding:9px 12px;border:1px solid var(--edge);border-radius:var(--radius-sm);background:var(--surface-2);color:var(--ink);font:14px/1.4 var(--font-body);box-sizing:border-box}
 .admin-create{display:grid;gap:14px}
 .admin-steps{display:grid;gap:8px;margin:0;padding:0;list-style:none}
 .admin-steps li{display:flex;align-items:center;gap:10px;color:var(--muted);font:13px/1.4 var(--font-body)}

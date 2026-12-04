@@ -1,3 +1,4 @@
-/* The notebook ground: a 20px dot grid on a layer of its own, so the pane can move it (parallax, PLAN 8.2) without repainting. */
-.tb-dots { background-color: var(--bg); background-image: var(--dot-grid); background-size: var(--dot-step) var(--dot-step); background-position: calc(var(--dot-step) / 2) calc(var(--dot-step) / 2); }
+/* The notebook ground: a 20px dot grid over a soft light (ground-glow, owner 2026-12-04), so panels read as floating on it.
+   The four entries in each list are the dots plus the glow's three gradients; keep them in step with --ground-glow. */
+.tb-dots { background-color: var(--bg); background-image: var(--dot-grid), var(--ground-glow); background-size: var(--dot-step) var(--dot-step), auto, auto, auto; background-position: calc(var(--dot-step) / 2) calc(var(--dot-step) / 2), 0 0, 0 0, 0 0; background-repeat: repeat, no-repeat, no-repeat, no-repeat; }
 .tb-ground { position: absolute; inset: 0; z-index: var(--z-base); pointer-events: none; }

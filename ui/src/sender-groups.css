@@ -48,7 +48,7 @@ html[data-desktop] { --sender-avatar:38px; }
 .workspace .message-assignment .assignment-brief { flex-basis:100%; max-width:min(560px, 100%); margin:0 auto; text-align:left; }
 .workspace .message-assignment .assignment-brief > summary { width:fit-content; margin:0 auto; color:var(--muted); }
 .workspace .message-assignment .assignment-brief[open] > summary { margin-bottom:6px; }
-.workspace .message-assignment .assignment-brief > div{ padding:8px 12px; border:1px solid var(--line); border-radius:12px; background:var(--surface-2); color:var(--ink-soft); font-size:13px; }
+.workspace .message-assignment .assignment-brief > div{ padding:8px 12px; border:1px solid var(--line); border-radius:var(--radius-md); background:var(--surface-2); color:var(--ink-soft); font-size:13px; }
 
 /* Bubble runs (markBubbleRuns in senderGroups.ts): consecutive plain bubbles from one speaker with nothing between them. Only the
    ALIGNED side (right for the person, left for a Bot) merges to --bubble-joined; the far side stays round because widths differ.
@@ -64,7 +64,7 @@ html[data-desktop] { --sender-avatar:38px; }
    The longer selector wins over the bar's own rule in conversation-workspace.css whatever the order of the sheets. */
 @container (max-width:999px) {
   .workspace .message-body > .tb-msg { --tb-side-top:-14px; --tb-side-shift:none; --tb-side-left:8px; --tb-side-right:auto; --tb-side-left-user:auto; --tb-side-right-user:8px; }
-  .workspace .message-body > .tb-msg .message-hover-actions { --bar-btn:24px; padding:0 4px; border:1px solid var(--line); border-radius:10px; background:var(--surface); }
+  .workspace .message-body > .tb-msg .message-hover-actions { --bar-btn:24px; padding:0 4px; border:1px solid var(--line); border-radius:var(--radius-sm); background:var(--surface); }
 }
 
 }

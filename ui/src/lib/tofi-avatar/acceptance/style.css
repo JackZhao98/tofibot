@@ -6,7 +6,7 @@ h1 { font-size: 28px; line-height: 1.2; letter-spacing: -.02em; margin: 0 0 16px
 .intro { max-width: 70ch; margin: 0 0 24px; }
 .controls { display: flex; flex-wrap: wrap; align-items: center; gap: 12px 24px; margin: 16px 0; }
 label { display: inline-flex; align-items: center; gap: 6px; }
-button, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: 6px; padding: 6px 10px; }
+button, select { font: inherit; color: inherit; background: transparent; border: 1px solid var(--line); border-radius: var(--radius-xs); padding: 6px 10px; }
 button { cursor: pointer; }
 button:hover { background: #8161b119; }
 button:disabled, select:disabled { opacity: .55; cursor: default; }

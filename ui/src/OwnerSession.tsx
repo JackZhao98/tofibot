@@ -117,12 +117,12 @@ export function OwnerSessionGate({ children }: { children: ReactNode }) {
   return <SessionContext.Provider value={{ session, logout, hosting }}>{allowed ? <Fragment key={`${instanceID}:${session?.owner?.id ?? "legacy"}`}>{children}</Fragment> : !session && !error ? <BootScreen label={t("gate.connecting")} /> : <div className="owner-gate tb-dots">
     <div className="native-titlebar" aria-hidden="true" />
     <AuthLanguageSwitch />
-    <Card className="owner-card" pad={false}>
+    <Card className="owner-card tb-card--sheet" pad={false}>
      <div className="owner-body">
-      <Brand size={44} />
+      <Brand size={52} />
       {!session ? <><h1>{t("gate.connect_title")}</h1>{error ? <><Banner tone="error">{error}</Banner><Button variant="primary" onClick={() => void refresh()}>{t("gate.reconnect")}</Button></> : null}</> : session.setup_required && session.password_transport_allowed && !mustChange ? <Suspense fallback={null}><OwnerSetup onDone={finishAuth} /></Suspense> : <>
         <h1>{mustChange ? t("gate.title.set_password") : session.setup_required ? t("gate.title.welcome_new") : expired ? t("gate.title.sign_in_again") : t("gate.title.welcome_back")}</h1>
-        <p className="owner-subtitle">{mustChange ? t("gate.subtitle.change_initial") : session.setup_required ? t("gate.subtitle.create_admin") : t("gate.subtitle.sign_in")}</p>
+        {(mustChange || session.setup_required) && <p className="owner-subtitle">{mustChange ? t("gate.subtitle.change_initial") : t("gate.subtitle.create_admin")}</p>}
         {!session.password_transport_allowed ? <Banner tone="error">{t("error.password_transport_required")}</Banner> : <form onSubmit={async event => {
           event.preventDefault(); if (pending) return;
           const form = event.currentTarget;

@@ -30,7 +30,7 @@
 .tb-msg--bot .tb-bubble { border-top-left-radius: var(--tb-join-top, var(--radius-bubble)); border-bottom-left-radius: var(--tb-join-bottom, var(--radius-bubble)); }
 .tb-msg--user .tb-bubble { border-top-right-radius: var(--tb-join-top, var(--radius-bubble)); border-bottom-right-radius: var(--tb-join-bottom, var(--radius-bubble)); }
 /* A quote is a link back to the original, in the quoted sender's colour. */
-.tb-quote { --quote-c: var(--teal-text); display: grid; gap: 1px; width: calc(100% + 8px); box-sizing: border-box; margin: -2px -4px 8px; padding: 5px 10px 6px 10px; border: 0; border-left: 3px solid var(--quote-c); border-radius: 8px; background: color-mix(in srgb, var(--ink) 5%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
+.tb-quote { --quote-c: var(--teal-text); display: grid; gap: 1px; width: calc(100% + 8px); box-sizing: border-box; margin: -2px -4px 8px; padding: 5px 10px 6px 10px; border: 0; border-left: 3px solid var(--quote-c); border-radius: var(--radius-sm); background: color-mix(in srgb, var(--ink) 5%, transparent); color: inherit; font: inherit; text-align: left; cursor: pointer; }
 .tb-quote:hover { background: color-mix(in srgb, var(--ink) 9%, transparent); }
 .tb-quote:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 2px; }
 .tb-quote.tb-tone--tomato { --quote-c: var(--tomato-text); }
