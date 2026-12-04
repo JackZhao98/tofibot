@@ -351,7 +351,9 @@ await check("revisit of a long conversation keeps only the newest page cached", 
   await settle(page);
   await rowFor(page, "Simile Cat").click();
   await settle(page);
-  for (let i = 0; i < 2; i++) { await page.evaluate(() => { document.querySelector(".message-scroll").scrollTop = 0; }); await page.locator(".load-older").click(); await page.waitForTimeout(500); }
+  for (let i = 0; i < 2; i++) { const anchor = await page.evaluate(() => { const pane = document.querySelector(".message-scroll"); pane.scrollTop = 0; const node = [...pane.querySelectorAll("[data-message-seq]")].find(n => n.getBoundingClientRect().bottom > pane.getBoundingClientRect().top + 1); return { seq: node.dataset.messageSeq, top: node.getBoundingClientRect().top }; }); await page.waitForTimeout(1000);
+    const after = await page.evaluate(seq => document.querySelector(`[data-message-seq="${seq}"]`).getBoundingClientRect().top, anchor.seq);
+    assert.ok(Math.abs(after - anchor.top) <= 2, `older page loaded above without moving the message in view (${anchor.top} -> ${after})`); }
   const loaded = await page.evaluate(() => document.querySelectorAll(".message-block").length);
   assert.ok(loaded > 60, `older history was paged in by scrolling up (${loaded} messages)`);
   await rowFor(page, "Ledger Cat").click();

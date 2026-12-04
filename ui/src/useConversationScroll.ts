@@ -83,6 +83,10 @@ interface Visit {
   press: { id: number; top: number; following: boolean } | null;
   /** The list's last block and its top in the pane at the last sync: the anchor that keeps the newest content still while growth lands above it. */
   tail: [Element, number] | null;
+  /** A bottom landing stays hidden until this time while late layout (the rest of the page, fonts, images) settles, pinned to the bottom. */
+  settleUntil: number;
+  /** An automatic older-page load failed: no retry until the reader scrolls away from the top and back. */
+  olderBlocked: boolean;
 }
 
 /** The message list's last block. While the reader follows the bottom it is what they are looking at. */
@@ -99,6 +103,13 @@ const HOLD_MS = 900;
 // anchoring, so content that lays out above the anchor just after the restore would otherwise push the
 // reader to a neighbouring message.
 const RESTORE_HOLD_MS = 600;
+// A conversation opened at its newest messages is kept hidden this long after it is positioned, pinned to the bottom, so the
+// rest of the page drawing in above it never shows as the pane moving up and down (owner 2026-12-04).
+const SETTLE_MS = 220;
+// A saved reading position is used only for a recent visit with nothing new since: otherwise the conversation opens at the bottom.
+const RESUME_MAX_AGE_MS = 30 * 60_000;
+// Older history loads by itself once the reader is this close to the top.
+const OLDER_PREFETCH_PX = 900;
 // The longest a loaded conversation may stay hidden while it waits for its position.
 const SAFETY_MS = 200;
 // Arrival glide: content above a newly arrived block rides up with a scroll tween instead of jumping. A whole message
@@ -136,6 +147,9 @@ interface ViewSnapshot {
   entryMax: number | null;
   atBottom: boolean;
   detached: boolean;
+  /** Newest seq loaded and the time when the position was saved: a newer message or an old visit discards the position. */
+  lastSeq?: number;
+  savedAt?: number;
 }
 
 function captureViewSnapshot(el: HTMLDivElement, visit: Visit): ViewSnapshot {
@@ -149,6 +163,8 @@ function captureViewSnapshot(el: HTMLDivElement, visit: Visit): ViewSnapshot {
     entryMax: visit.entryMax,
     atBottom: visit.atBottom,
     detached: visit.detached,
+    lastSeq: Math.max(0, ...nodes.map(candidate => Number(candidate.dataset.messageSeq) || 0)),
+    savedAt: Date.now(),
   };
 }
 
@@ -175,7 +191,7 @@ export function useConversationScroll(options: Options) {
     visit.current = { id, readSeq: options.conversation?.read_seq ?? 0, entryMax: snapshot?.entryMax ?? null,
       resume: snapshot, positioned: false, landing: snapshot ? (snapshot.atBottom ? "bottom" : "elsewhere") : null, atBottom: snapshot?.atBottom ?? true, nearBottom: true, width: 0, height: 0, listWidth: -1,
       contentHeight: 0, baseline: 0, detached: snapshot?.detached ?? false, resumeIntent: false, lastScrollTop: 0,
-      prepend: null, followNext: false, loadingBoundary: false, boundaryFailed: false, hold: null, glide: null, lastGrowth: 0, bottomTop: 0, dipFrame: -1, positionedAt: 0, lastRecordId: "", distance: 0, gestureAt: 0, press: null, tail: null };
+      prepend: null, followNext: false, loadingBoundary: false, boundaryFailed: false, hold: null, glide: null, lastGrowth: 0, bottomTop: 0, dipFrame: -1, positionedAt: 0, lastRecordId: "", distance: 0, gestureAt: 0, press: null, tail: null, settleUntil: 0, olderBlocked: false };
   }
 
   const isVisible = useCallback(() => document.visibilityState === "visible" &&
@@ -314,6 +330,8 @@ export function useConversationScroll(options: Options) {
     if (!v.positioned) {
       o.beforeFirstPosition?.();
       stopGlide(v, false);
+      // A position saved before something new arrived, or long ago, is not where the reader wants to be: open at the newest.
+      if (v.resume && (!v.resume.savedAt || Date.now() - v.resume.savedAt > RESUME_MAX_AGE_MS || max > (v.resume.lastSeq ?? 0))) { v.resume = null; v.landing = "bottom"; }
       const resume = v.resume;
       let resumeNode = resume?.anchorSeq ? el.querySelector<HTMLElement>(`[data-message-seq="${resume.anchorSeq}"]`) : null;
       if (resume && !resume.atBottom && resume.anchorSeq > 0 && !resumeNode) {
@@ -336,22 +354,15 @@ export function useConversationScroll(options: Options) {
         // good, so settle on the nearest rendered message at or after it, and otherwise on the bottom.
         resumeNode = Array.from(el.querySelectorAll<HTMLElement>("[data-message-seq]")).find(node => Number(node.dataset.messageSeq) >= resume.anchorSeq) ?? null;
       }
-      // The unread boundary is honoured only when it is inside the page already loaded. A backlog longer
-      // than one page opens at the newest messages: paging older history in before the first paint made the
-      // pane land at the top, then jump again for every page that arrived.
-      const boundaryInPage = min <= v.readSeq + 1 || !o.hasMore;
-      const first = resume || !boundaryInPage ? undefined : (v.followNext ? undefined : records.find(m => m.seq > v.readSeq));
-      const node = first ? el.querySelector<HTMLElement>(`[data-message-seq="${first.seq}"]`) : null;
-      const target = el.querySelector(".unread-divider") ?? node;
-      if (resume?.atBottom) {
-        el.scrollTop = el.scrollHeight;
-      } else if (resume && resumeNode) {
+      // Everything except a recent, unchanged reading position opens at the newest messages (owner 2026-12-04); the unread
+      // divider still marks where the new ones start.
+      if (resume && !resume.atBottom && resumeNode) {
         el.scrollTop += resumeNode.getBoundingClientRect().top - el.getBoundingClientRect().top - resume.anchorOffset;
         v.hold = { node: resumeNode, offset: resume.anchorOffset, until: performance.now() + RESTORE_HOLD_MS };
-      } else if (first && target) {
-        el.scrollTop += target.getBoundingClientRect().top - el.getBoundingClientRect().top - 12 - (parseFloat(getComputedStyle(el).scrollPaddingTop) || 0);
       } else {
         el.scrollTop = el.scrollHeight;
+        v.settleUntil = performance.now() + SETTLE_MS;
+        window.setTimeout(() => { if (visit.current === v) { el.scrollTop = el.scrollHeight; v.settleUntil = 0; render(n => n + 1); } }, SETTLE_MS);
       }
       v.baseline = max;
       v.width = el.clientWidth;
@@ -362,20 +373,28 @@ export function useConversationScroll(options: Options) {
       v.resume = null;
       v.prepend = null;
       render(n => n + 1);
-    } else if (v.hold && v.hold.until > performance.now() && v.hold.node.isConnected) {
+    } else if (v.settleUntil > performance.now()) {
+      // Still hidden while the rest of the page draws in: stay pinned to the bottom.
       stopGlide(v, false);
-      el.scrollTop += v.hold.node.getBoundingClientRect().top - el.getBoundingClientRect().top - v.hold.offset;
+      el.scrollTop = el.scrollHeight;
+      v.prepend = null;
     } else if (v.prepend) {
       stopGlide(v, false);
       const prepend = v.prepend;
       const anchor = prepend.anchorSeq ? el.querySelector<HTMLElement>(`[data-message-seq="${prepend.anchorSeq}"]`) : null;
       if (anchor) {
         el.scrollTop += anchor.getBoundingClientRect().top - el.getBoundingClientRect().top - prepend.anchorOffset;
+        // Sender groups and day dividers are re-marked after this commit and the older blocks keep laying out: hold the
+        // message the reader is on in place while that settles, so loading older history moves nothing on screen.
+        v.hold = { node: anchor, offset: prepend.anchorOffset, until: performance.now() + RESTORE_HOLD_MS };
       } else {
         // Keep the previous height fallback for an empty/transient render.
         el.scrollTop = prepend.top + el.scrollHeight - prepend.height;
       }
       v.prepend = null;
+    } else if (v.hold && v.hold.until > performance.now() && v.hold.node.isConnected) {
+      stopGlide(v, false);
+      el.scrollTop += v.hold.node.getBoundingClientRect().top - el.getBoundingClientRect().top - v.hold.offset;
     } else if (v.followNext) {
       // An explicit jump (send, "latest") lands at once; only organic growth glides.
       stopGlide(v, false);
@@ -587,6 +606,22 @@ export function useConversationScroll(options: Options) {
     return Boolean(el && el.scrollHeight - el.clientHeight - el.scrollTop > 48);
   }, []);
 
+  /** Older history pages in by itself as the reader nears the top; the prepend anchor keeps what they are reading still. */
+  const loadOlderNearTop = useCallback(() => {
+    const el = scrollRef.current, v = visit.current, o = latest.current;
+    if (!el || !v?.positioned || v.settleUntil > performance.now()) return;
+    if (el.scrollTop > OLDER_PREFETCH_PX) { v.olderBlocked = false; return; }
+    if (!o.hasMore || o.loadingOlder || v.olderBlocked || v.loadingBoundary) return;
+    v.loadingBoundary = true;
+    void o.loadOlder().then(ok => {
+      if (visit.current !== v) return;
+      v.loadingBoundary = false;
+      v.olderBlocked = !ok;
+      // A short page may leave the reader still near the top: keep going.
+      if (ok) requestAnimationFrame(() => loadOlderNearTop());
+    });
+  }, []);
+
   const retryBoundary = useCallback(() => {
     if (visit.current) { visit.current.boundaryFailed = false; render(n => n + 1); }
   }, []);
@@ -607,12 +642,13 @@ export function useConversationScroll(options: Options) {
     // leaving every later streaming delta stranded. Explicit reading gestures still detach in pauseFollow.
     if (el && v?.positioned && el.scrollHeight !== v.contentHeight) position();
     else syncPosition(true);
-  }, [position, syncPosition]);
+    loadOlderNearTop();
+  }, [position, syncPosition, loadOlderNearTop]);
 
   // Content that is loaded but not yet positioned must never reach the screen: it would paint at the wrong
   // place and then jump. Only a pending restore that has to page in older history can keep it waiting.
-  const unpositioned = options.ready && !current.positioned;
+  const unpositioned = options.ready && (!current.positioned || current.settleUntil > performance.now());
 
   return { scrollRef, onScroll, preservePrepend, jumpLatest, awayFromBottom, unpositioned, unreadSeq, opensAtBottom: current.landing === "bottom", reposition: position,
-    showJump: current.positioned && !current.nearBottom, newCount, boundaryError: current.boundaryFailed, retryBoundary };
+    showJump: current.positioned && !current.nearBottom, newCount, boundaryError: current.boundaryFailed, retryBoundary, loadOlderNearTop };
 }
