@@ -62,6 +62,8 @@ function AppDriver({ state, onReady }: { state: CatalogState; onReady: Ready }) 
         const step = driver(document.body);
         if (!state.app?.boot) await step.find(".workspace-grid", 8000);
         await step.wait(400);
+        // A conversation stays hidden while it settles at its newest message; nothing in it can take focus until then.
+        for (let waited = 0; document.querySelector(".message-list.is-positioning") && waited < 60_000; waited += 30) await step.wait(30);
         if (state.drive) await state.drive(step);
         for (const item of state.force ?? []) if (!force(document.body, item.selector, item.state)) throw new Error(`catalog: ${state.id} has nothing to force at ${item.selector}`);
         onReady();
