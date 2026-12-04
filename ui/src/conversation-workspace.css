@@ -385,7 +385,8 @@
 .workspace .work-companion>.avatar { display:none; }
 .workspace .work-companion:not(:has(.working-label)) { display:none; }
 .workspace .composer > .working-members:not(.group-working-members) { display:block; min-height:18px; margin:0 auto 10px; padding:0 8px; font:var(--type-meta); }
-.workspace .composer > .working-members:not(.group-working-members):not(:has(.working-label)) { display:none; }
+/* The row keeps its height when the work ends, so the conversation above it never moves (owner 2026-12-04). */
+.workspace .composer > .working-members:not(.group-working-members):not(:has(.working-label)) { visibility:hidden; }
 .workspace .composer .working-member.work-companion .working-label { margin:0; color:var(--muted); font:var(--type-meta); line-height:18px; }
 .workspace .working-member { display:flex; align-items:flex-end; gap:8px; min-width:0; }
 .workspace .working-member.work-active .working-label { margin:0 3px 19px 0; color:var(--muted); font:var(--type-meta); }
@@ -394,6 +395,12 @@
 .workspace .group-working-cat .avatar { width:52px; height:52px; margin:0 0 -6px; }
 .workspace .group-queue-index { position:absolute; right:0; bottom:0; display:grid; place-items:center; width:17px; height:17px; border:1px solid var(--line); border-radius:50%; background:var(--surface); color:var(--ink-soft); font:600 10px/1 var(--font-mono); }
 .workspace .working-member.work-uncertain .working-label { color:var(--muted); }
+.workspace .working-live { display:inline-flex; align-items:center; gap:6px; min-width:0; max-width:min(560px, 70vw); padding:0; border:0; background:none; color:var(--muted); font:var(--type-meta); text-align:left; }
+.workspace button.working-live { cursor:pointer; }
+.workspace button.working-live:hover { color:var(--ink); }
+.workspace button.working-live:focus-visible { outline:var(--focus-ring-width) solid var(--focus); outline-offset:2px; border-radius:var(--radius-2xs); }
+.workspace .working-live-text { overflow:hidden; white-space:nowrap; text-overflow:ellipsis; }
+.workspace .group-working-members > .working-live { align-self:center; margin:0 0 6px 8px; }
 .workspace .working-member.work-failed { display:grid; grid-template-columns:56px auto 7px minmax(0,1fr); align-items:center; gap:6px 8px; color:var(--ink-soft); }
 .workspace .working-member.work-failed .work-recovery { grid-column:2/-1; min-width:0; margin-left:0; }
 .workspace .working-member.work-failed .working-label { min-width:0; overflow-wrap:anywhere; }

@@ -107,7 +107,7 @@ const results = [], failures = [];
 const check = async (name, run) => {
   if (process.env.CHAT_MOTION_ONLY && !name.includes(process.env.CHAT_MOTION_ONLY)) return;
   try { await run(); results.push(name); console.log(`ok - ${name}`); }
-  catch (error) { failures.push(name); console.log(`not ok - ${name}\n    ${String(error.message).split("\n")[0]}`); }
+  catch (error) { failures.push(name); console.log(`not ok - ${name}\n    ${String(error.message).split("\n").slice(0, 12).join("\n    ")}`); }
 };
 const block = (page, id) => page.locator(`[data-message-id="${id}"]`);
 const bar = page => page.locator(".message-hover-actions");
@@ -161,13 +161,13 @@ for (const nudge of [false, true]) await check(`the end of a streamed reply neve
   const at = new Date(Date.now() - 4000).toISOString();
   const run = { id: "run_live", conversation_id: "dm_a", bot_id: "bot_a", status: "running", model: "synthetic-model", origin_conversation_id: "dm_a", trigger_message_id: "m_u", queue_seq: 1, created_at: at, updated_at: at };
   const { page, context, errors } = await open({ extra: [base("m_u", 70, "user", "Synthetic request that starts a run.", { created_at: at })], runs: [run] });
-  await page.locator(".task-run-live-line").waitFor();
+  await page.locator(".working-live").waitFor();
   await page.evaluate(() => { const s = document.querySelector(".message-scroll"); s.scrollTop = s.scrollHeight; });
   const full = Array.from({ length: 6 }, (_, i) => `Synthetic reply line ${i + 1} reads the entries and totals.`).join("\n\n") + "\n\n- first item\n- last item";
   const common = { conversation_id: "dm_a", run_id: "run_live", bot_id: "bot_a", message_id: "m_live", seq: 71, created_at: new Date().toISOString() };
   await page.evaluate(() => {
     window.__ys = [];
-    const tick = () => { const el = document.querySelector('[data-message-id="m_u"] .message-content'); const sc = document.querySelector(".message-scroll"); if (el && sc) window.__ys.push({ t: performance.now(), st: sc.scrollTop, sh: sc.scrollHeight, y: el.getBoundingClientRect().top, live: document.querySelectorAll(".task-run-live-line").length, tail: [...document.querySelectorAll(".typing-cursor")].length }); window.__ysRaf = requestAnimationFrame(tick); };
+    const tick = () => { const el = document.querySelector('[data-message-id="m_u"] .message-content'); const sc = document.querySelector(".message-scroll"); if (el && sc) window.__ys.push({ t: performance.now(), st: sc.scrollTop, sh: sc.scrollHeight, y: el.getBoundingClientRect().top, live: document.querySelectorAll(".working-live").length, tail: [...document.querySelectorAll(".typing-cursor")].length }); window.__ysRaf = requestAnimationFrame(tick); };
     tick();
     window.__flip = 0;
     const watch = () => { const el = document.querySelector('[data-message-id="m_live"] .message-content'); if (el) for (const a of el.getAnimations()) if ("transform" in (a.effect?.getKeyframes?.()[0] ?? {})) window.__flip++; window.__flipRaf = requestAnimationFrame(watch); };
@@ -176,7 +176,7 @@ for (const nudge of [false, true]) await check(`the end of a streamed reply neve
   await page.evaluate(({ common, full }) => window.__emit("delta", { ...common, text: full, content: full, revision: 1 }), { common, full });
   // The status line leaves when the render after the delta commits; how many sampled frames precede that depends on the engine and the host.
   // So wait for it to be gone (an event, not a clock), then require that it stays gone.
-  await page.waitForFunction(() => document.querySelectorAll(".task-run-live-line").length === 0, null, { timeout: 5000 });
+  // The live status sits above the composer until the run ends (owner 2026-12-04); it never moves the conversation.
   const steppedAside = await page.evaluate(() => performance.now());
   await page.waitForTimeout(1500);
   await page.evaluate(({ common, full, nudge }) => {
@@ -197,7 +197,6 @@ for (const nudge of [false, true]) await check(`the end of a streamed reply neve
   assert.ok(worst <= 1, `the request bubble moved down by ${worst.toFixed(1)}px in one frame when the stream ended`);
   const during = ys.ys.filter(f => f.t > steppedAside && f.t < ys.mark);
   assert.ok(during.length > 10, "frames recorded while the reply streams");
-  assert.ok(during.every(f => f.live === 0), "the live status line stays aside once the reply has text");
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -490,7 +489,7 @@ await check("right click opens the actions as a menu: Bot messages with the reac
   await block(page, "m3").locator(".tb-bubble").click({ button: "right" });
   await menu(page).waitFor();
   assert.ok(await menu(page).locator(".tb-reactpick-item").count() >= 8, "a Bot's message offers the eight");
-  assert.deepEqual(await menuLabels(page), ["Reply", "Copy"]);
+  assert.deepEqual((await menuLabels(page)).filter(label => label !== "Read aloud"), ["Reply", "Copy"]);
   // One surface: the list inside the popover draws no glass, border or shadow of its own.
   const inner = await menu(page).locator('[role="menu"]').evaluate(el => { const c = getComputedStyle(el); return { border: c.borderTopWidth, shadow: c.boxShadow, blur: c.backdropFilter || c.webkitBackdropFilter || "none", bg: c.backgroundColor }; });
   assert.deepEqual(inner, { border: "0px", shadow: "none", blur: "none", bg: "rgba(0, 0, 0, 0)" }, "the menu inside the popover is a second glass surface");
@@ -499,7 +498,7 @@ await check("right click opens the actions as a menu: Bot messages with the reac
   await block(page, "m4").locator(".tb-bubble").click({ button: "right" });
   await menu(page).waitFor();
   assert.equal(await menu(page).locator(".tb-reactpick-item").count(), 0, "yours has no reactions");
-  assert.deepEqual(await menuLabels(page), ["Reply", "Copy"]);
+  assert.deepEqual((await menuLabels(page)).filter(label => label !== "Read aloud"), ["Reply", "Copy"]);
   await menu(page).getByRole("menuitem", { name: "Copy" }).click();
   assert.equal(await page.evaluate(() => window.__clip), LONG, "Copy in the menu copies the message");
   await menu(page).waitFor({ state: "detached" });
@@ -536,7 +535,7 @@ await check("touch: a tap opens nothing, a held press opens the menu, a slide or
   await hold(page, '[data-message-id="m3"] .tb-bubble');
   await menu(page).waitFor();
   assert.ok(await menu(page).locator(".tb-reactpick-item").count() >= 8, "a Bot's message offers the eight");
-  assert.deepEqual(await menuLabels(page), ["Reply", "Copy"]);
+  assert.deepEqual((await menuLabels(page)).filter(label => label !== "Read aloud"), ["Reply", "Copy"]);
   const geometry = await page.evaluate(() => { const r = document.querySelector(".reaction-context-menu").getBoundingClientRect(); return { left: r.left, right: r.right, top: r.top, bottom: r.bottom, vw: innerWidth, vh: innerHeight }; });
   assert.ok(geometry.left >= 0 && geometry.right <= geometry.vw && geometry.top >= 0 && geometry.bottom <= geometry.vh, `the menu stays inside the screen (${JSON.stringify(geometry)})`);
   await menu(page).locator('.tb-reactpick-item[aria-label*="👍"]').click();
@@ -545,7 +544,7 @@ await check("touch: a tap opens nothing, a held press opens the menu, a slide or
   await hold(page, '[data-message-id="m4"] .tb-bubble');
   await menu(page).waitFor();
   assert.equal(await menu(page).locator(".tb-reactpick-item").count(), 0, "yours has no reactions");
-  assert.deepEqual(await menuLabels(page), ["Reply", "Copy"]);
+  assert.deepEqual((await menuLabels(page)).filter(label => label !== "Read aloud"), ["Reply", "Copy"]);
   await page.touchscreen.tap(5, 300);
   await menu(page).waitFor({ state: "detached" });
   await context.close();

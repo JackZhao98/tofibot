@@ -20,8 +20,9 @@ export function focusRingProbe() {
   const shadowOf = node => {
     const s = getComputedStyle(node).boxShadow;
     if (!s || s === "none") return null;
-    // ring-shaped: zero offsets, zero blur, positive spread ("rgb(..) 0px 0px 0px 3px"); drop shadows have offsets
-    return /\)\s+0px 0px 0px [1-9]\d*(?:\.\d+)?px/.test(s) ? `box-shadow ${s.slice(0, 90)}` : null;
+    // ring-shaped: zero offsets, zero blur, spread of 2px or more ("rgb(..) 0px 0px 0px 3px"); drop shadows have offsets.
+    // A 1px spread is the hairline edge that the elevation shadows carry (shadow-sm/shadow/lg), not a focus ring.
+    return /\)\s+0px 0px 0px (?:[2-9]|[1-9]\d+)(?:\.\d+)?px/.test(s) ? `box-shadow ${s.slice(0, 90)}` : null;
   };
   const field = el.tagName === "IFRAME" || el.matches("input:not([type=checkbox]):not([type=radio]):not([type=button]):not([type=submit]):not([type=file]), textarea, select, [contenteditable=true]");
   const related = [el, ...[...el.querySelectorAll(".message-content")].slice(0, 2)];

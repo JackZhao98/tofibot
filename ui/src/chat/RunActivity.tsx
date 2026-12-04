@@ -105,8 +105,14 @@ export function RunStatusAnnouncement({ conversationId, runs, botById, ready, ta
   }, [conversationId, ready]);
   return <div className="sr-only" role="status" aria-live="polite" aria-atomic="true">{announcement}</div>;
 }
+/** The working Bot's live status beside its cat: opens the run's steps in the conversation. No chevron (owner 2026-12-04). */
+function LiveLabel({ run, label, name, onOpenRun }: { run: Run; label: string; name?: string; onOpenRun?: (runId: string) => void }) {
+  const text = name ? `${name} · ${label}` : label;
+  if (!onOpenRun) return <span className="working-label working-live"><LiveMark />{text}</span>;
+  return <button type="button" className="working-label working-live" aria-expanded="false" onClick={() => onOpenRun(run.id)}><LiveMark /><span className="working-live-text">{text}</span></button>;
+}
 export type RunSignal = { thinking?: string; retryUntil?: number };
-export function WorkingMembers({ isGroup, companionBotId, companionMotion, workingBotIds, runs, drafts, botById, toolActivities, signals = {}, connected }: { isGroup: boolean; companionBotId?: string; companionMotion?: AvatarMotion; workingBotIds: string[]; drafts: StreamDraft[]; runs: Run[]; botById: Map<string, Bot>; toolActivities: ToolActivity[]; signals?: Record<string, RunSignal>; connected: boolean }) {
+export function WorkingMembers({ isGroup, companionBotId, companionMotion, workingBotIds, runs, drafts, botById, toolActivities, signals = {}, connected, liveStatus, onOpenRun }: { liveStatus?: (run: Run) => string; onOpenRun?: (runId: string) => void; isGroup: boolean; companionBotId?: string; companionMotion?: AvatarMotion; workingBotIds: string[]; drafts: StreamDraft[]; runs: Run[]; botById: Map<string, Bot>; toolActivities: ToolActivity[]; signals?: Record<string, RunSignal>; connected: boolean }) {
   const { t } = useTranslation("chat");
   const [now, setNow] = useState(() => Date.now());
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -159,6 +165,7 @@ export function WorkingMembers({ isGroup, companionBotId, companionMotion, worki
     const runSeconds = Math.max(0, Math.floor((now - Date.parse(run.created_at)) / 1000));
     const signal = signals[run.id];
     const retryIn = signal?.retryUntil ? Math.ceil((signal.retryUntil - now) / 1000) : 0;
+    if (liveStatus && retryIn <= 0) return `${liveStatus(run)} · ${formatRunDuration(runSeconds * 1000, false)}`;
     const thinking = retryIn > 0 ? t("working.busy_retry_in", { count: retryIn }) : signal?.thinking ? t("live.thinking_about", { headline: signal.thinking }) : t("live.thinking");
     if (isDesktop) return currentTool ? `${toolActionLabel(currentTool)}${elapsed === undefined ? "" : ` · ${elapsed}s`}` : writing ? `${t("working.composing")}…` : `${thinking}…`;
     const seconds = Number.isFinite(runSeconds) ? runSeconds : 0;
@@ -184,12 +191,13 @@ export function WorkingMembers({ isGroup, companionBotId, companionMotion, worki
           {queued && <span className="group-queue-index" aria-hidden="true">{position}</span>}
         </div>;
       })}
+      {groupRuns.filter(run => run.status !== "queued").slice(0, 1).map(run => <LiveLabel key={`label-${run.id}`} run={run} label={labelForRun(run)} name={run.kind === "triage" ? "Tofi" : botById.get(run.bot_id)?.name ?? "Bot"} onOpenRun={onOpenRun} />)}
     </div>;
   }
   return <div className="working-members" ref={rowRef} aria-label={t("working.status_label")}>
     {companionBotId && <div className="working-member work-active work-companion" key={`companion-${companionBotId}`} role="group" aria-label={t("working.aria", { name: botById.get(companionBotId)?.name ?? "Bot", status: companionRun ? labelForRun(companionRun) : companionExternal ? t("working.working") : companionMotion === "sleeping" ? t("working.resting") : t("working.awake") })}>
       <BotAvatar plain id={companionBotId} motion={companionRun ? companionRun.status === "running" ? "working" : "awake" : companionExternal ? "working" : companionMotion ?? "sleeping"} />
-      {companionRun && isDesktop && <span className="working-label">{connected ? labelForRun(companionRun) : t("working.uncertain")}</span>}
+      {companionRun && (connected ? <LiveLabel run={companionRun} label={labelForRun(companionRun)} onOpenRun={onOpenRun} /> : <span className="working-label">{t("working.uncertain")}</span>)}
       {!companionRun && companionExternal && <span className="working-label">{t("working.working")}</span>}
     </div>}
     {visible.filter(run => run !== companionRun).map(run => {

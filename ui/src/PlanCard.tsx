@@ -98,7 +98,7 @@ function CardHeader({ entry, open, group, botName }: { entry: DockEntry; open: b
   return <Accordion.Header className="plan-card-head">
     <Accordion.Trigger className="plan-card-trigger" aria-label={[group ? botName : "", line, state, count].filter(Boolean).join(" · ")}>
       {mark}
-      {group && <span className="plan-card-who"><BotAvatar id={entry.botId} mini /><span className="plan-card-name">{botName}</span></span>}
+      {group && <span className="plan-card-who"><span className="plan-card-name">{botName}</span></span>}
       <span className="plan-card-line">{line}</span>
       <span className="plan-card-count">{state ? `${state} · ${count}` : count}</span>
       <TofiIcon className="plan-card-chevron" name="chevron-down" size={14} aria-hidden="true" />
@@ -172,7 +172,6 @@ export function PlanDock({ runs, tasks, botById, group, openTasks = 0, onOpenTas
         <AnimatePresence initial={false}>
           {shown.map(entry => <motion.div key={entry.key} className="plan-card-frame" layout="position" initial={{ opacity: 0, y: 8 }} animate={{ opacity: 1, y: 0, transition: enter }} exit={{ opacity: 0, y: 8, transition: leave }} transition={enter}>
             <PaperItem entry={entry}>
-              <span className="tb-plan-tape" aria-hidden="true" />
               <CardHeader entry={entry} open={value === entry.key} group={group} botName={name(entry.botId)} />
               <Accordion.Content className="plan-card-body">
                 <PlanSteps steps={entry.steps} live={entry.state === "working"} animate />

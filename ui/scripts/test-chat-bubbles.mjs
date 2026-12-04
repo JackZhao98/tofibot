@@ -317,23 +317,21 @@ try {
       if (kind === "dm") { world.runs[0].bot_id = "bot_a"; world.tools[0].bot_id = "bot_a"; }
       const { page, context, errors } = await open(url, { width: 1180, height: 820, theme: "light", world, fakeEvents: true });
       try {
-        await page.waitForSelector(".task-run-live-line");
-        const live = await page.evaluate(() => ({ lines: [...document.querySelectorAll(".task-run-live-line")].map(el => el.textContent), steps: document.querySelectorAll(".task-step, .task-activity, .web-tool-run:not(.live-run-status)").length, heads: document.querySelectorAll('[data-run-id="run_live"] .sender-head').length, names: [...document.querySelectorAll(".task-run-live-line .task-activity-name")].map(el => el.textContent), cats: document.querySelectorAll('[data-run-id="run_live"] :is(.task-activity-cat, .sender-avatar)').length, marks: document.querySelectorAll(".message-list .task-run-live-line .live-mark").length, button: document.querySelectorAll(".message-list .task-run-live-line button.process-line[aria-expanded=false]").length, weight: Number(getComputedStyle(document.querySelector(".task-run-live-line .process-line")).fontWeight), wraps: document.querySelector(".task-run-live-line .process-line-text").scrollHeight <= document.querySelector(".task-run-live-line .process-line-text").clientHeight + 1, last: document.querySelector(".message-list").lastElementChild?.className ?? "" }));
+        await page.waitForSelector(".working-live");
+        const live = await page.evaluate(() => ({ lines: [...document.querySelectorAll(".working-live")].map(el => el.textContent), inChat: document.querySelectorAll(".message-list .working-live, .message-list .task-activity-live").length, steps: document.querySelectorAll(".task-step, .task-activity, .web-tool-run:not(.live-run-status)").length, marks: document.querySelectorAll(".working-live .live-mark").length, button: document.querySelectorAll("button.working-live").length, chevron: document.querySelectorAll(".working-live .process-line-chevron, .working-live [data-icon=chevron-right]").length, weight: Number(getComputedStyle(document.querySelector(".working-live")).fontWeight), wraps: document.querySelector(".working-live").scrollHeight <= document.querySelector(".working-live").clientHeight + 1 }));
         assert.equal(live.lines.length, 1, "exactly one live status line");
         assert.match(live.lines[0], /正在浏览网页 · \d+s/, "the live line names the current action and the elapsed time");
+        assert.equal(live.inChat, 0, "the live line sits above the composer, not in the conversation");
         assert.equal(live.steps, 0, "no tool list while live");
-        assert.equal(live.heads, kind === "group" ? 1 : 0, "public work blocks carry sender heads in groups");
-        assert.deepEqual(live.names, [], "public work carries the sender head instead of repeating the name on the live line");
-        assert.equal(live.cats, kind === "group" ? 1 : 0, "public work has one avatar host per group block");
         assert.equal(live.marks, 1, "one loading mark on the live line");
-        assert.equal(live.button, 1, "the live line is a collapsed button");
+        assert.equal(live.button, 1, "the live line is a button");
+        assert.equal(live.chevron, 0, "no chevron");
         assert.equal(live.weight, 400, "the live line is regular weight");
         assert.ok(live.wraps, "the live line is one line");
-        await page.locator(".task-run-live-line").scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
         await page.screenshot({ path: join(heroDir, `after-live-${kind}-1180x820-light.png`) });
         // The live line disappears on completion; the public work remains collapsed.
         await page.evaluate(({ conv, botId }) => window.__emit("run", { conversation_id: conv, run: { id: "run_live", conversation_id: conv, bot_id: botId, status: "done", updated_at: new Date().toISOString() } }), { conv, botId: kind === "dm" ? "bot_a" : "bot_b" });
-        await page.waitForFunction(() => !document.querySelector(".task-run-live-line"));
+        await page.waitForFunction(() => !document.querySelector(".working-live"));
         const gone = await page.evaluate(() => ({ blocks: document.querySelectorAll('[data-run-id="run_live"]').length, heads: document.querySelectorAll('[data-run-id="run_live"] .sender-head').length, live: document.querySelectorAll(".live-run-status, .web-tool-run").length }));
         assert.deepEqual(gone, { blocks: 1, heads: kind === "group" ? 1 : 0, live: 0 }, "finished work remains without a live status line");
         assert.deepEqual(errors, [], "page errors");
@@ -352,15 +350,15 @@ try {
       };
       const { page, context, errors } = await open("/g/grp_1", { width, height: 820, theme: "light", world, fakeEvents: true });
       try {
-        await page.waitForSelector(".question-card"); await page.waitForSelector(".task-run-live-line");
+        await page.waitForSelector(".question-card"); await page.waitForSelector(".working-live");
         const seen = await page.evaluate(() => {
           const prompt = getComputedStyle(document.querySelector(".question-prompt"));
-          const line = document.querySelector(".task-run-live-line");
-          return { size: parseFloat(prompt.fontSize), weight: Number(prompt.fontWeight), cats: line.querySelectorAll(".live-mark").length, name: line.querySelector(".task-activity-name")?.textContent ?? "", heads: document.querySelectorAll('[data-run-id="run_live"] .sender-head').length };
+          const line = document.querySelector(".working-live");
+          return { size: parseFloat(prompt.fontSize), weight: Number(prompt.fontWeight), marks: line.querySelectorAll(".live-mark").length, text: line.textContent };
         });
         assert.ok(seen.size <= 15 && seen.weight < 600, `question text reads at chat size (${seen.size}px/${seen.weight})`);
-        assert.deepEqual([seen.cats, seen.name, seen.heads], [1, "Simile Cat", 0], "one loading mark and the Bot's name on the live line, no extra caption");
-        await page.locator(".task-run-live-line").scrollIntoViewIfNeeded(); await page.waitForTimeout(200);
+        assert.equal(seen.marks, 1, "one loading mark on the live line");
+        assert.match(seen.text, /^Simile Cat · /, "the live line names the Bot in a group");
         await page.screenshot({ path: join(heroDir, `after-question-group-${width}-light.png`) });
         assert.deepEqual(errors, [], "page errors");
       } finally { await context.close(); }
