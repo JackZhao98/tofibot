@@ -7,12 +7,12 @@
 /* The paper, tape and marks are the kit StepList (ds/StepList/StepList.css); here only the dock fit. The tape sits above the card's top edge. */
 .plan-card{min-width:0;max-width:none;overflow:visible}
 .plan-card-head{margin:0;font:inherit}
-.plan-card-trigger{position:relative;display:flex;align-items:center;gap:var(--space-2);box-sizing:border-box;width:100%;min-height:28px;margin:0;padding:0;border:0;border-radius:inherit;background:none;color:var(--ink);font:500 15px/1.3 var(--font-display);font-variant-numeric:tabular-nums;text-align:start;cursor:pointer}
+.plan-card-trigger{position:relative;display:flex;align-items:center;gap:var(--space-2);box-sizing:border-box;width:100%;min-height:28px;margin:0;padding:0;border:0;border-radius:inherit;background:none;color:var(--ink);font:400 15px/1.3 var(--font-body);font-variant-numeric:tabular-nums;text-align:start;cursor:pointer}
 .plan-card-trigger:hover{color:var(--ink)}
 .plan-card-trigger:focus-visible{outline:var(--focus-ring-width) solid var(--focus);outline-offset:-2px}
 .plan-card-who{display:inline-flex;align-items:center;gap:6px;flex:none;max-width:40%;min-width:0;color:var(--ink)}
 .plan-card-who .avatar{flex:none;width:20px;height:20px}
-.plan-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:600}
+.plan-card-name{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-weight:500}
 .plan-card-line{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:var(--ink)}
 .plan-card-trigger[data-state=open] .plan-card-line{color:var(--ink-soft)}
 .plan-card-count{flex:none;color:var(--muted);font:400 12px/1 var(--font-mono)}

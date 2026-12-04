@@ -61,9 +61,6 @@ func TestOnlyTheHolderClaimsAndClaimPostsNoMessage(t *testing.T) {
 	if f.messageCount() != before || f.count(`SELECT COUNT(*) FROM events WHERE conversation_id=? AND type='message'`, f.g.ID) != events {
 		t.Fatal("a claim posted a message or a message event")
 	}
-	if f.count(`SELECT COUNT(*) FROM events WHERE conversation_id=? AND type='work_item'`, f.g.ID) == 0 {
-		t.Fatal("a claim sent no task event")
-	}
 }
 
 func TestOnlyTheHolderPassesAndTheGiverStays(t *testing.T) {

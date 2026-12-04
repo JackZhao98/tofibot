@@ -5,7 +5,7 @@
 .task-card-line{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .task-card[data-status=done] .task-card-line{color:var(--ink-soft)}
 .task-card[data-status=blocked] .task-card-line,.task-card[data-status=failed] .task-card-line{color:var(--danger-text)}
-.task-card-title{margin:0 0 var(--space-2);font:var(--type-row-title);overflow-wrap:anywhere}
+.task-card-title{margin:0 0 var(--space-2);font:400 15px/1.45 var(--font-body);color:var(--ink);overflow-wrap:anywhere}
 .task-card-items{list-style:none;margin:0;padding:0 0 var(--space-2);display:grid;gap:var(--space-1)}
 .task-card-items li{display:flex;gap:var(--space-2);align-items:baseline;overflow-wrap:anywhere}
 .task-card-mark{flex:none;min-width:5.5em;color:var(--ink-soft)}

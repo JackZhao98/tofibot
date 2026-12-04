@@ -82,9 +82,8 @@ func (s *Store) claimTask(actor, taskID string) (WorkItem, error) {
 	if _, err = tx.Exec(`INSERT INTO task_claims(task_id,bot_id,claimed_at) VALUES(?,?,?) ON CONFLICT(task_id) DO UPDATE SET bot_id=excluded.bot_id,claimed_at=CASE WHEN task_claims.bot_id=excluded.bot_id THEN task_claims.claimed_at ELSE excluded.claimed_at END`, item.ID, actor, t); err != nil {
 		return WorkItem{}, err
 	}
-	if err = promoteTaskVisibleTx(tx, item.ID); err != nil {
-		return WorkItem{}, err
-	}
+	// Claiming is "I am on it", not a sign of a long task: a question the member looks up for a minute stays small talk
+	// and never reaches the Tasks list (owner 2026-12-04). A checklist, a hand-off or a second run still promotes it.
 	if item.Status == "todo" {
 		if _, err = tx.Exec(`UPDATE work_items SET status='in_progress',updated_at=? WHERE id=?`, t, item.ID); err != nil {
 			return WorkItem{}, err

@@ -445,11 +445,6 @@ func TestHiddenTaskBecomesVisibleOnEachSignOfALongTask(t *testing.T) {
 				t.Fatal(err)
 			}
 		},
-		"claim": func(t *testing.T, f taskFix, run Run, task WorkItem) {
-			if _, err := call(t, f.tool(f.g, run, "claim_task"), map[string]any{"task_id": task.ID}); err != nil {
-				t.Fatal(err)
-			}
-		},
 		"pass": func(t *testing.T, f taskFix, run Run, task WorkItem) {
 			if _, err := call(t, f.tool(f.g, run, "pass_task"), map[string]any{"task_id": task.ID, "to_bot_id": f.b.ID, "reason": "fits better"}); err != nil {
 				t.Fatal(err)
@@ -481,6 +476,17 @@ func TestHiddenTaskBecomesVisibleOnEachSignOfALongTask(t *testing.T) {
 			f.start(retry.ID)
 		},
 	}
+	// Claiming alone is not a sign of a long task: a question looked up for a minute stays small talk (owner 2026-12-04).
+	t.Run("claim stays hidden", func(t *testing.T) {
+		f := newTaskFix(t)
+		run, task := f.triageTask(f.a)
+		if _, err := call(t, f.tool(f.g, run, "claim_task"), map[string]any{"task_id": task.ID}); err != nil {
+			t.Fatal(err)
+		}
+		if !f.hiddenOf(task.ID) || len(f.cardIDs(f.g.ID)) != 0 {
+			t.Fatal("a claim alone made the task visible")
+		}
+	})
 	for name, sign := range signs {
 		t.Run(name, func(t *testing.T) {
 			f := newTaskFix(t)

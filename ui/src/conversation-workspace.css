@@ -491,6 +491,8 @@
 }
 /* The chat column never pans sideways; wide code and tables keep their own scroller. */
 .workspace .message-scroll { overflow-x:hidden; overflow-x:clip; touch-action:pan-y pinch-zoom; }
-.workspace :is(.message-list,.message,.message-content) { min-width:0; max-width:100%; }
+.workspace :is(.message-list,.message,.message-content) { min-width:0; }
+/* Emphasis in a reply is a semibold, not a heavy black (owner 2026-12-04: no bold overuse). */
+.workspace .message-content :is(strong, b) { font-weight:600; }
 .workspace .message-content :is(img,video,iframe,svg) { max-width:100%; }
 }

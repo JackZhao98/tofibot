@@ -7,10 +7,10 @@
 .workspace .sender-avatar--kit .avatar { width:var(--sender-avatar); height:var(--sender-avatar); }
 /* The person's cap sits on the row, whose width is definite. On the column it resolved against the row's own fit-content width,
    so a short message lost 12% of its width and wrapped. */
-.workspace .message-user { --tb-col-max:100%; }
+.workspace .message-user { --tb-col-max:min(680px, 100%); }
 .workspace .message-user .message-body > .tb-msg { --tb-row-max:88%; }
 .workspace .message-bot { --tb-col-max:min(680px, 100%); }
-@media (max-width:640px) { .workspace .message-bot { --tb-col-max:100%; } }
+@media (max-width:640px) { .workspace :is(.message-bot, .message-user) { --tb-col-max:100%; } }
 .workspace .message-user .tb-msg { width:fit-content; max-width:100%; margin-left:auto; }
 .workspace .message-bot .tb-msg { width:100%; }
 .workspace .tb-bubble .message-content { max-width:none; width:auto; margin:0; padding:0; border:0; border-radius:0; background:none; color:inherit; }
