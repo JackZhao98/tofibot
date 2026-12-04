@@ -138,12 +138,12 @@
       "hard": "3px 4px 0 var(--ink)",
       "hard-sm": "2px 3px 0 var(--ink)",
       "note-mix": "15%",
-      "note-glue": "linear-gradient(to bottom, rgba(40, 30, 10, .05), transparent 14px)",
-      "note-lift": "0 1px 1px rgba(40, 30, 10, .06), 0 12px 14px -12px rgba(40, 30, 10, .42)",
-      "note-plan": "color-mix(in srgb, var(--mustard) 15%, var(--surface))",
-      "note-task": "color-mix(in srgb, var(--teal) 15%, var(--surface))",
-      "note-ask": "color-mix(in srgb, var(--grape) 15%, var(--surface))",
-      "note-info": "color-mix(in srgb, var(--ink) 3%, var(--surface))",
+      "note-glue": "linear-gradient(color-mix(in srgb, var(--surface) 0%, transparent), transparent)",
+      "note-lift": "0 0 0 1px var(--line)",
+      "note-plan": "var(--surface)",
+      "note-task": "var(--surface)",
+      "note-ask": "var(--surface)",
+      "note-info": "var(--surface)",
       "letter-paper": "#fffdf8",
       "letter-rule": "#ece2cf",
       "hl-mix": "45%",
@@ -232,12 +232,12 @@
       "hard": "3px 4px 0 #000",
       "hard-sm": "2px 3px 0 #000",
       "note-mix": "12%",
-      "note-glue": "linear-gradient(to bottom, rgba(255, 255, 255, .04), transparent 14px)",
-      "note-lift": "0 1px 1px rgba(0, 0, 0, .3), 0 12px 14px -12px rgba(0, 0, 0, .8)",
-      "note-plan": "color-mix(in srgb, var(--mustard) 12%, var(--surface))",
-      "note-task": "color-mix(in srgb, var(--teal) 12%, var(--surface))",
-      "note-ask": "color-mix(in srgb, var(--grape) 12%, var(--surface))",
-      "note-info": "color-mix(in srgb, var(--ink) 4%, var(--surface))",
+      "note-glue": "linear-gradient(color-mix(in srgb, var(--surface) 0%, transparent), transparent)",
+      "note-lift": "0 0 0 1px var(--line)",
+      "note-plan": "var(--surface)",
+      "note-task": "var(--surface)",
+      "note-ask": "var(--surface)",
+      "note-info": "var(--surface)",
       "letter-paper": "#f6efe1",
       "letter-rule": "#e2d6bf",
       "hl-mix": "32%",
@@ -531,6 +531,10 @@
     }
   },
   "changes": [
+    {
+      "names": ["note-glue", "note-lift", "note-plan", "note-task", "note-ask", "note-info"],
+      "note": "Owner pick, 2026-12-03: the sticky-note paper is retired. Note cards are plain surface cards with a 1px line edge: no tint, no glue gradient, no lifted shadow. --note-glue stays as a transparent layer so the block card keeps its own colour."
+    },
     {
       "names": ["ft-text", "ft-page-mix", "ft-fold-mix", "ft-edge-mix"],
       "note": "File tile tones that the V2 bridge held (PR 9.1): the tile's text grey and its page, fold and edge mixes differ by theme, so they are L1 roles now."
