@@ -477,4 +477,13 @@
   .workspace ::selection { background:Highlight; color:HighlightText; }
 }
 .workspace .composer-input-wrap.has-mentions textarea::selection { background:color-mix(in srgb,var(--grape) 35%,transparent); }
+/* Edge to edge on phones: the shell fills the large viewport so Safari's glass bars sit over the chat, not over a blank band. The bottom gap is the toolbar height (lvh - dvh) plus the home indicator. */
+@supports (height:100lvh) {
+  .workspace:not(.keyboard-viewport-open) { height:100lvh; }
+  .workspace:not(.keyboard-viewport-open) .composer { padding-bottom:calc(max(16px,env(safe-area-inset-bottom)) + 100lvh - 100dvh); }
+}
+/* The chat column never pans sideways; wide code and tables keep their own scroller. */
+.workspace .message-scroll { overflow-x:hidden; overflow-x:clip; touch-action:pan-y pinch-zoom; }
+.workspace :is(.message-list,.message,.message-content) { min-width:0; max-width:100%; }
+.workspace .message-content :is(img,video,iframe,svg) { max-width:100%; }
 }
