@@ -124,7 +124,7 @@ function measure() {
   const shown = el => Boolean(el) && el.getBoundingClientRect().height > 0 && getComputedStyle(el).visibility !== "hidden";
   const list = document.querySelector(".message-list");
   const units = [];
-  for (const el of list.querySelectorAll("article.message-bot, article.message-user, .task-run-block.in-group, .tool-message.web-tool-run[data-sender], .date-divider, .unread-divider")) {
+  for (const el of list.querySelectorAll("article.message-bot, article.message-user, .task-run-block.in-group[data-sender], .tool-message.web-tool-run[data-sender], .date-divider, .unread-divider")) {
     if (el.matches(".date-divider, .unread-divider, article.message-user")) { units.push({ type: "break", user: el.matches("article.message-user"), top: rect(el).top, bottom: rect(el).bottom, speakerChange: el.dataset.speakerChange === "true" }); continue; }
     if (el.closest(".message-tools")) continue;
     const message = el.matches("article.message-bot");
@@ -260,7 +260,7 @@ try {
       // Public collapsed work stays in the timeline; the toggle adds detailed Activity drawers.
       const rows = await page.evaluate(() => ({ blocks: document.querySelectorAll(".message-list .task-run-block").length, tool: document.querySelectorAll(".message-list .web-tool-run").length, activity: document.querySelectorAll(".message-list .task-activity").length, heads: document.querySelectorAll(".message-list .sender-head").length, text: document.querySelector(".message-list").textContent }));
       if (showActivity) assert.ok(rows.activity + rows.tool > 0, `${label}: Activity rows return with the toggle on`);
-      else { assert.ok(rows.blocks > 0, `${label}: public work groups stay visible`); assert.deepEqual([rows.tool, rows.activity], [0, 0], `${label}: detailed Activity stays hidden`); assert.ok(!rows.text.includes("工作过程"), `${label}: no Activity text in the timeline`); }
+      else { assert.deepEqual([rows.tool, rows.activity], [0, 0], `${label}: detailed Activity stays hidden`); assert.ok(!rows.text.includes("工作过程"), `${label}: no Activity text in the timeline`); }
       results.push(label);
       console.log("PASS", label);
     } catch (error) {
@@ -333,7 +333,7 @@ try {
         await page.evaluate(({ conv, botId }) => window.__emit("run", { conversation_id: conv, run: { id: "run_live", conversation_id: conv, bot_id: botId, status: "done", updated_at: new Date().toISOString() } }), { conv, botId: kind === "dm" ? "bot_a" : "bot_b" });
         await page.waitForFunction(() => !document.querySelector(".working-live"));
         const gone = await page.evaluate(() => ({ blocks: document.querySelectorAll('[data-run-id="run_live"]').length, heads: document.querySelectorAll('[data-run-id="run_live"] .sender-head').length, live: document.querySelectorAll(".live-run-status, .web-tool-run").length }));
-        assert.deepEqual(gone, { blocks: 1, heads: kind === "group" ? 1 : 0, live: 0 }, "finished work remains without a live status line");
+        assert.deepEqual(gone, { blocks: 0, heads: 0, live: 0 }, "finished hidden work leaves no empty block or head");
         assert.deepEqual(errors, [], "page errors");
       } finally { await context.close(); }
     });

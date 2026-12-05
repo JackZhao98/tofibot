@@ -42,9 +42,9 @@ try {
   assert.equal(taskBlockVisible(props(answeredMessages, { summaries: [{ run_id: "r1", tool_count: 1 }] })), false, "a summary without public work must not leave an empty row");
   const work = { ...tool, name: "computer_shell" };
   const workHTML = render(answeredMessages, { tools: [work], senderHead: createElement("div", { className: "sender-head" }, "Mochi") });
-  assert.match(workHTML, /data-sender="mochi"/, "public work participates in sender grouping with Activity hidden");
-  assert.match(workHTML, /class="sender-head"/);
-  assert.equal(taskBlockVisible(props(answeredMessages, { tools: [work] })), true, "approved public work stays visible");
+  assert.doesNotMatch(workHTML, /data-sender=/, "hidden work is not a sender unit: nothing is drawn under a head");
+  assert.doesNotMatch(workHTML, /class="sender-head"/, "no empty name/avatar head over hidden work");
+  assert.equal(taskBlockVisible(props(answeredMessages, { tools: [work] })), false, "hidden work alone draws no empty block");
   assert.equal(taskBlockVisible(props(answeredMessages, { tools: [{ ...work, conversation_id: "other" }] })), false, "another conversation cannot create a public work row");
   assert.equal(taskBlockVisible(props([user, assistant("i1", 3, "internal", "thinking")])), false, "private working text is never a note row");
   const running = { ...run, status: "running" };

@@ -90,9 +90,10 @@ function scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, 
 export function taskBlockVisible(props: BlockScopeInput & { hideActivity?: boolean; revealed?: boolean }): boolean {
   if (!props.hideActivity || props.revealed) return true;
   const { run, issue, decisions, currentDrafts, silentNotes, hasWork } = scopeTaskBlock(props);
-  if (hasWork) return true;
+  // Work itself is drawn only with Activity on (the Activity sidebar view holds it otherwise): it alone opens no block.
+  // A live run's status sits above the composer; its block stays only for the live screen button over running work.
   if (props.segment && !props.segment.primary) return false;
-  return !isTerminalRun(run) || silentNotes.length > 0 || Boolean(issue) || taskPhaseVisible(run) || decisions.length > 0 || currentDrafts.some(draft => draft.status !== "unknown");
+  return (!isTerminalRun(run) && hasWork) || silentNotes.length > 0 || Boolean(issue) || taskPhaseVisible(run) || decisions.length > 0 || currentDrafts.some(draft => draft.status !== "unknown");
 }
 
 export function TaskRunBlock({ owner, segment, tools, questions, drafts, messages, summaries, details = {}, connected = true, locale, botName, showName, senderHead, onFeedback, onOpenTools, onRefresh, onRetryRun, retriedBy, onLoadDetails, liveStatus, replying = false, hideActivity = false, revealed: revealedByMenu = false, activityOnly = false, onViewActivity, renderMessage, renderQuestion, renderDraft }: TaskRunBlockProps) {
@@ -212,7 +213,9 @@ export function TaskRunBlock({ owner, segment, tools, questions, drafts, message
   </section>;
   if (!taskBlockVisible({ owner, tools, questions, drafts, messages, summaries, details, connected, locale, hideActivity, revealed })) return null;
   // Public work is a sender unit too. A block with only a live line keeps its inline Bot name.
-  const head = senderHead && (showActivity || hasWork || issue || silentNotes.length) ? senderHead : undefined;
+  // The head only opens content this block draws: hidden work (Activity off) leaves nothing under it.
+  const planRow = Boolean(primary && !runLive && !failedSteps && owner.family.attempts.some(attempt => attempt.plan));
+  const head = senderHead && (showActivity || (hasWork && !hideActivity) || issue || silentNotes.length || planRow || taskPhaseVisible(run)) ? senderHead : undefined;
   const namedLive = Boolean(senderHead && !head && botName);
   return <section ref={block} className={`task-run-block${senderHead ? " in-group" : ""}`} data-sender={head ? run.bot_id : undefined} data-at={head ? run.created_at : undefined} data-task-owner={owner.key} data-run-id={run.id} data-latest-run-id={run.id} data-segment={segment ? segment.index : undefined} tabIndex={-1} aria-label={t("activity.records_label")} onFocusCapture={event => { if ((event.target as Element).closest(".task-issue-card")) cardHadFocus.current = true; }} onBlurCapture={event => { if ((event.target as Element).closest(".task-issue-card") && event.relatedTarget) cardHadFocus.current = false; }}>
     {senderHead ? head : showName && botName && <p className="task-run-identity">{botName}</p>}
@@ -221,7 +224,7 @@ export function TaskRunBlock({ owner, segment, tools, questions, drafts, message
     {/* V3 4.3: the work log lives in the Activity sidebar view; it stays in the conversation only when the person turned Activity on. */}
     {hasWork && !hideActivity && <WorkTimeline tools={shownTools} notes={notes} runs={owner.family.attempts} locale={locale} />}
     {/* Where the pinned card was when it left: the list of a run that ended before every step was done. */}
-    {primary && !runLive && !failedSteps && owner.family.attempts.some(attempt => attempt.plan) && <PlanHistoryRow attempts={owner.family.attempts} />}
+    {planRow && <PlanHistoryRow attempts={owner.family.attempts} />}
     {primary && owner.family.attempts.map(attempt => {
       const detail = details[attempt.id];
       // "Load more" only after the first page has arrived: before it, hasMore is a guess and the button would flash in and out.
