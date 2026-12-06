@@ -1298,6 +1298,9 @@ func (s *Store) CreateGroupIn(name string, bots []string, project string) (Conve
 		}
 	}
 	if len(bots) < minBots {
+		if minBots == 1 {
+			return Conversation{}, errors.New("a project chat needs at least one bot")
+		}
 		return Conversation{}, errors.New("group requires at least two bots")
 	}
 	tx, e := s.db.Begin()
@@ -4091,6 +4094,10 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 	writeErr(w, 404, "not_found", "not found")
 }
 func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversation) {
+	if !c.UserVisible && s.store.isProjectHolder(c.ID) {
+		writeErr(w, http.StatusBadRequest, "project_files_holder", "this conversation holds a project's files")
+		return
+	}
 	if c.Archived {
 		writeErr(w, http.StatusConflict, "archive_blocked", "archived conversation cannot accept new work; restore it first")
 		return

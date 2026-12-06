@@ -10,7 +10,7 @@ import { useTranslation } from "./i18n";
 import { Dialog, DIALOG_SCRIM_DOCK } from "./ds/Dialog/Dialog";
 import { ModalDialog } from "./overlays/ModalDialog";
 import type { Bot } from "./types";
-import { newChatProject } from "./projects";
+import { newChatProject, setNewChatProject } from "./projects";
 import "./new-group.css";
 
 /**
@@ -18,7 +18,7 @@ import "./new-group.css";
  * the other half of the Bot panel. It is the cover `new-group` of the surface state, so the sidebar's + closes it the same way (enter
  * and leave through CoverShell's state), but it draws a dialog, not the cover window. Lazy chunk `newGroup`.
  */
-export function NewGroupDialog({ bots, onCreate }: { bots: Bot[]; onCreate: (name: string, botIds: string[]) => Promise<void> }) {
+export function NewGroupDialog({ bots, onCreate }: { bots: Bot[]; onCreate: (name: string, botIds: string[], projectId?: string) => Promise<void> }) {
   const { t } = useTranslation("chat");
   const { leaving, close, returnFocus } = useCover();
   const [name, setName] = useState("");
@@ -27,14 +27,15 @@ export function NewGroupDialog({ bots, onCreate }: { bots: Bot[]; onCreate: (nam
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
   // A chat inside a project may have a single Bot.
-  const [inProject] = useState(newChatProject);
+  // Taken once when the dialog opens, then cleared: a later plain "New group" never lands in this project.
+  const [inProject] = useState(() => { const id = newChatProject(); setNewChatProject(""); return id; });
   const valid = name.trim().length > 0 && members.length >= (inProject ? 1 : 2) && members.length <= 8;
   const toggle = (id: string) => setMembers(current => current.includes(id) ? current.filter(item => item !== id) : current.length >= 8 ? current : [...current, id]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();
     if (!valid || saving) return;
     setSaving(true); setError("");
-    try { await onCreate(name.trim(), members); }
+    try { await onCreate(name.trim(), members, inProject); }
     catch (cause) { setError(errorText(cause)); }
     finally { setSaving(false); }
   }

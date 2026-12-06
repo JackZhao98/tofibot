@@ -84,6 +84,18 @@ func TestProjects(t *testing.T) {
 		t.Fatalf("project = %+v err=%v", full, err)
 	}
 
+	if _, err := s.DeleteGroup(p.FilesConversationID); !errors.Is(err, ErrProjectHolder) {
+		t.Fatalf("the holder cannot be deleted while its project exists, got %v", err)
+	}
+	if !s.isProjectHolder(p.FilesConversationID) || s.isProjectHolder(chat.ID) {
+		t.Fatal("isProjectHolder")
+	}
+	if err := s.removeProjectFile(file.ID); err != nil {
+		t.Fatal(err)
+	}
+	if left, _ := s.projectFiles(p.FilesConversationID); len(left) != 0 {
+		t.Fatalf("removed file still listed: %+v", left)
+	}
 	holder, err := s.DeleteProject(p.ID)
 	if err != nil || holder != p.FilesConversationID {
 		t.Fatalf("delete: %q %v", holder, err)

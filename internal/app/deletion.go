@@ -70,6 +70,15 @@ func (s *Store) deleteWorkspaceTargetWith(id string, bot bool, actor *Run, succe
 			return DeleteResult{}, errors.New("workspace management requires an active run")
 		}
 	}
+	if !bot {
+		var holders int
+		if err = tx.QueryRow(`SELECT COUNT(*) FROM projects WHERE files_conversation_id=?`, id).Scan(&holders); err != nil {
+			return DeleteResult{}, err
+		}
+		if holders > 0 {
+			return DeleteResult{}, ErrProjectHolder
+		}
+	}
 	result := DeleteResult{Deleted: true, ConversationID: id}
 	name := ""
 	if bot {
@@ -366,6 +375,8 @@ func (s *Server) routeDeletion(w http.ResponseWriter, r *http.Request, path stri
 			writeErr(w, 409, "delete_busy", err.Error())
 		case errors.Is(err, ErrDeleteType):
 			writeErr(w, 400, "group_only", err.Error())
+		case errors.Is(err, ErrProjectHolder):
+			writeErr(w, 409, "project_files_holder", err.Error())
 		default:
 			writeErr(w, 500, "storage", "deletion could not be completed")
 		}

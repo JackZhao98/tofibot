@@ -64,8 +64,8 @@ export function ProjectPanel({ projectId, conversations, onOpenChat, onNewChat }
   }
   async function remove() {
     if (!project) return;
-    await projectApi.remove(project.id);
-    cover.close();
+    try { await projectApi.remove(project.id); cover.close(); }
+    catch (cause) { setError(errorText(cause)); throw cause; }
   }
 
   const chats = conversations.filter(c => c.project_id === projectId && !c.archived);

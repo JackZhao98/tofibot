@@ -43,7 +43,7 @@ export type SurfaceCtx = {
   openConversation: (id: string) => void; openMessage: (conversationId: string, messageId: string) => void; openSettingsAdvanced: (botId: string) => void;
   mergeArchived: (conversations: Conversation[], bots: Bot[]) => void; refreshAfterArchive: () => Promise<void>; confirmDelete: (conversation: Conversation) => void;
   updateBot: (id: string, input: Partial<Pick<Bot, "name" | "instructions" | "model" | "reasoning_effort">>) => Promise<void>;
-  createGroup: (name: string, botIds: string[]) => Promise<void>; makePrimary: (botId: string) => Promise<void>;
+  createGroup: (name: string, botIds: string[], projectId?: string) => Promise<void>; makePrimary: (botId: string) => Promise<void>;
   updateGroup: (id: string, input: { name?: string; bot_ids?: string[]; expected_bot_ids?: string[]; expected_name?: string }) => Promise<Conversation>;
   reloadGroup: (id: string) => Promise<Conversation>;
 };

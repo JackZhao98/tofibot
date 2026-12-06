@@ -117,7 +117,7 @@ import { Sidebar } from "./Sidebar";
 import { MemoryMarkContext, type MemoryMarkState } from "../chat/MemoryMarker";
 import { focusMemoryOnOpen } from "../memoryFocus";
 import { Button } from "../ds/Button/Button";
-import { newChatProject, refreshProjects, setNewChatProject, setOpenProject, useProjects } from "../projects";
+import { refreshProjects, setNewChatProject, setOpenProject, useProjects } from "../projects";
 
 // The page-wide file drop target loads right after first paint; it is not needed to draw the shell.
 const BotBrowserPanel = lazy(() => import("../BotBrowserPanel").then(m => ({default: m.BotBrowserPanel})));
@@ -917,7 +917,7 @@ export function Workspace() {
       else workspaceEventPending.current = true;
       return;
     }
-    if (data.scope === "bots" || data.scope === "groups") { workspaceEventPending.current = true; scheduleWorkspaceEventRefresh(); }
+    if (data.scope === "bots" || data.scope === "groups") { if (data.scope === "groups") void refreshProjects(); workspaceEventPending.current = true; scheduleWorkspaceEventRefresh(); }
     else if (data.scope === "config") { setExtensionRefresh((current) => current + 1); void refreshConfig(); }
   }, [refreshConfig, refreshIndex, scheduleWorkspaceEventRefresh]);
 
@@ -1206,13 +1206,16 @@ export function Workspace() {
   const projects = useProjects();
   // A project's chats sit under the project, not in the plain list or a custom section.
   const projectSections = projects.map(project => ({ project, items: visibleSidebarConversations.filter(item => !item.pinned && item.project_id === project.id) }));
+  // A chat counts as a project's only once that project is known here; until then it stays in the plain list.
+  const knownProjects = new Set(projects.map(project => project.id));
+  const inKnownProject = (item: Conversation) => !!item.project_id && knownProjects.has(item.project_id);
   const customSidebarSections = Object.entries(sidebarLayout.sections).reduce<Record<string, Conversation[]>>((groups, [id, name]) => {
-    const conversation = visibleSidebarConversations.find((item) => item.id === id && !item.pinned && !item.project_id);
+    const conversation = visibleSidebarConversations.find((item) => item.id === id && !item.pinned && !inKnownProject(item));
     if (conversation && name.trim()) (groups[name] ??= []).push(conversation);
     return groups;
   }, {});
   const sectionedConversationIds = new Set(Object.values(customSidebarSections).flat().map((conversation) => conversation.id));
-  const defaultSidebarConversations = visibleSidebarConversations.filter((conversation) => !conversation.pinned && !conversation.project_id && !sectionedConversationIds.has(conversation.id));
+  const defaultSidebarConversations = visibleSidebarConversations.filter((conversation) => !conversation.pinned && !inKnownProject(conversation) && !sectionedConversationIds.has(conversation.id));
   // Drag, drop and Alt+Arrow move work on the plain list and the pinned tiles.
   const sidebarDndEnabled = !sidebarFolded;
   // Spoken status for moves. Written straight to the live region: a lift must not re-render the whole workspace.
@@ -2114,10 +2117,8 @@ export function Workspace() {
     if (input.name) setConversations((current) => current.map((item) => item.bot_id === id ? { ...item, name: updated.name } : item));
   }
 
-  async function createGroup(name: string, botIds: string[]) {
-    const projectId = newChatProject();
+  async function createGroup(name: string, botIds: string[], projectId = "") {
     const group = await api.createGroup({ name, bot_ids: botIds, ...(projectId ? { project_id: projectId } : {}) });
-    setNewChatProject("");
     if (projectId) void refreshProjects();
     snapshotGeneration.current += 1;
     setConversations((current) => [...current, group]);
@@ -2579,7 +2580,7 @@ export function Workspace() {
         {cover === "approvals" && active && <Suspense fallback={null}><RememberedApprovalsSheet conversationId={active.id} onClose={closeCoverPanel} /></Suspense>}
       </div>
       {!columnMode && desktopNode()}
-      {searchOpen && <Suspense fallback={null}><SearchPalette conversations={conversations} onClose={() => setSearchOpen(false)} onOpenConversation={openFromPanel} onOpenMessage={surfaceCtx.openMessage} actions={{ newBot: () => void createNewBot(), newGroup: () => openCoverPanel("new-group"), settings: () => openSettings("general", "home") }} /></Suspense>}
+      {searchOpen && <Suspense fallback={null}><SearchPalette conversations={conversations} onClose={() => setSearchOpen(false)} onOpenConversation={openFromPanel} onOpenMessage={surfaceCtx.openMessage} actions={{ newBot: () => void createNewBot(), newGroup: () => { setNewChatProject(""); openCoverPanel("new-group"); }, settings: () => openSettings("general", "home") }} /></Suspense>}
       {deleteTarget && <Suspense fallback={null}><DeleteConversationDialog target={deleteTarget} bots={bots} onDelete={deleteConversation} onClose={() => setDeleteTarget(null)} returnFocus={dialogOpener.current} /></Suspense>}
       {hidePrimaryTarget && <Suspense fallback={null}><ReassignPrimaryDialog bot={hidePrimaryTarget} bots={bots} onConfirm={async (successorId) => { await api.setBotArchived(hidePrimaryTarget.id, true, successorId); setSidebarContextMenu(null); await refreshIndex(); }} onClose={() => setHidePrimaryTarget(null)} returnFocus={dialogOpener.current} /></Suspense>}
       {viewOnlyChat && <Suspense fallback={null}><ViewOnlyChat target={viewOnlyChat} bots={bots} returnFocus={viewOnlyChatTriggerRef.current} onClose={() => setViewOnlyChat(null)} /></Suspense>}

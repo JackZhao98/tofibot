@@ -26,6 +26,8 @@ const (
 var (
 	ErrProjectNotFound     = errors.New("project not found")
 	ErrProjectDMNotAllowed = errors.New("direct chats cannot join a project")
+	// ErrProjectHolder refuses deleting a project's files holder through the generic paths; delete the project instead.
+	ErrProjectHolder = errors.New("this conversation holds a project's files; delete the project instead")
 )
 
 type Project struct {
@@ -254,6 +256,24 @@ func (s *Store) SetConversationProject(conv, project string) (Conversation, erro
 	return s.GetConversation(conv)
 }
 
+func (s *Store) isProjectHolder(conv string) bool {
+	var n int
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM projects WHERE files_conversation_id=?`, conv).Scan(&n)
+	return n > 0
+}
+
+// removeProjectFile deletes a project file; one a message already carries becomes a tombstone (the message keeps its card).
+func (s *Store) removeProjectFile(id string) error {
+	var bound int
+	if err := s.db.QueryRow(`SELECT COUNT(*) FROM attachment_messages WHERE attachment_id=?`, id).Scan(&bound); err != nil {
+		return err
+	}
+	if bound > 0 {
+		return s.expireAttachment(id)
+	}
+	return s.deleteUnboundAttachment(id)
+}
+
 // conversationProject is the project a conversation belongs to; ok is false when none.
 func (s *Store) conversationProject(conv string) (Project, bool) {
 	var id string
@@ -349,7 +369,7 @@ func (s *Server) routeProjects(w http.ResponseWriter, r *http.Request, p string)
 			writeErr(w, 404, "not_found", "file not found")
 			return true
 		}
-		if err := s.store.deleteUnboundAttachment(parts[2]); err != nil {
+		if err := s.store.removeProjectFile(parts[2]); err != nil {
 			writeErr(w, 500, "internal", "file not deleted")
 			return true
 		}
@@ -400,6 +420,8 @@ func (s *Server) routeProjects(w http.ResponseWriter, r *http.Request, p string)
 		}
 		if _, err := s.store.DeleteGroup(holder); err != nil {
 			log.Printf("projects: files holder %s not removed: %v", holder, err)
+			writeErr(w, 500, "project_files_not_deleted", "the project was deleted but its files were not")
+			return true
 		}
 		w.WriteHeader(http.StatusNoContent)
 	default:
