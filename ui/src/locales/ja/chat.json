@@ -988,5 +988,26 @@
     "failed": "保存できませんでした。もう一度お試しください",
     "saved_message": "{{name}} を編集しました。",
     "revise_prompt": "{{name}} のこの部分を書き直してください："
+  },
+  "projects": {
+    "section": "プロジェクト",
+    "title": "プロジェクト",
+    "new": "新しいプロジェクト",
+    "untitled": "無題のプロジェクト",
+    "name": "名前",
+    "instructions": "指示",
+    "instructions_placeholder": "このプロジェクトのすべてのチャットで共有",
+    "files": "ファイル",
+    "add_files": "ファイルを追加",
+    "uploading": "アップロード中…",
+    "remove_file": "{{name}} を削除",
+    "no_files": "ファイルなし",
+    "chats": "チャット",
+    "new_chat": "新しいチャット",
+    "no_chats": "チャットなし",
+    "delete": "プロジェクトを削除",
+    "delete_question": "{{name}} を削除しますか？チャットは残りプロジェクトから外れます。ファイルは削除されます。",
+    "move_to": "{{name}} に移動",
+    "remove_from": "プロジェクトから外す"
   }
 }

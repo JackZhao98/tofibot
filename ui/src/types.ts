@@ -143,6 +143,7 @@ export interface Conversation {
   };
   archived?: boolean;
   user_visible?: boolean;
+  project_id?: string;
 }
 
 export interface Message {

@@ -988,5 +988,26 @@
     "failed": "저장하지 못했습니다. 다시 시도하세요",
     "saved_message": "{{name}}을(를) 편집했습니다.",
     "revise_prompt": "{{name}}의 이 부분을 다시 써 주세요:"
+  },
+  "projects": {
+    "section": "프로젝트",
+    "title": "프로젝트",
+    "new": "새 프로젝트",
+    "untitled": "제목 없는 프로젝트",
+    "name": "이름",
+    "instructions": "지침",
+    "instructions_placeholder": "이 프로젝트의 모든 채팅에서 공유",
+    "files": "파일",
+    "add_files": "파일 추가",
+    "uploading": "업로드 중…",
+    "remove_file": "{{name}} 제거",
+    "no_files": "파일 없음",
+    "chats": "채팅",
+    "new_chat": "새 채팅",
+    "no_chats": "채팅 없음",
+    "delete": "프로젝트 삭제",
+    "delete_question": "{{name}}을(를) 삭제할까요? 채팅은 남고 프로젝트에서 빠지며, 파일은 삭제됩니다.",
+    "move_to": "{{name}}(으)로 이동",
+    "remove_from": "프로젝트에서 빼기"
   }
 }

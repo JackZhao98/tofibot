@@ -10,6 +10,7 @@ import { useTranslation } from "./i18n";
 import { Dialog, DIALOG_SCRIM_DOCK } from "./ds/Dialog/Dialog";
 import { ModalDialog } from "./overlays/ModalDialog";
 import type { Bot } from "./types";
+import { newChatProject } from "./projects";
 import "./new-group.css";
 
 /**
@@ -25,7 +26,9 @@ export function NewGroupDialog({ bots, onCreate }: { bots: Bot[]; onCreate: (nam
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState("");
   const nameInput = useRef<HTMLInputElement>(null);
-  const valid = name.trim().length > 0 && members.length >= 2 && members.length <= 8;
+  // A chat inside a project may have a single Bot.
+  const [inProject] = useState(newChatProject);
+  const valid = name.trim().length > 0 && members.length >= (inProject ? 1 : 2) && members.length <= 8;
   const toggle = (id: string) => setMembers(current => current.includes(id) ? current.filter(item => item !== id) : current.length >= 8 ? current : [...current, id]);
   async function submit(event: React.FormEvent) {
     event.preventDefault();

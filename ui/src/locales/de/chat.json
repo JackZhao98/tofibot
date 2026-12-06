@@ -1015,5 +1015,26 @@
     "failed": "Speichern fehlgeschlagen. Bitte erneut versuchen.",
     "saved_message": "Ich habe {{name}} bearbeitet.",
     "revise_prompt": "Überarbeite diese Stelle in {{name}}:"
+  },
+  "projects": {
+    "section": "Projekte",
+    "title": "Projekt",
+    "new": "Neues Projekt",
+    "untitled": "Unbenanntes Projekt",
+    "name": "Name",
+    "instructions": "Anweisungen",
+    "instructions_placeholder": "Gilt für jeden Chat in diesem Projekt",
+    "files": "Dateien",
+    "add_files": "Dateien hinzufügen",
+    "uploading": "Wird hochgeladen…",
+    "remove_file": "{{name}} entfernen",
+    "no_files": "Keine Dateien",
+    "chats": "Chats",
+    "new_chat": "Neuer Chat",
+    "no_chats": "Keine Chats",
+    "delete": "Projekt löschen",
+    "delete_question": "{{name}} löschen? Die Chats bleiben und verlassen das Projekt; die Dateien werden gelöscht.",
+    "move_to": "Nach {{name}} verschieben",
+    "remove_from": "Aus Projekt entfernen"
   }
 }

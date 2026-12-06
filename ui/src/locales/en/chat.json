@@ -1015,5 +1015,26 @@
     "failed": "Couldn't save. Try again.",
     "saved_message": "I edited {{name}}.",
     "revise_prompt": "Revise this passage of {{name}}:"
+  },
+  "projects": {
+    "section": "Projects",
+    "title": "Project",
+    "new": "New project",
+    "untitled": "Untitled project",
+    "name": "Name",
+    "instructions": "Instructions",
+    "instructions_placeholder": "Shared by every chat in this project",
+    "files": "Files",
+    "add_files": "Add files",
+    "uploading": "Uploading…",
+    "remove_file": "Remove {{name}}",
+    "no_files": "No files",
+    "chats": "Chats",
+    "new_chat": "New chat",
+    "no_chats": "No chats",
+    "delete": "Delete project",
+    "delete_question": "Delete {{name}}? Its chats stay and leave the project; its files are deleted.",
+    "move_to": "Move to {{name}}",
+    "remove_from": "Remove from project"
   }
 }

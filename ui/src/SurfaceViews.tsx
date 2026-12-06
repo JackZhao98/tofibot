@@ -1,6 +1,7 @@
 import { lazy, Suspense, type ReactNode } from "react";
 import { api } from "./api";
-import { ArchivePanel, ArtifactsPanel, ArtifactsWidget, chunk, MemoriesPage, MemoryPanel, WorkPanel } from "./lazyPanels";
+import { ArchivePanel, ArtifactsPanel, ArtifactsWidget, chunk, MemoriesPage, MemoryPanel, ProjectPanel, WorkPanel } from "./lazyPanels";
+import { openProjectId } from "./projects";
 import { BotCard, type BotCardCtx } from "./BotCard";
 import { GroupSettingsPanel } from "./GroupSettingsPanel";
 import { NewGroupDialog } from "./NewGroupDialog";
@@ -105,6 +106,7 @@ export function CoverView({ id, ctx }: { id: CoverId; ctx: SurfaceCtx }) {
   }
   if (id === "new-group") return <NewGroupDialog bots={ctx.bots.filter(bot => !bot.archived)} onCreate={ctx.createGroup} />;
   if (id === "group-settings") return active?.kind === "group" ? <GroupSettingsPanel key={active.id} conversation={active} bots={ctx.bots} onSaved={ctx.updateGroup} onReload={ctx.reloadGroup} onOpenMemory={() => ctx.surf(current => openSidebar(current, "memory"))} onDelete={() => ctx.confirmDelete(active)} /> : null;
+  if (id === "project") return <Suspense fallback={null}><ProjectPanel key={openProjectId()} projectId={openProjectId()} conversations={ctx.conversations} onOpenChat={conversationId => { close(); ctx.openConversation(conversationId); }} onNewChat={() => ctx.surf(current => openCover(current, "new-group"))} /></Suspense>;
   if (id === "memories") return <Suspense fallback={null}><MemoriesPage onChanged={() => { if (active) void api.memories(active.id).then(page => ctx.setMemories(() => page.memories)); }} onOpenMessage={(conversationId, messageId) => { close(); ctx.openMessage(conversationId, messageId); }} /></Suspense>;
   if (id === "artifacts") {
     const scopes = active ? [

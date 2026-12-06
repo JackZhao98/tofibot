@@ -748,6 +748,10 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 			used += len([]rune(x))
 		}
 	}
+	if files := s.store.projectFilesContext(c.ID); files != "" && used+len([]rune(files)) <= maxHistoryRunes {
+		pm = append(pm, runtime.Message{Role: "user", Content: files})
+		used += len([]rune(files))
+	}
 	if names := s.botSecretContext(r.BotID); names != "" && used+len([]rune(names)) <= maxHistoryRunes {
 		pm = append(pm, runtime.Message{Role: "user", Content: names})
 		used += len([]rune(names))
@@ -1338,7 +1342,7 @@ func cleanBotOutput(content string, bot Bot) string {
 
 func (s *Server) buildContext(c Conversation, r Run, bot Bot) ([]runtime.Message, string) {
 	messages, core := s.buildContextParts(c, r, bot)
-	system, err := assembleRunSystem(runSystemPrompt{Core: core, BotInstructions: bot.Instructions})
+	system, err := assembleRunSystem(runSystemPrompt{Core: core, BotInstructions: s.store.withProjectInstructions(c.ID, bot.Instructions)})
 	if err != nil {
 		return messages, "System prompt unavailable: fixed policy exceeds the configured budget."
 	}

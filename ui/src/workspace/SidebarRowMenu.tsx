@@ -2,6 +2,7 @@ import type { TFunction } from "i18next";
 import { TofiIcon as Icon } from "../icons";
 import { OverlayMenu } from "../overlays/OverlayHost";
 import type { Bot, Conversation } from "../types";
+import { projectApi, useProjects } from "../projects";
 
 /** The New menu rides in the same chunk, so one fetch serves both sidebar menus. */
 export { default as CreateMenu } from "./CreateMenu";
@@ -19,14 +20,20 @@ export type RowMenuActions = {
   copyLink: (c: Conversation) => Promise<void> | void;
   archive: (c: Conversation, archived: boolean) => Promise<void>;
   confirmDelete: (c: Conversation) => void;
+  /** A chat moved into or out of a project: the server's copy replaces the local one. */
+  moved: (c: Conversation) => void;
 };
 
 /** The right-click menu of a sidebar row. A lazy chunk, preloaded in idle time: the entry bundle has no room for its twelve items. */
 export default function SidebarRowMenu({ menu, t, bot, a }: { menu: RowMenuTarget; t: TFunction<readonly ["chat", "common"], undefined>; bot: Bot | undefined; a: RowMenuActions }) {
   const c = menu.conversation;
+  const projects = useProjects();
+  const move = (projectId: string) => { a.close(); void projectApi.move(c.id, projectId).then(a.moved, a.fail); };
   return <OverlayMenu open onOpenChange={open => { if (!open) a.close(); }} className="sidebar-context-menu" label={c.name} point={menu} key={`${c.id}:${menu.x}:${menu.y}`}>
     <button onClick={() => a.togglePinned(c)}><Icon name="pin" size={17} />{c.pinned ? t("sidebar.unpin") : t("sidebar.pin")}</button>
     <button onClick={() => { const name = window.prompt(t("sidebar.move_to_section"), a.sections[c.id] ?? ""); if (name !== null) a.setSection(c.id, name.trim()); a.close(); }}><Icon name="plus" size={17} />{t("sidebar.move_to_section")}</button>
+    {c.kind === "group" && projects.filter(p => p.id !== c.project_id).map(p => <button key={p.id} data-action="move-to-project" onClick={() => move(p.id)}><Icon name="folder" size={17} />{t("projects.move_to", { name: p.name })}</button>)}
+    {c.kind === "group" && c.project_id && <button data-action="remove-from-project" onClick={() => move("")}><Icon name="folder-open" size={17} />{t("projects.remove_from")}</button>}
     {!c.archived && <button onClick={() => { const seq = Math.max(0, (c.last_message?.seq ?? 1) - 1); void a.markUnread(c.id, seq).catch(a.fail); a.close(); }}><Icon name="bell" size={17} />{t("sidebar.mark_unread")}</button>}
     <div className="tb-menu-sep" role="separator" />
     {c.kind === "dm" && <button onClick={() => a.openBotSettings(c)}><Icon name="edit" size={17} />{t("sidebar.rename_bot")}</button>}

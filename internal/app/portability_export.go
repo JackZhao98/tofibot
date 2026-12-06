@@ -155,7 +155,7 @@ func (s *Store) exportPortable(ctx context.Context, instance string, selection p
 			return b, qerr
 		}
 	}
-	rows, err = tx.QueryContext(ctx, `SELECT id,kind,name,bot_id,updated_at,archived,user_visible FROM conversations ORDER BY id`)
+	rows, err = tx.QueryContext(ctx, `SELECT id,kind,name,bot_id,updated_at,archived,user_visible,project_id FROM conversations ORDER BY id`)
 	if err != nil {
 		return b, err
 	}

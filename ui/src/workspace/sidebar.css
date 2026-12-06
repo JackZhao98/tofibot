@@ -160,3 +160,8 @@
 .pin-frame-hint small { font: 12px/1.35 var(--font-body); }
 @media (prefers-reduced-motion: reduce) { .pin-frame, .pin-frame-hint { animation: none; transition: none; } }
 }
+
+/* Projects: each project row opens its cover; its chats sit under it, indented one step. */
+@layer legacy {
+  .workspace .sidebar-project > :not(.sidebar-project-head) { margin-inline-start: 14px; width: calc(100% - 14px); }
+}

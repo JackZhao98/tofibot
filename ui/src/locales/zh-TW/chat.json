@@ -988,5 +988,26 @@
     "failed": "儲存失敗，請重試",
     "saved_message": "我編輯了 {{name}}。",
     "revise_prompt": "請改寫 {{name}} 中的這段："
+  },
+  "projects": {
+    "section": "專案",
+    "title": "專案",
+    "new": "新增專案",
+    "untitled": "未命名專案",
+    "name": "名稱",
+    "instructions": "指令",
+    "instructions_placeholder": "專案內所有對話共用",
+    "files": "檔案",
+    "add_files": "新增檔案",
+    "uploading": "上傳中…",
+    "remove_file": "移除 {{name}}",
+    "no_files": "尚無檔案",
+    "chats": "對話",
+    "new_chat": "新對話",
+    "no_chats": "尚無對話",
+    "delete": "刪除專案",
+    "delete_question": "刪除 {{name}}？對話會保留並移出專案，檔案會被刪除。",
+    "move_to": "移到 {{name}}",
+    "remove_from": "移出專案"
   }
 }

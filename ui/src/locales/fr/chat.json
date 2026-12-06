@@ -1042,5 +1042,26 @@
     "failed": "Échec de l'enregistrement. Réessayez.",
     "saved_message": "J'ai modifié {{name}}.",
     "revise_prompt": "Révise ce passage de {{name}} :"
+  },
+  "projects": {
+    "section": "Projets",
+    "title": "Projet",
+    "new": "Nouveau projet",
+    "untitled": "Projet sans titre",
+    "name": "Nom",
+    "instructions": "Instructions",
+    "instructions_placeholder": "Partagées par toutes les discussions du projet",
+    "files": "Fichiers",
+    "add_files": "Ajouter des fichiers",
+    "uploading": "Envoi…",
+    "remove_file": "Retirer {{name}}",
+    "no_files": "Aucun fichier",
+    "chats": "Discussions",
+    "new_chat": "Nouvelle discussion",
+    "no_chats": "Aucune discussion",
+    "delete": "Supprimer le projet",
+    "delete_question": "Supprimer {{name}} ? Les discussions restent et quittent le projet ; les fichiers sont supprimés.",
+    "move_to": "Déplacer vers {{name}}",
+    "remove_from": "Retirer du projet"
   }
 }

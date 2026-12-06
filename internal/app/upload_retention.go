@@ -48,7 +48,7 @@ func (s *Server) runUploadRetention(at time.Time) {
 // cutoff that no Bot kept, and returns how many it expired. Bucket objects go
 // through the usual delete grace.
 func (s *Store) expireUploads(cutoff time.Time) (int, error) {
-	rows, err := s.db.Query(`SELECT id FROM attachments WHERE origin IN (?,?) AND expired_at IS NULL AND kept_by_bot_id IS NULL AND created_at<?`, attachmentOriginUpload, attachmentOriginBotFile, stampTime(cutoff))
+	rows, err := s.db.Query(`SELECT id FROM attachments WHERE origin IN (?,?) AND expired_at IS NULL AND kept_by_bot_id IS NULL AND created_at<? AND conversation_id NOT IN (SELECT files_conversation_id FROM projects)`, attachmentOriginUpload, attachmentOriginBotFile, stampTime(cutoff))
 	if err != nil {
 		return 0, err
 	}

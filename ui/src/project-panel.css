@@ -1,0 +1,9 @@
+@layer legacy {
+  .project-panel .project-instructions { width: 100%; }
+  .project-panel .project-files, .project-panel .project-chats { display: flex; flex-direction: column; gap: 2px; }
+  .project-panel .project-file { display: flex; align-items: center; gap: 4px; }
+  .project-panel .project-file > .tb-filerow { flex: 1; min-width: 0; }
+  .project-panel .project-chat { text-align: start; padding: 8px 10px; border-radius: var(--radius-sm); font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
+  .project-panel .project-chat:hover { background: var(--c-srow-hover); }
+  .project-panel .project-empty { margin: 0; color: var(--muted); }
+}

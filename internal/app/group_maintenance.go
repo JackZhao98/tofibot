@@ -270,9 +270,28 @@ func (s *Server) patchConversation(w http.ResponseWriter, r *http.Request, id st
 		ExpectedName   *string   `json:"expected_name"`
 		ExpectedBotIDs *[]string `json:"expected_bot_ids"`
 		Archived       *bool     `json:"archived"`
+		ProjectID      *string   `json:"project_id"`
 	}
 	if err := decode(r, &in); err != nil {
 		writeErr(w, http.StatusBadRequest, "invalid_request", "invalid request")
+		return
+	}
+	if in.ProjectID != nil {
+		if in.Name != nil || in.BotIDs != nil || in.Archived != nil {
+			writeErr(w, http.StatusBadRequest, "invalid_request", "project_id must be updated separately")
+			return
+		}
+		c, err := s.store.SetConversationProject(id, *in.ProjectID)
+		switch {
+		case errors.Is(err, ErrProjectDMNotAllowed):
+			writeErr(w, http.StatusBadRequest, "project_dm_unsupported", err.Error())
+		case errors.Is(err, ErrProjectNotFound):
+			writeErr(w, http.StatusNotFound, "not_found", "project not found")
+		case err != nil:
+			writeErr(w, http.StatusInternalServerError, "internal", "conversation not moved")
+		default:
+			writeJSON(w, http.StatusOK, c)
+		}
 		return
 	}
 	if in.Archived != nil {

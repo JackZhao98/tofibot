@@ -117,7 +117,7 @@ export const api = {
   setSidebarLayout: (layout: { pinned: string[]; order: string[] }) => request<{ layout: { id: string; pinned: boolean; pin_order: number; sort_order: number }[] }>("/api/conversations/order", { method: "PUT", body: JSON.stringify(layout) }),
   markRead: (id: string, seq: number) => request<{read_seq: number}>(`/api/conversations/${encodeURIComponent(id)}/read`, json({seq})),
   markUnread: (id: string, seq: number) => request<{read_seq: number}>(`/api/conversations/${encodeURIComponent(id)}/read`, json({seq, unread: true})),
-  createGroup: (input: { name: string; bot_ids: string[] }) => request<Conversation>("/api/groups", json(input)),
+  createGroup: (input: { name: string; bot_ids: string[]; project_id?: string }) => request<Conversation>("/api/groups", json(input)),
   messages: (id: string, beforeSeq?: number) => {
     const query = new URLSearchParams({ limit: "50" });
     if (beforeSeq !== undefined) query.set("before_seq", String(beforeSeq));

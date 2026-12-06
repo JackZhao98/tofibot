@@ -83,6 +83,7 @@ type Conversation struct {
 	LastMessage       *MessagePreview        `json:"last_message,omitempty"`
 	Archived          bool                   `json:"archived"`
 	UserVisible       bool                   `json:"user_visible"`
+	ProjectID         string                 `json:"project_id"`
 	// PinOrder is the 1-based slot among pinned conversations (0 = not pinned);
 	// SortOrder is the 1-based slot in the person's manual list order (0 = never
 	// placed by hand). Both are filled by ListConversations only.
@@ -1065,6 +1066,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 	if err := migrateRunContext(s.db); err != nil {
 		return err
 	}
+	if err := migrateProjects(s.db); err != nil {
+		return err
+	}
 	return migrateTasksAndWaits(s.db)
 }
 
@@ -1110,7 +1114,7 @@ func scanConv(r interface{ Scan(...any) error }) (Conversation, error) {
 	var c Conversation
 	var bot sql.NullString
 	var archived, userVisible int
-	err := r.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible)
+	err := r.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible, &c.ProjectID)
 	c.BotID = bot.String
 	c.Archived = archived != 0
 	c.UserVisible = userVisible != 0
@@ -1281,7 +1285,19 @@ func (s *Store) UpdateBot(id string, name, instructions, model *string, reasonin
 	return b, nil
 }
 func (s *Store) CreateGroup(name string, bots []string) (Conversation, error) {
-	if len(bots) < 2 {
+	return s.CreateGroupIn(name, bots, "")
+}
+
+// CreateGroupIn creates a group inside a project; a project chat may have a single Bot.
+func (s *Store) CreateGroupIn(name string, bots []string, project string) (Conversation, error) {
+	minBots := 2
+	if project != "" {
+		minBots = 1
+		if _, err := s.GetProject(project); err != nil {
+			return Conversation{}, err
+		}
+	}
+	if len(bots) < minBots {
 		return Conversation{}, errors.New("group requires at least two bots")
 	}
 	tx, e := s.db.Begin()
@@ -1290,7 +1306,7 @@ func (s *Store) CreateGroup(name string, bots []string) (Conversation, error) {
 	}
 	defer tx.Rollback()
 	id, t := uuid.NewString(), now()
-	if _, e = tx.Exec(`INSERT INTO conversations(id,kind,name,updated_at,user_visible) VALUES(?,?,?,?,1)`, id, "group", name, t); e != nil {
+	if _, e = tx.Exec(`INSERT INTO conversations(id,kind,name,updated_at,user_visible,project_id) VALUES(?,?,?,?,1,?)`, id, "group", name, t, project); e != nil {
 		return Conversation{}, e
 	}
 	seen := map[string]bool{}
@@ -1311,7 +1327,7 @@ func (s *Store) CreateGroup(name string, bots []string) (Conversation, error) {
 			return Conversation{}, e
 		}
 	}
-	if len(seen) < 2 {
+	if len(seen) < minBots {
 		return Conversation{}, errors.New("group requires two distinct bots")
 	}
 	if e = insertWorkspaceEventTx(tx, workspaceScopeGroups, t); e != nil {
@@ -1323,7 +1339,7 @@ func (s *Store) CreateGroup(name string, bots []string) (Conversation, error) {
 	return s.GetConversation(id)
 }
 func (s *Store) GetConversation(id string) (Conversation, error) {
-	c, e := scanConv(s.db.QueryRow(`SELECT id,kind,name,bot_id,updated_at,archived,user_visible FROM conversations WHERE id=?`, id))
+	c, e := scanConv(s.db.QueryRow(`SELECT id,kind,name,bot_id,updated_at,archived,user_visible,project_id FROM conversations WHERE id=?`, id))
 	if e != nil {
 		return Conversation{}, e
 	}
@@ -1342,7 +1358,7 @@ func (s *Store) GetConversation(id string) (Conversation, error) {
 	return c, rows.Err()
 }
 func (s *Store) ListConversations(includeArchived ...bool) ([]Conversation, error) {
-	query := `SELECT c.id,c.kind,c.name,c.bot_id,c.updated_at,c.archived,c.user_visible,c.pin_order,c.sort_order,
+	query := `SELECT c.id,c.kind,c.name,c.bot_id,c.updated_at,c.archived,c.user_visible,c.pin_order,c.sort_order,c.project_id,
 		(SELECT MAX(user_msg.created_at) FROM messages user_msg WHERE user_msg.conversation_id=c.id AND user_msg.role='user' AND user_msg.run_id IS NULL),
 		lm.id,lm.seq,lm.role,lm.kind,lm.sender_bot_id,substr(lm.content,1,480),lm.created_at,
 		CASE WHEN lm.kind='user_message' THEN 0 WHEN lm.run_id IS NOT NULL AND EXISTS (SELECT 1 FROM runs preview_run WHERE preview_run.id=lm.run_id AND preview_run.origin_conversation_id<>lm.conversation_id) THEN 1 ELSE 0 END,
@@ -1372,7 +1388,7 @@ func (s *Store) ListConversations(includeArchived ...bool) ([]Conversation, erro
 		var msgSeq sql.NullInt64
 		var msgInternal int
 		var archived, userVisible int
-		if e := rows.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible, &c.PinOrder, &c.SortOrder, &lastUser, &msgID, &msgSeq, &msgRole, &msgKind, &msgSender, &msgContent, &msgCreated, &msgInternal, &c.ReadSeq, &c.UnreadCount); e != nil {
+		if e := rows.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible, &c.PinOrder, &c.SortOrder, &c.ProjectID, &lastUser, &msgID, &msgSeq, &msgRole, &msgKind, &msgSender, &msgContent, &msgCreated, &msgInternal, &c.ReadSeq, &c.UnreadCount); e != nil {
 			rows.Close()
 			return nil, e
 		}
@@ -3590,7 +3606,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeDeletion(w, r, p) {
 		return
 	}
-	if s.routeAttachments(w, r, p) || s.routeRunCaptures(w, r, p) || s.routeArtifacts(w, r, p) || s.routeInbox(w, r, p) || s.routeSidebarOrder(w, r, p) || s.routeSettingsChanges(w, r, p) || s.routeSchedules(w, r, p) || s.routeWorkItems(w, r, p) || s.routeTaskImpact(w, r, p) || s.routeCommandWaits(w, r, p) || s.routeToolActivities(w, r, p) || s.routeConversationUsage(w, r, p) || s.routeSearch(w, r, p) || s.routeRunContext(w, r, p) {
+	if s.routeAttachments(w, r, p) || s.routeProjects(w, r, p) || s.routeRunCaptures(w, r, p) || s.routeArtifacts(w, r, p) || s.routeInbox(w, r, p) || s.routeSidebarOrder(w, r, p) || s.routeSettingsChanges(w, r, p) || s.routeSchedules(w, r, p) || s.routeWorkItems(w, r, p) || s.routeTaskImpact(w, r, p) || s.routeCommandWaits(w, r, p) || s.routeToolActivities(w, r, p) || s.routeConversationUsage(w, r, p) || s.routeSearch(w, r, p) || s.routeRunContext(w, r, p) {
 		return
 	}
 	if s.routeRememberedApprovals(w, r, p) || s.routeStandingAllowances(w, r, p) || s.routeQuestions(w, r, p) {
@@ -3944,14 +3960,15 @@ func (s *Server) conversations(w http.ResponseWriter, r *http.Request) {
 	}
 	if r.Method == http.MethodPost && r.URL.Path == "/api/groups" {
 		var x struct {
-			Name   string   `json:"name"`
-			BotIDs []string `json:"bot_ids"`
+			Name      string   `json:"name"`
+			BotIDs    []string `json:"bot_ids"`
+			ProjectID string   `json:"project_id"`
 		}
 		if decode(r, &x) != nil {
 			writeErr(w, 400, "invalid_request", "invalid request")
 			return
 		}
-		c, e := s.store.CreateGroup(x.Name, x.BotIDs)
+		c, e := s.store.CreateGroupIn(x.Name, x.BotIDs, x.ProjectID)
 		if e != nil {
 			writeErr(w, 400, "invalid_request", e.Error())
 			return
@@ -4687,7 +4704,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		defer publishDemotedDraft()
 	}
 	if r.Kind != runKindTriage {
-		segments, promptErr := assembleRunSystemSegments(runSystemPrompt{Core: system, BotInstructions: botCfg.Instructions, Durable: runtimeDurablePrompt, Computer: computerPrompt, Extensions: extensionPrompt, Capabilities: capabilityPrompt})
+		segments, promptErr := assembleRunSystemSegments(runSystemPrompt{Core: system, BotInstructions: s.store.withProjectInstructions(c.ID, botCfg.Instructions), Durable: runtimeDurablePrompt, Computer: computerPrompt, Extensions: extensionPrompt, Capabilities: capabilityPrompt})
 		if promptErr != nil {
 			s.failRun(c, r, promptErr)
 			return
