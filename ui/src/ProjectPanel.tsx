@@ -107,7 +107,7 @@ export function ProjectPanel({ projectId, conversations, onOpenChat, onNewChat, 
         <span className="project-close-slot"><IconButton className="project-close" icon="close" label={t("detail.close")} onClick={onClose} /></span>
       </div>
     </header>
-    <div className="project-scroll tb-scroll">
+    <div className="project-scroll">
       <div className="project-layout">
         <section className="project-main">
           {editingName
