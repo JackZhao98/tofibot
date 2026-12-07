@@ -1035,6 +1035,13 @@
     "delete": "Projekt löschen",
     "delete_question": "{{name}} löschen? Die Chats bleiben und verlassen das Projekt; die Dateien werden gelöscht.",
     "move_to": "Nach {{name}} verschieben",
-    "remove_from": "Aus Projekt entfernen"
+    "remove_from": "Aus Projekt entfernen",
+    "saving": "Wird gespeichert…",
+    "saved": "Gespeichert",
+    "more": "Projektoptionen",
+    "start_chat": "Neuen Chat in diesem Projekt starten",
+    "no_chats_hint": "Chats hier teilen die Anweisungen und Dateien des Projekts.",
+    "files_hint": "Dateien hier ablegen. Jeder Chat im Projekt kann sie lesen.",
+    "rename": "Umbenennen"
   }
 }

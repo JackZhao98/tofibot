@@ -56,6 +56,8 @@ export interface ChatPaneProps {
   header: (atTop: boolean) => React.ReactNode;
   mobileList: boolean;
   modalPanelOpen: boolean;
+  /** A page (the project page) is drawn over the chat: keep the chat out of Tab and the accessibility tree. */
+  coveredByPage?: boolean;
   desktopExpanded: boolean;
   active: Conversation | undefined;
   routeUnavailable: boolean;
@@ -168,7 +170,7 @@ export interface ChatPaneProps {
   composerDraftReady: boolean;
 }
 
-export function ChatPane({ runLiveStatus, header, mobileList, modalPanelOpen, desktopExpanded, active, routeUnavailable, t, setMobileList, onboardingState, createNewBot, newBotBusy, newBotError, runs, botById, loadedId, loadingMessages, taskAnnouncements, viewport, expiryFinishing, runStarts, activityView, computerLook, messageListRef, onMessageListPointerOver, onMessageListPointerLeave, onMessageListFocus, onMessageListBlur, onMessageListKeyDown, jumpLatest, historyError, loadOlder, loadingOlder, hasMore, questions, mailDrafts, snapshotError, refreshTaskStatus, setSnapshotError, conversationItems, greeting, timelineFrom, taskView, placementsAt, renderPlacement, ownedBy, timezone, refreshConversations, ownerAnchors, runById, toolTimeline, foldedProgress, ownedRunIDs, keepActivityRun, toolSummaryAnchors, terminalToolSummaries, toolSummaryErrorAnchors, toolSummaryState, toolSummaryLoadingAnchors, loadedToolActivities, drafts, messageById, quoteTimeline, quoteIndexById, messageRecordIDs, runHasActivity, runsForMessage, lastReplySeq, knownBotNames, arrivalIDs, streamedIDs, streamConnected, traceRunFor, toolDetailState, activeRunIds, scheduleOccurrences, scheduleCardPending, scheduleMetadata, conversations, bots, canRetrySend, showActivity, revealedRuns, botNames, reactionMenu, placementDraws, placementSig, rowHandlers, draftStream, activeBot, messages, updateComposerDraft, openSidebarId, loadToolDetails, pendingRuns, error, proxyChallenged, openCoverPanel, openUsageSettings, taskItems, openTasks, conversationMotion, toolActivities, runSignals, stepRunIds, setRuns, setError, avatarMention, composerDrafts, send, config, connectModel, composerDraftReady }: ChatPaneProps) {
+export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, modalPanelOpen, desktopExpanded, active, routeUnavailable, t, setMobileList, onboardingState, createNewBot, newBotBusy, newBotError, runs, botById, loadedId, loadingMessages, taskAnnouncements, viewport, expiryFinishing, runStarts, activityView, computerLook, messageListRef, onMessageListPointerOver, onMessageListPointerLeave, onMessageListFocus, onMessageListBlur, onMessageListKeyDown, jumpLatest, historyError, loadOlder, loadingOlder, hasMore, questions, mailDrafts, snapshotError, refreshTaskStatus, setSnapshotError, conversationItems, greeting, timelineFrom, taskView, placementsAt, renderPlacement, ownedBy, timezone, refreshConversations, ownerAnchors, runById, toolTimeline, foldedProgress, ownedRunIDs, keepActivityRun, toolSummaryAnchors, terminalToolSummaries, toolSummaryErrorAnchors, toolSummaryState, toolSummaryLoadingAnchors, loadedToolActivities, drafts, messageById, quoteTimeline, quoteIndexById, messageRecordIDs, runHasActivity, runsForMessage, lastReplySeq, knownBotNames, arrivalIDs, streamedIDs, streamConnected, traceRunFor, toolDetailState, activeRunIds, scheduleOccurrences, scheduleCardPending, scheduleMetadata, conversations, bots, canRetrySend, showActivity, revealedRuns, botNames, reactionMenu, placementDraws, placementSig, rowHandlers, draftStream, activeBot, messages, updateComposerDraft, openSidebarId, loadToolDetails, pendingRuns, error, proxyChallenged, openCoverPanel, openUsageSettings, taskItems, openTasks, conversationMotion, toolActivities, runSignals, stepRunIds, setRuns, setError, avatarMention, composerDrafts, send, config, connectModel, composerDraftReady }: ChatPaneProps) {
   const [topMark, setTopMark] = useState<HTMLElement | null>(null);
   const [atTop, setAtTop] = useState(true);
   const ready = !!active && loadedId === active.id && !loadingMessages;
@@ -189,7 +191,7 @@ export function ChatPane({ runLiveStatus, header, mobileList, modalPanelOpen, de
     return () => watch.disconnect();
   }, [ready, active?.id, hasMark, topMark, viewport.scrollRef]);
   return (
-    <main className={`chat-pane ${!mobileList ? "mobile-chat" : ""}`} inert={modalPanelOpen || desktopExpanded || undefined}>
+    <main className={`chat-pane ${!mobileList ? "mobile-chat" : ""}`} inert={modalPanelOpen || desktopExpanded || coveredByPage || undefined}>
           {!active ? routeUnavailable ? <div className="conversation-empty" role="alert"><EmptyCat look={CATS.nori} pose="curious" size={72} name="route-unavailable" /><h2>{t("route.unavailable_title")}</h2><p>{t("route.unavailable_body")}</p><Button onClick={() => setMobileList(true)}>{t("route.back_to_list")}</Button></div> : onboardingState === "sheet" ? null : <Suspense fallback={null}><FirstRunHero onCreate={() => void createNewBot()} busy={newBotBusy} error={newBotError} /></Suspense> : <>
             <Ground />
             <ProgressiveBlur edge="top" above height={active.kind === "dm" ? "calc(max(8px, env(safe-area-inset-top)) + 30px)" : "calc(var(--chat-header-height, 64px) + 30px)"} />

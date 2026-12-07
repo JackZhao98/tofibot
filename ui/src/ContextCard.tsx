@@ -48,7 +48,7 @@ export function WidgetColumn({ ids, folded, focus, covered, onFold, onClose, ren
   const { shown, leaving } = useLeaving(ids, WIDGET_ORDER, 220);
   const visual = sortWidgets(shown);
   if (!shown.length) return null;
-  return <aside className={`detail-pane context-panel context-column widget-column visible${covered ? " is-covered" : ""}`} aria-label={t("detail.label")}>
+  return <aside className={`detail-pane context-panel context-column widget-column visible${covered ? " is-covered" : ""}`} inert={covered || undefined} aria-label={t("detail.label")}>
     {shown.map(id => { const node = render(id, leaving.has(id)); if (node && id === "bot") return <div key={id} className="widget-slot bot-slot" data-slot="bot" data-leaving={leaving.has(id) || undefined} inert={leaving.has(id) || undefined} style={{ order: visual.indexOf(id) }}>{node}</div>; return node && <ContextCard key={id} id={id} order={visual.indexOf(id)} collapsed={folded.includes(id)} leaving={leaving.has(id)} focusN={focus.id === id ? focus.n : 0} onToggle={onFold} onClose={onClose as (id: string) => void}>{node}</ContextCard>; })}
   </aside>;
 }

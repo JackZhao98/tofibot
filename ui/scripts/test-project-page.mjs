@@ -1,0 +1,182 @@
+// The project page, against a mocked API: it opens in the main area (not a dialog), lists the project's chats newest first,
+// saves the name on Enter, opens a chat, starts a new chat through the New group dialog, and on a phone covers the screen
+// with a back button. Synthetic data only. Screenshots go to PROJECT_PAGE_SHOTS when set.
+// Run: PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs npm run test:project-page
+import assert from "node:assert/strict";
+import { dirname, join } from "node:path";
+import { fileURLToPath } from "node:url";
+import { mkdtemp, mkdir } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import { build, preview } from "vite";
+import react from "@vitejs/plugin-react";
+import { cssLayerOrderPlugin } from "../cssLayerOrderPlugin.ts";
+
+const pw = await import(process.env.PLAYWRIGHT_MODULE || "playwright");
+const ui = dirname(dirname(fileURLToPath(import.meta.url)));
+const outDir = await mkdtemp(join(tmpdir(), "tofi-project-page-"));
+await build({ configFile: false, root: ui, plugins: [react(), cssLayerOrderPlugin()], build: { outDir, emptyOutDir: true }, logLevel: "error" });
+const server = await preview({ configFile: false, root: ui, plugins: [react()], build: { outDir }, preview: { host: "127.0.0.1", port: 0 }, logLevel: "error" });
+const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
+const browser = await pw.chromium.launch({ headless: true, ...(process.env.CHROME_EXECUTABLE ? { executablePath: process.env.CHROME_EXECUTABLE } : {}) });
+const shots = process.env.PROJECT_PAGE_SHOTS;
+if (shots) await mkdir(shots, { recursive: true });
+
+const INSTANCE = "00000000-0000-4000-8000-000000000003";
+const now = Date.now();
+const iso = minutesAgo => new Date(now - minutesAgo * 60_000).toISOString();
+const bots = [
+  { id: "bot_a", name: "Synthetic Writer", instructions: "Synthetic role", model: "synthetic-model", dm_conversation_id: "dm_a", created_at: iso(9000) },
+  { id: "bot_b", name: "Synthetic Analyst", instructions: "Synthetic role", model: "synthetic-model", dm_conversation_id: "dm_b", created_at: iso(9000) },
+];
+const msg = (id, content, minutes) => ({ id, seq: 1, role: "assistant", content, created_at: iso(minutes) });
+const conversations = [
+  { id: "dm_a", kind: "dm", name: "Synthetic Writer", bot_id: "bot_a", bot_ids: ["bot_a"], updated_at: iso(5), read_seq: 1, user_visible: true, last_message: msg("m1", "Synthetic direct note", 5) },
+  { id: "dm_b", kind: "dm", name: "Synthetic Analyst", bot_id: "bot_b", bot_ids: ["bot_b"], updated_at: iso(50), read_seq: 1, user_visible: true, last_message: msg("m2", "Synthetic direct note", 50) },
+  { id: "pc_old", kind: "group", name: "Pricing review", bot_ids: ["bot_b"], project_id: "prj_1", updated_at: iso(3000), read_seq: 1, user_visible: true, last_message: msg("m3", "The synthetic tier table is ready for a second look.", 3000) },
+  { id: "pc_new", kind: "group", name: "Launch copy", bot_ids: ["bot_a", "bot_b"], project_id: "prj_1", updated_at: iso(20), read_seq: 1, user_visible: true, last_message: msg("m4", "Here is a **synthetic** draft of the announcement, with two headline options.", 20) },
+];
+const files = [{ id: "att_1", name: "synthetic-brief.pdf", size: 182_400, content_type: "application/pdf", created_at: iso(4000) }];
+
+async function open({ viewport = { width: 1280, height: 820 }, dark = false, empty = false } = {}) {
+  const context = await browser.newContext({ viewport, locale: "en-US", colorScheme: dark ? "dark" : "light", ...(viewport.width < 768 ? { hasTouch: true, isMobile: true } : {}) });
+  await context.addInitScript(appearance => {
+    try { localStorage.setItem("tofi:appearance", appearance); } catch {}
+    window.EventSource = class { constructor() { this.readyState = 1; setTimeout(() => this.onopen?.(new Event("open")), 0); } addEventListener() {} removeEventListener() {} close() { this.readyState = 2; } };
+  }, dark ? "dark" : "light");
+  const page = await context.newPage();
+  const errors = [];
+  page.on("pageerror", error => errors.push(error.message));
+  const project = { id: "prj_1", name: "Spring launch", instructions: empty ? "" : "Write for small-business owners. Keep copy under 80 words and prefer plain verbs.", files_conversation_id: "hold_1", created_at: iso(5000), updated_at: iso(20) };
+  const convs = empty ? conversations.filter(c => !c.project_id) : conversations;
+  const patches = [];
+  const full = () => ({ ...project, conversation_ids: convs.filter(c => c.project_id === project.id).map(c => c.id), files: empty ? [] : files });
+  await page.route("**/api/**", async route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    const json = (body, status = 200) => route.fulfill({ status, json: body });
+    if (path.endsWith("/events") || path.includes("/events/")) return route.fulfill({ status: 200, headers: { "content-type": "text/event-stream" }, body: ": synthetic\n\n" });
+    if (path === "/api/server-info") return json({ service: "tofi", protocol_version: 1, instance_id: INSTANCE, auth: { mode: "none" } });
+    if (path === "/api/preferences") return json({ timezone: "UTC", timezone_configured: true, show_activity: false });
+    if (path === "/api/config") return json({ model_configured: true, default_model: "synthetic-model", provider: "synthetic" });
+    if (path === "/api/bots") return json({ bots });
+    if (path === "/api/projects") return json({ projects: [full()] });
+    if (path === "/api/projects/prj_1") {
+      if (request.method() === "PATCH") { const body = request.postDataJSON(); patches.push(body); Object.assign(project, body); }
+      return json(full());
+    }
+    if (path === "/api/conversations") return json({ conversations: convs });
+    if (path.endsWith("/messages")) return json({ messages: [], drafts: [], has_more: false, event_cursor: 0 });
+    if (path.endsWith("/runs")) return json({ runs: [] });
+    if (path.endsWith("/memories")) return json({ memories: [] });
+    if (path.endsWith("/tools")) return json({ activities: [], summaries: [], tool_count: 0, has_more: false });
+    if (path.endsWith("/schedule-occurrences")) return json({ occurrences: [] });
+    if (path.endsWith("/schedules")) return json({ schedules: [] });
+    if (path.startsWith("/api/computer")) return json({ owner: null, waiting: [] });
+    if (path === "/api/questions") return json({ questions: [] });
+    if (path === "/api/mail-drafts") return json({ drafts: [] });
+    return json({});
+  });
+  await page.goto(origin + "/b/dm_a");
+  return { page, context, errors, patches };
+}
+
+const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
+const openProject = async page => {
+  if ((page.viewportSize()?.width ?? 1280) < 768) { const back = page.locator(".chat-pane .mobile-back, .chat-pane [data-mobile-back]").first(); if (await back.count()) await back.click(); }
+  await page.locator("[data-project-id='prj_1'] .sidebar-project-head").click();
+  await page.locator(".project-page").waitFor();
+  await page.locator(".project-chat").first().or(page.locator(".project-page .tb-empty")).waitFor();
+  await page.waitForTimeout(350);
+};
+
+// Desktop, light: the page sits in the main area, not in a dialog.
+{
+  const { page, context, errors, patches } = await open();
+  await openProject(page);
+  assert.equal(await page.locator('[role="dialog"] .project-page').count(), 0, "the project page is not a dialog");
+  const box = await page.locator(".project-page").boundingBox();
+  const side = await page.locator(".contact-pane").first().boundingBox();
+  assert.ok(box && side && box.x >= side.x + side.width - 1, "the page sits beside the sidebar");
+  assert.deepEqual(await page.locator(".project-chat-name").allInnerTexts(), ["Launch copy", "Pricing review"], "chats newest first");
+  assert.match(await page.locator(".project-chat-preview").first().innerText(), /synthetic draft/, "the preview drops markdown");
+  await shot(page, "desktop-light");
+  await page.locator("button.project-title").click();
+  const title = page.locator("input.project-title");
+  await title.fill("Spring launch 2027");
+  await title.press("Enter");
+  await page.locator(".project-status").waitFor();
+  assert.deepEqual(patches.at(-1), { name: "Spring launch 2027" }, "Enter saves the name");
+  // Escape in the name field reverts and sends nothing.
+  const before = patches.length;
+  await page.locator("button.project-title").click();
+  await page.locator("input.project-title").fill("Throwaway name");
+  await page.locator("input.project-title").press("Escape");
+  await page.waitForTimeout(300);
+  assert.equal(patches.length, before, "Escape in the name field saves nothing");
+  assert.equal(await page.locator("button.project-title").innerText(), "Spring launch 2027", "Escape puts the name back");
+  assert.equal(await page.locator(".project-page").count(), 1, "Escape in the name field does not close the page");
+  // The chat under the page is out of reach while the page shows.
+  assert.equal(await page.locator(".chat-pane").getAttribute("inert"), "", "the chat under the page is inert");
+  // An unsaved instructions edit is saved when the page closes.
+  await page.locator(".project-instructions").fill("Synthetic new instructions");
+  await page.locator(".project-close").click();
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  await page.waitForTimeout(300);
+  assert.deepEqual(patches.at(-1), { instructions: "Synthetic new instructions" }, "closing saves the pending edit");
+  assert.equal(patches.filter(p => p.instructions === "Synthetic new instructions").length, 1, "saved once");
+  // Picking the chat that sits under the page, in the sidebar, leaves the page.
+  await openProject(page);
+  await page.locator(".conversation-row", { hasText: "Synthetic Writer" }).first().click();
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  await openProject(page);
+  await page.locator(".project-chat", { hasText: "Launch copy" }).click();
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  assert.match(page.url(), /pc_new/, "a chat row opens the chat");
+  await openProject(page);
+  await page.locator(".project-start").click();
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  await page.getByRole("dialog").waitFor();
+  await page.keyboard.press("Escape");
+  await openProject(page);
+  await page.keyboard.press("Escape");
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  assert.deepEqual(errors, [], "no page errors");
+  await context.close();
+}
+
+// Desktop, dark and empty.
+{
+  const { page, context, errors } = await open({ dark: true, empty: true });
+  await openProject(page);
+  assert.equal(await page.locator(".project-page .tb-empty").count(), 1, "an empty project explains itself");
+  await shot(page, "desktop-dark-empty");
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+{
+  const { page, context } = await open({ dark: true });
+  await openProject(page);
+  await shot(page, "desktop-dark");
+  await context.close();
+}
+
+// Phone: the page covers the screen and has a back button.
+{
+  const { page, context, errors } = await open({ viewport: { width: 390, height: 844 } });
+  await page.goto(origin + "/");
+  await openProject(page);
+  const box = await page.locator(".project-page").boundingBox();
+  assert.ok(box && box.x <= 1 && box.width >= 389, "the page covers the phone screen");
+  assert.ok(await page.locator(".project-back").isVisible(), "a back button on the phone");
+  const scroll = await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth);
+  assert.ok(scroll, "no sideways scroll");
+  await shot(page, "phone");
+  await page.locator(".project-back").click();
+  await page.locator(".project-page").waitFor({ state: "detached" });
+  assert.deepEqual(errors, []);
+  await context.close();
+}
+
+await browser.close();
+server.httpServer.close();
+console.log("project-page: PASS");

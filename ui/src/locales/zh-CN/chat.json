@@ -1008,6 +1008,13 @@
     "delete": "删除项目",
     "delete_question": "删除 {{name}}？对话会保留并移出项目，文件会被删除。",
     "move_to": "移到 {{name}}",
-    "remove_from": "移出项目"
+    "remove_from": "移出项目",
+    "saving": "保存中…",
+    "saved": "已保存",
+    "more": "项目选项",
+    "start_chat": "在这个项目里开新对话",
+    "no_chats_hint": "这里的对话共用项目的指令和文件。",
+    "files_hint": "把文件拖到这里，项目里的每个对话都能读到。",
+    "rename": "重命名"
   }
 }

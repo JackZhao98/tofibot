@@ -1,9 +1,65 @@
 @layer legacy {
-  .project-panel .project-instructions { width: 100%; }
-  .project-panel .project-files, .project-panel .project-chats { display: flex; flex-direction: column; gap: 2px; }
-  .project-panel .project-file { display: flex; align-items: center; gap: 4px; }
-  .project-panel .project-file > .tb-filerow { flex: 1; min-width: 0; }
-  .project-panel .project-chat { text-align: start; padding: 8px 10px; border-radius: var(--radius-sm); font: inherit; color: var(--ink); background: none; border: 0; cursor: pointer; }
-  .project-panel .project-chat:hover { background: var(--c-srow-hover); }
-  .project-panel .project-empty { margin: 0; padding: 10px 14px; color: var(--muted); font-size: 13px; }
+  /* The project page takes the chat's track (and the widget track beside it) in the workspace grid. */
+  .workspace .workspace-grid > .project-page { grid-column: 2 / -1; grid-row: 1; z-index: 8; }
+  .project-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: project-in var(--m-base, 200ms) var(--ease-out, ease-out); }
+  @keyframes project-in { from { opacity: 0; transform: translateY(6px); } }
+  @media (prefers-reduced-motion: reduce) { .project-page { animation: none; } }
+
+  .project-head { display: flex; align-items: center; gap: 8px; height: 56px; padding: 0 16px 0 28px; flex: none; }
+  .project-head .project-back-slot { display: none; }
+  .project-eyebrow { font-size: 12px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+  .project-head-actions { margin-left: auto; display: flex; align-items: center; gap: 4px; }
+  .project-status { font-size: 12px; color: var(--muted); margin-right: 6px; }
+
+  .project-scroll { flex: 1; min-height: 0; overflow-y: auto; scrollbar-gutter: stable; }
+  .project-layout { max-width: 1080px; margin: 0 auto; padding: 8px 28px 48px; display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 40px; align-items: start; }
+
+  .project-main { display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+  /* :is(#_) lifts these over the bare-input rules other legacy sheets set inside the workspace. */
+  .project-title-text { margin: 0; }
+  .project-page :is(#_, .project-title) { display: block; text-align: start; cursor: text; width: 100%; font: 700 30px/1.2 var(--font-display); color: var(--ink); background: none; border: 0; border-radius: var(--radius-sm); padding: 4px 8px; margin: 0 -8px 6px; min-height: 0; box-shadow: none; outline: none; }
+  .project-page :is(#_, .project-title):hover:not(:disabled) { background: var(--c-srow-hover); }
+  .project-page :is(#_, .project-title):focus-visible { background: var(--surface); box-shadow: 0 0 0 2px var(--focus, var(--mustard)); }
+  .project-page :is(#_, .project-title)::placeholder { color: var(--muted); }
+
+  .project-start { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: var(--border-1) solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 15px; text-align: start; cursor: pointer; transition: border-color var(--m-fast, 120ms), background var(--m-fast, 120ms); }
+  .project-start:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); color: var(--ink); }
+  .project-start-plus { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mustard); color: var(--on-mustard, #1a1a1a); font-size: 18px; font-weight: 600; line-height: 1; }
+
+  .project-label { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
+  .project-count { font-weight: 500; color: var(--muted); }
+  .project-chats { list-style: none; margin: 0; padding: 0; border-top: var(--border-1) solid var(--line); }
+  .project-chats > li { border-bottom: var(--border-1) solid var(--line); }
+  .project-chat { display: grid; grid-template-columns: minmax(0, 1fr) auto; column-gap: 16px; row-gap: 3px; width: 100%; padding: 14px 10px; margin: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink); font: inherit; text-align: start; cursor: pointer; }
+  .project-chat:hover { background: var(--c-srow-hover); }
+  .project-chat-name { font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-chat-time { grid-column: 2; grid-row: 1; font-size: 12px; color: var(--muted); white-space: nowrap; }
+  .project-chat-preview { grid-column: 1 / -1; font-size: 13px; color: var(--muted); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .project-main .project-empty { margin-top: 4px; }
+
+  .project-rail { display: flex; flex-direction: column; gap: 14px; position: sticky; top: 8px; }
+  .project-card { padding: 14px 16px 16px; border: var(--border-1) solid var(--line); border-radius: var(--radius-md); background: var(--surface); }
+  .project-card > .project-label, .project-card-head .project-label { margin: 0; }
+  .project-card > .project-label { margin-bottom: 10px; }
+  .project-card-head { display: flex; align-items: center; justify-content: space-between; margin: -4px -6px 8px 0; }
+  .project-instructions { width: 100%; resize: vertical; min-height: 110px; }
+  .project-drop { transition: border-color var(--m-fast, 120ms), background var(--m-fast, 120ms); }
+  .project-drop.is-dragging { border-style: dashed; border-color: var(--mustard); background: color-mix(in srgb, var(--mustard) 8%, var(--surface)); }
+  .project-files { display: flex; flex-direction: column; gap: 2px; }
+  .project-file { display: flex; align-items: center; gap: 4px; }
+  .project-file > .tb-filerow { flex: 1; min-width: 0; }
+  .project-hint { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+  @media (max-width: 960px) {
+    .project-layout { grid-template-columns: minmax(0, 1fr); gap: 20px; }
+    .project-rail { position: static; }
+  }
+  @media (max-width: 767px) {
+    .project-page { position: absolute; inset: 0; z-index: 20; padding-top: env(safe-area-inset-top); }
+    .project-head { padding: 0 8px; }
+    .project-head .project-back-slot { display: contents; }
+    .project-head .project-close-slot { display: none; }
+    .project-layout { padding: 4px 16px 40px; }
+    .project-page :is(#_, .project-title) { font-size: 26px; }
+  }
 }

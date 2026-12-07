@@ -11,7 +11,8 @@ import { escapeTarget, type EscapeTarget, type Surfaces, type WidgetId } from ".
  *  3. the Settings page (V3 PR 6.1: a full page, not a cover): its own close, which asks first when something is unsaved. It covers
  *     the whole window, so it comes before the big computer window under it;
  *  4. the big computer window steps back to the compact one (a phone sheet has no compact form and closes);
- *  5. the cover (a Radix dialog: it took the key in step 2, so this step only guards a cover that is already leaving);
+ *  5. the cover (a Radix dialog: it took the key in step 2, so this step only guards a cover that is already leaving; the project
+ *     page, a cover drawn as a page, closes here);
  *  6. the sidebar;
  *  7. the widgets from the bottom up: Artifacts, Members, and the computer last.
  *
@@ -40,7 +41,9 @@ export function useSurfaceEscape({ surfaces, bigComputer, phoneSheet, shrinkComp
     const busy = () => Boolean(document.querySelector(`.widget-column ${saving}, .sidebar-pane ${saving}, .detail-pane ${saving}`));
     const run = (event: KeyboardEvent, target: EscapeTarget) => {
       const act = live.current;
-      // A cover is a Radix dialog that took the key before this ran; one that is already leaving takes nothing.
+      // A cover is a Radix dialog that took the key before this ran; one that is already leaving takes nothing. The project
+      // page is the one cover drawn as a page (no dialog), so it closes here like Settings.
+      if (target.layer === "cover" && target.id === "project") { event.preventDefault(); live.current.closeSettings(); return; }
       if (target.layer === "cover") return;
       // A surface that is still loading is not closed from under the person (Settings answers at once: its frame is the loading state).
       const dismissibleRead = target.layer === "sidebar" && target.id === "memory";

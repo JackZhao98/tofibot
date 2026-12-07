@@ -1062,6 +1062,13 @@
     "delete": "Supprimer le projet",
     "delete_question": "Supprimer {{name}} ? Les discussions restent et quittent le projet ; les fichiers sont supprimés.",
     "move_to": "Déplacer vers {{name}}",
-    "remove_from": "Retirer du projet"
+    "remove_from": "Retirer du projet",
+    "saving": "Enregistrement…",
+    "saved": "Enregistré",
+    "more": "Options du projet",
+    "start_chat": "Nouvelle discussion dans ce projet",
+    "no_chats_hint": "Les discussions ici partagent les instructions et fichiers du projet.",
+    "files_hint": "Déposez des fichiers ici. Chaque discussion du projet peut les lire.",
+    "rename": "Renommer"
   }
 }

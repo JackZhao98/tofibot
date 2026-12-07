@@ -1035,6 +1035,13 @@
     "delete": "Delete project",
     "delete_question": "Delete {{name}}? Its chats stay and leave the project; its files are deleted.",
     "move_to": "Move to {{name}}",
-    "remove_from": "Remove from project"
+    "remove_from": "Remove from project",
+    "saving": "Saving…",
+    "saved": "Saved",
+    "more": "Project options",
+    "start_chat": "Start a new chat in this project",
+    "no_chats_hint": "Chats here share the project's instructions and files.",
+    "files_hint": "Drop files here. Every chat in this project can read them.",
+    "rename": "Rename"
   }
 }

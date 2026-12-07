@@ -1008,6 +1008,13 @@
     "delete": "刪除專案",
     "delete_question": "刪除 {{name}}？對話會保留並移出專案，檔案會被刪除。",
     "move_to": "移到 {{name}}",
-    "remove_from": "移出專案"
+    "remove_from": "移出專案",
+    "saving": "儲存中…",
+    "saved": "已儲存",
+    "more": "專案選項",
+    "start_chat": "在這個專案裡開新對話",
+    "no_chats_hint": "這裡的對話共用專案的指令和檔案。",
+    "files_hint": "把檔案拖到這裡，專案裡的每個對話都能讀到。",
+    "rename": "重新命名"
   }
 }

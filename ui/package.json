@@ -93,6 +93,7 @@
     "test:shell-budget": "node scripts/test-shell-budget.mjs",
     "test:composer-typing": "node scripts/test-composer-typing.mjs",
     "test:sidebar-pins": "node scripts/test-sidebar-pins.mjs",
+    "test:project-page": "node scripts/test-project-page.mjs",
     "test:timeline-rows": "node scripts/test-timeline-rows.mjs",
     "test:retry-feedback": "node scripts/test-retry-feedback.mjs",
     "test:task-cards": "node scripts/test-task-cards.mjs",
