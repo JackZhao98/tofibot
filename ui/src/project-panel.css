@@ -24,7 +24,7 @@
 
   .project-start { display: flex; align-items: center; gap: 12px; width: 100%; padding: 16px 18px; border: var(--border-1) solid var(--line); border-radius: var(--radius-md); background: var(--surface); color: var(--ink-soft); font: inherit; font-size: 15px; text-align: start; cursor: pointer; transition: border-color var(--m-fast, 120ms), background var(--m-fast, 120ms); }
   .project-start:hover:not(:disabled) { border-color: color-mix(in srgb, var(--ink) 30%, var(--line)); color: var(--ink); }
-  .project-start-plus { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mustard); color: var(--on-mustard, #1a1a1a); font-size: 18px; font-weight: 600; line-height: 1; }
+  .project-start-plus { display: grid; place-items: center; width: 28px; height: 28px; border-radius: 50%; background: var(--mustard); color: var(--on-block); font-size: 18px; font-weight: 600; line-height: 1; }
 
   .project-label { display: flex; align-items: center; gap: 8px; margin: 18px 0 2px; font-size: 13px; font-weight: 600; color: var(--ink-soft); }
   .project-count { font-weight: 500; color: var(--muted); }
