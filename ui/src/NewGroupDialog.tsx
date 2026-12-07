@@ -40,19 +40,19 @@ export function NewGroupDialog({ bots, onCreate }: { bots: Bot[]; onCreate: (nam
     finally { setSaving(false); }
   }
   return <ModalDialog onClose={close} locked={leaving || saving} initialFocus={nameInput} returnFocus={returnFocus} overlayClassName={`${DIALOG_SCRIM_DOCK} new-group-scrim${leaving ? " is-leaving" : ""}`} overlayProps={{ "data-cover": "new-group" }}>
-    <Dialog dock className={`new-group-dialog${leaving ? " is-leaving" : ""}`} title={t("create.new_group")} aria-busy={saving}
+    <Dialog dock className={`new-group-dialog${leaving ? " is-leaving" : ""}`} title={inProject ? t("projects.new_chat_title") : t("create.new_group")} aria-busy={saving}
       actions={<>
         <Button className="new-group-cancel" disabled={saving} onClick={close}>{t("deleteDialog.cancel")}</Button>
-        <Button type="submit" form="new-group-form" variant="primary" className="new-group-create" disabled={!valid || saving}>{saving ? t("action.saving") : t("groupCreate.create")}</Button>
+        <Button type="submit" form="new-group-form" variant="primary" className="new-group-create" disabled={!valid || saving}>{saving ? t("action.saving") : inProject ? t("projects.create_chat") : t("groupCreate.create")}</Button>
       </>}>
       <form id="new-group-form" onSubmit={event => void submit(event)}>
-        <Field label={t("members.name")}>
-          <TextInput ref={nameInput} className="gs-name" value={name} maxLength={200} disabled={saving} placeholder={t("members.name")} onChange={event => setName(event.target.value)} />
+        <Field label={inProject ? t("projects.chat_name") : t("members.name")}>
+          <TextInput ref={nameInput} className="gs-name" value={name} maxLength={200} disabled={saving} placeholder={inProject ? t("projects.chat_name") : t("members.name")} onChange={event => setName(event.target.value)} />
         </Field>
         <div className="gs-block">
           <div className="gs-block-head"><span>{t("members.members")}</span><span className="gs-count">{members.length}/8</span></div>
           <MemberPicker bots={bots} selected={members} disabled={saving} label={t("members.pick")} onToggle={toggle} />
-          <p className="gs-hint">{t("members.pick_hint")}</p>
+          <p className="gs-hint">{inProject ? t("projects.pick_hint") : t("members.pick_hint")}</p>
         </div>
         {error && <Banner tone="error" className="new-group-error">{error}</Banner>}
       </form>

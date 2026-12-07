@@ -1069,6 +1069,10 @@
     "start_chat": "Nouvelle discussion dans ce projet",
     "no_chats_hint": "Les discussions ici partagent les instructions et fichiers du projet.",
     "files_hint": "Déposez des fichiers ici. Chaque discussion du projet peut les lire.",
-    "rename": "Renommer"
+    "rename": "Renommer",
+    "new_chat_title": "Nouvelle discussion dans le projet",
+    "create_chat": "Créer la discussion",
+    "chat_name": "Nom de la discussion",
+    "pick_hint": "Choisissez 1 à 8 Bots."
   }
 }

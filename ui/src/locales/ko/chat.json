@@ -1015,6 +1015,10 @@
     "start_chat": "이 프로젝트에서 새 채팅 시작",
     "no_chats_hint": "여기의 채팅은 프로젝트 지침과 파일을 공유합니다.",
     "files_hint": "여기에 파일을 끌어다 놓으세요. 프로젝트의 모든 채팅이 읽을 수 있습니다.",
-    "rename": "이름 변경"
+    "rename": "이름 변경",
+    "new_chat_title": "프로젝트에 새 채팅",
+    "create_chat": "채팅 만들기",
+    "chat_name": "채팅 이름",
+    "pick_hint": "Bot을 1~8개 선택하세요."
   }
 }

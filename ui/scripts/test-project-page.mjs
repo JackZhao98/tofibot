@@ -136,6 +136,7 @@ const openProject = async page => {
   await page.locator(".project-start").click();
   await page.locator(".project-page").waitFor({ state: "detached" });
   await page.getByRole("dialog").waitFor();
+  assert.match(await page.getByRole("dialog").innerText(), /New chat in project[\s\S]*Pick 1–8 Bots/, "the dialog speaks of a project chat");
   await page.keyboard.press("Escape");
   await openProject(page);
   await page.keyboard.press("Escape");

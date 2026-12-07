@@ -1042,6 +1042,10 @@
     "start_chat": "Neuen Chat in diesem Projekt starten",
     "no_chats_hint": "Chats hier teilen die Anweisungen und Dateien des Projekts.",
     "files_hint": "Dateien hier ablegen. Jeder Chat im Projekt kann sie lesen.",
-    "rename": "Umbenennen"
+    "rename": "Umbenennen",
+    "new_chat_title": "Neuer Chat im Projekt",
+    "create_chat": "Chat erstellen",
+    "chat_name": "Chatname",
+    "pick_hint": "1–8 Bots auswählen."
   }
 }

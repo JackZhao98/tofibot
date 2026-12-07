@@ -1042,6 +1042,10 @@
     "start_chat": "Start a new chat in this project",
     "no_chats_hint": "Chats here share the project's instructions and files.",
     "files_hint": "Drop files here. Every chat in this project can read them.",
-    "rename": "Rename"
+    "rename": "Rename",
+    "new_chat_title": "New chat in project",
+    "create_chat": "Create chat",
+    "chat_name": "Chat name",
+    "pick_hint": "Pick 1–8 Bots."
   }
 }

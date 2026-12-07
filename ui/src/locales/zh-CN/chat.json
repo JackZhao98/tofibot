@@ -1015,6 +1015,10 @@
     "start_chat": "在这个项目里开新对话",
     "no_chats_hint": "这里的对话共用项目的指令和文件。",
     "files_hint": "把文件拖到这里，项目里的每个对话都能读到。",
-    "rename": "重命名"
+    "rename": "重命名",
+    "new_chat_title": "在项目里新建对话",
+    "create_chat": "创建对话",
+    "chat_name": "对话名称",
+    "pick_hint": "选择 1–8 位成员。"
   }
 }

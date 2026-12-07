@@ -1015,6 +1015,10 @@
     "start_chat": "在這個專案裡開新對話",
     "no_chats_hint": "這裡的對話共用專案的指令和檔案。",
     "files_hint": "把檔案拖到這裡，專案裡的每個對話都能讀到。",
-    "rename": "重新命名"
+    "rename": "重新命名",
+    "new_chat_title": "在專案裡新增對話",
+    "create_chat": "建立對話",
+    "chat_name": "對話名稱",
+    "pick_hint": "選擇 1–8 位成員。"
   }
 }
