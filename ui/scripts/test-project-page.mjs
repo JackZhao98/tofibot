@@ -160,6 +160,18 @@ const openProject = async page => {
   await context.close();
 }
 
+// Tablet width: the page and the chat share one row (the chat is not pushed below it).
+{
+  const { page, context } = await open({ viewport: { width: 800, height: 600 } });
+  await openProject(page);
+  const pageBox = await page.locator(".project-page").boundingBox();
+  const chatBox = await page.locator(".chat-pane").boundingBox();
+  assert.ok(pageBox && pageBox.y + pageBox.height >= 598 && pageBox.height > 500, "the page reaches the bottom at 800 px");
+  assert.ok(chatBox && Math.abs(chatBox.y - pageBox.y) < 2, "the chat sits under the page, not below it");
+  await shot(page, "tablet");
+  await context.close();
+}
+
 // Phone: the page covers the screen and has a back button.
 {
   const { page, context, errors } = await open({ viewport: { width: 390, height: 844 } });

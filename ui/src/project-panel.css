@@ -1,6 +1,8 @@
 @layer legacy {
   /* The project page takes the chat's track (and the widget track beside it) in the workspace grid. */
   .workspace .workspace-grid > .project-page { grid-column: 2 / -1; grid-row: 1; z-index: var(--z-chrome); }
+  /* Some widths leave the chat auto-placed; with the page in row 1 it would drop to a second row. Pin it under the page. */
+  .workspace .workspace-grid:has(> .project-page) > .chat-pane { grid-column: 2; grid-row: 1; }
   .project-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: project-in var(--m-base, 200ms) var(--ease-out, ease-out); }
   @keyframes project-in { from { opacity: 0; transform: translateY(6px); } }
   @media (prefers-reduced-motion: reduce) { .project-page { animation: none; } }
