@@ -1,6 +1,6 @@
 @layer legacy {
   /* The project page takes the chat's track (and the widget track beside it) in the workspace grid. */
-  .workspace .workspace-grid > .project-page { grid-column: 2 / -1; grid-row: 1; z-index: 8; }
+  .workspace .workspace-grid > .project-page { grid-column: 2 / -1; grid-row: 1; z-index: var(--z-chrome); }
   .project-page { min-width: 0; min-height: 0; display: flex; flex-direction: column; background: var(--bg); color: var(--ink); animation: project-in var(--m-base, 200ms) var(--ease-out, ease-out); }
   @keyframes project-in { from { opacity: 0; transform: translateY(6px); } }
   @media (prefers-reduced-motion: reduce) { .project-page { animation: none; } }
@@ -55,7 +55,7 @@
     .project-rail { position: static; }
   }
   @media (max-width: 767px) {
-    .project-page { position: absolute; inset: 0; z-index: 20; padding-top: env(safe-area-inset-top); }
+    .project-page { position: absolute; inset: 0; z-index: var(--z-chrome); padding-top: env(safe-area-inset-top); }
     .project-head { padding: 0 8px; }
     .project-head .project-back-slot { display: contents; }
     .project-head .project-close-slot { display: none; }
