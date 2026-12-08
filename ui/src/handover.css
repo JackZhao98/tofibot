@@ -51,10 +51,8 @@
 .workspace .takeover-banner-actions{display:flex;flex-wrap:wrap;gap:6px}
 .workspace .takeover-banner-actions>.tb-btn{white-space:nowrap}
 .workspace .takeover-banner-actions.is-below{display:none;justify-content:flex-end;margin:10px 0 0 -40px}
-/* While the banner is pinned, the oldest messages start below it instead of under it. */
-.workspace .chat-pane:has(.takeover-banner-slot) .message-scroll{padding-top:150px}
 .workspace .computer-detail>.takeover-banner{margin:0 0 8px}
 @keyframes takeover-banner-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.workspace .takeover-banner-slot>.takeover-banner{animation:none}}
-@media(max-width:560px){.workspace .takeover-banner-slot{padding:0 16px}.workspace .takeover-banner-actions.is-side{display:none}.workspace .takeover-banner-actions.is-below{display:flex}.workspace .takeover-banner-actions>.tb-btn{min-height:44px}.workspace .chat-pane:has(.takeover-banner-slot) .message-scroll{padding-top:220px}}
+@media(max-width:560px){.workspace .takeover-banner-slot{padding:0 16px}.workspace .takeover-banner-actions.is-side{display:none}.workspace .takeover-banner-actions.is-below{display:flex}.workspace .takeover-banner-actions>.tb-btn{min-height:44px}}
 }

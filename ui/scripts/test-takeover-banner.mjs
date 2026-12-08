@@ -10,15 +10,18 @@ const { server, origin } = await startUi();
 const browser = await launch();
 const NOW = "2026-12-01T12:00:00Z";
 const take = (extra = {}) => ({ question_id: "q_take", conversation_id: "conv-synthetic", bot_id: "bot-synthetic", run_id: "run-2", question_type: "takeover", question: "The site shows a human check before the page loads. Complete it, then hand back.", source_url: "https://wiki.example.test/check", status: "pending", created_at: NOW, expires_at: "2099-01-01T00:00:00Z", ...extra });
-const messages = [{ id: "m1", conversation_id: "conv-synthetic", seq: 1, role: "user", kind: "", content: "Look up the latest chapter.", created_at: NOW }];
+const first = { id: "m1", conversation_id: "conv-synthetic", seq: 1, role: "user", kind: "", content: "Look up the latest chapter.", created_at: NOW };
+// Later chatter pushes the takeover card above the fold, where the banner takes over the call-out.
+const later = Array.from({ length: 24 }, (_, i) => ({ id: `m${i + 2}`, conversation_id: "conv-synthetic", seq: i + 2, role: "user", kind: "", content: `Follow-up note ${i + 1}.`, created_at: new Date(Date.parse(NOW) + (i + 1) * 60000).toISOString() }));
+const messages = [first, ...later];
 const results = [];
 
-async function open({ questions, mobile = false, dark = false }) {
+async function open({ questions, mobile = false, dark = false, list = messages }) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: dark ? "dark" : "light", reducedMotion: "reduce" });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const state = { info: { kind: "firecracker", state: "ready" }, requests: [], messages, questions, answers: [] };
+  const state = { info: { kind: "firecracker", state: "ready" }, requests: [], messages: list, questions, answers: [] };
   await installStubs(page, state);
   await page.goto(origin + "/");
   if (mobile) await page.locator(".conversation-row").first().click();
@@ -42,11 +45,11 @@ try {
     // Same edges as the conversation column under it.
     const column = await page.locator(".message-list").first().boundingBox();
     assert.ok(Math.abs(box.x - column.x) <= 1 && Math.abs(box.x + box.width - (column.x + column.width)) <= 1, `banner ${Math.round(box.x)}..${Math.round(box.x + box.width)} vs column ${Math.round(column.x)}..${Math.round(column.x + column.width)}`);
-    // The oldest message starts below the banner, not under it.
-    await page.locator(".message-scroll").evaluate(el => { el.scrollTop = 0; });
-    await page.waitForTimeout(100);
-    const first = await page.locator(".message-scroll .message-user").first().boundingBox();
-    assert.ok(first.y >= box.y + box.height - 1, `first message clear of the banner (${Math.round(first.y)} < ${Math.round(box.y + box.height)})`);
+    // Scrolled back to the card: the card is the ask, the banner steps aside (never both at once).
+    await page.locator(`[data-question-id="q_take"]`).scrollIntoViewIfNeeded();
+    await page.waitForFunction(() => !document.querySelector(".takeover-banner-slot"), null, { timeout: 5000 });
+    await page.locator(".message-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
+    await banner.waitFor({ timeout: 5000 });
     // Cannot answers the card; the banner leaves with the open request.
     await banner.getByRole("button", { name: "Can't complete" }).click();
     await page.waitForFunction(() => !document.querySelector(".takeover-banner-slot"), null, { timeout: 5000 });
@@ -64,6 +67,15 @@ try {
     assert.deepEqual(state.answers.map(a => a.body), [{ result: "done" }]);
     assert.deepEqual(errors, []);
     results.push("Done hands back and leaves");
+    await context.close();
+  }
+  // Card on screen from the start: no banner.
+  {
+    const { context, page } = await open({ questions: [take()], list: [first] });
+    await page.locator(`[data-question-id="q_take"]`).waitFor();
+    await page.waitForTimeout(500);
+    assert.equal(await page.locator(".takeover-banner").count(), 0, "card in view: no banner");
+    results.push("card in view: no duplicate banner");
     await context.close();
   }
   // Answered or expired requests draw no banner.
