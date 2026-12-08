@@ -28,7 +28,6 @@ import { MessageRow, type RowHandlers, type RowModel } from "./MessageBubble";
 import { Composer, type ComposerAttachment, type ComposerDraft } from "./Composer";
 import type { TFunction } from "i18next";
 import { pendingTakeover, type Question } from "../questionTimeline";
-import { useCardInView } from "./useCardInView";
 import type { MailDraft } from "../mailDrafts";
 import type { ConversationItem } from "../questionTimeline";
 import type { GreetingPlayback } from "../onboardingGreeting";
@@ -197,7 +196,7 @@ export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, mod
             <Ground />
             <ProgressiveBlur edge="top" above height={active.kind === "dm" ? "calc(max(8px, env(safe-area-inset-top)) + 30px)" : "calc(var(--chat-header-height, 64px) + 30px)"} />
             {header(atTop)}
-            <TakeoverSlot items={questions.items} archived={active.archived} scrollRef={viewport.scrollRef} botName={id => botById.get(id)?.name ?? "Bot"} onChanged={questions.refresh} />
+            {pendingTakeover(questions.items, active.archived) && <Suspense fallback={null}><TakeoverSlot items={questions.items} archived={active.archived} scrollRef={viewport.scrollRef} botName={id => botById.get(id)?.name ?? "Bot"} onChanged={questions.refresh} /></Suspense>}
             <RunStatusAnnouncement key={`run-status-${active.id}`} conversationId={active.id} runs={runs} botById={botById} ready={loadedId === active.id && !loadingMessages} taskAnnouncements={taskAnnouncements} />
             <div className="chat-body">
               <div className="message-scroll" ref={viewport.scrollRef} onScroll={viewport.onScroll}>{hasMark && <div className="chat-top-mark" ref={setTopMark} aria-hidden="true" />}
@@ -360,14 +359,7 @@ export function relatedChatTarget(message: Message, source: Conversation, conver
 
 const SpendBanner = lazy(() => import("./SpendBanner"));
 
-/** The pinned takeover call-out, only while its card is scrolled out of view (the card itself is the ask when it is on screen). */
-function TakeoverSlot({ items, archived, scrollRef, botName, onChanged }: { items: Question[]; archived?: boolean; scrollRef: RefObject<HTMLElement | null>; botName: (id: string) => string; onChanged: (resolved?: Question) => Promise<void> }) {
-  const open = pendingTakeover(items, archived);
-  const cardInView = useCardInView(open?.question_id, scrollRef);
-  if (!open || cardInView) return null;
-  return <div className="takeover-banner-slot"><Suspense fallback={null}><TakeoverBanner key={open.question_id} item={open} botName={botName(open.bot_id)} onChanged={onChanged} /></Suspense></div>;
-}
-const TakeoverBanner = lazy(() => import("../HandoverCards").then(module => ({ default: module.TakeoverBanner })));
+const TakeoverSlot = lazy(() => import("./TakeoverSlot"));
 export const HandoverChips = lazy(() => import("../HandoverChips"));
 
 export const DayOneTemplates = lazy(() => import("../DayOneTemplates"));

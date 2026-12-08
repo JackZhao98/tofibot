@@ -41,7 +41,7 @@ export default function ResultTail({ result, live, interactive, onPick }: { resu
     {facts.length > 0 && <div>
       <Card variant={needsYou ? "raised" : "quiet"} className={`result-card${needsYou ? " is-needs-you" : ""}`} role="group" aria-labelledby={needsYou ? headId : undefined} aria-label={needsYou ? undefined : t(done ? "result.outcome.done" : "result.facts_label")}>
         {needsYou && <header className="result-head" id={headId}><Badge tone="needs">{t("result.outcome.needs_you")}</Badge></header>}
-        <dl className="result-facts" data-count={facts.length} aria-label={t("result.facts_label")}>
+        <dl className="result-facts" aria-label={t("result.facts_label")}>
           {facts.map(f => <div key={f.label} className="result-fact"><dt className="tb-eyebrow">{f.label}</dt><dd>{f.value}</dd></div>)}
         </dl>
       </Card>

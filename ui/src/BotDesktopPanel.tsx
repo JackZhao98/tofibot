@@ -1,7 +1,9 @@
 import { DriverSwitch } from "./ds/DriverSwitch/DriverSwitch";
 import { ScreenPanel } from "./ds/ScreenPanel/ScreenPanel";
 import { useDebugMode } from "./debugMode";
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState } from "react";
+import { TakeoverBanner } from "./HandoverCards";
+import type { Question } from "./questionTimeline";
 import { api, ApiError } from "./api";
 import { BotAvatar } from "./BotAvatar";
 import { DesktopPointerMarker } from "./DesktopPointerMarker";
@@ -18,7 +20,7 @@ import { MOTION, EASE } from "./motion";
 import { Button } from "./ds/Button/Button";
 import { Note } from "./ds/Notice/Notice";
 
-type Props = { /** The widget's strip form: the screen is a thumbnail, the chin's status and switch sit beside it. */ folded?: boolean; onFold?: () => void; onUnfold?: () => void; expanded?: boolean; sheet?: boolean; passivePreview?: boolean; autoConnect?: boolean; presence?: DesktopPresenceState; botId: string; botName: string; members?: Array<{ id: string; name: string }>; onClose: (reason?: "hide" | "shutdown") => void; onReadyChange?: (ready: boolean) => void; onExpandedChange?: (expanded: boolean) => void; /** An open request for the person to step in, shown above the screen while it is enlarged (the chat behind is covered then). */ callout?: ReactNode };
+type Props = { /** The widget's strip form: the screen is a thumbnail, the chin's status and switch sit beside it. */ folded?: boolean; onFold?: () => void; onUnfold?: () => void; expanded?: boolean; sheet?: boolean; passivePreview?: boolean; autoConnect?: boolean; presence?: DesktopPresenceState; botId: string; botName: string; members?: Array<{ id: string; name: string }>; onClose: (reason?: "hide" | "shutdown") => void; onReadyChange?: (ready: boolean) => void; onExpandedChange?: (expanded: boolean) => void; /** The open takeover request of the conversation, called out above the screen while it is enlarged (the chat behind is covered then). */ takeover?: Question; onTakeoverChanged?: (resolved?: Question) => Promise<void> };
 type ComputerInfo = { kind: string; state: string; phase?: string; desktop_starting?: boolean; workspace_root?: string; browser?: string; error?: string; can_sleep?: boolean; guest_outdated?: boolean; guest_outdated_required?: boolean; error_code?: string };
 type ViewerState = "disconnected" | "connecting" | "connected";
 type FrameStatus = "shown" | "busy" | "not-running" | "waking" | "failed";
@@ -127,7 +129,7 @@ export function DesktopStatusAnnouncement({ ready, text }: { ready: boolean; tex
 }
 
 
-export function BotDesktopPanel({ botId, botName, members = [], autoConnect = false, passivePreview = false, expanded: expandedProp, sheet = false, folded = false, onFold, onUnfold, presence, onClose, onReadyChange, onExpandedChange, callout }: Props) {
+export function BotDesktopPanel({ botId, botName, members = [], autoConnect = false, passivePreview = false, expanded: expandedProp, sheet = false, folded = false, onFold, onUnfold, presence, onClose, onReadyChange, onExpandedChange, takeover, onTakeoverChanged }: Props) {
   const debug = useDebugMode();
   const { t } = useTranslation("computer");
   const phaseText = (phase: string) => known(phaseKeys, phase) ? t(phaseKeys[phase]) : phase;
@@ -868,7 +870,7 @@ export function BotDesktopPanel({ botId, botName, members = [], autoConnect = fa
     {powerNote && <p className="error-banner desktop-power-note" role="alert">{powerNote}</p>}
     {!botWorking && info && (debug || info.state !== "ready" && imageURL) && <div className="computer-info"><div className="computer-info-main"><strong>{known(stateKeys, info.state) ? t(stateKeys[info.state]) : t("desktop.state.other", { state: info.state })}</strong><small>{info.phase && info.state !== "error" && info.state !== "stopped" ? t("desktop.phase_label", { phase: phaseText(info.phase) }) : t("desktop.state_synced")}</small></div>{info.guest_outdated_required ? <Note tone="error" as="small" data-guest-outdated-required="">{t("desktop.outdated_required")}</Note> : info.error_code === "org_resource_missing" ? <Note tone="error" as="small" data-error-code="org_resource_missing">{t("environments.error.org_resource_missing")}</Note> : info.error && <Note tone="error" as="small">{info.error}</Note>}{(info.state === "error" || info.state === "stopped") && !info.guest_outdated_required && <Button size="sm" disabled={busy} onClick={() => void retry()}>{t("desktop.retry_prepare")}</Button>}</div>}
     {!passivePreview && !expanded && !stripped && statusText}
-    {!passivePreview && expanded && callout}
+    {!passivePreview && expanded && takeover?.bot_id === botId && onTakeoverChanged && <TakeoverBanner key={takeover.question_id} item={takeover} botName={botName} inPanel onChanged={onTakeoverChanged} />}
     <ScreenPanel size={stripped ? "strip" : expanded ? "large" : "small"} driver={driver || null} className="desktop-device"
       power={powerButton} expandLabel={passivePreview || sheet ? undefined : expanded ? t("desktop.shrink_aria") : t("desktop.expand_aria")} expanded={expanded} onExpand={() => setExpanded(!expanded)}
       closeLabel={passivePreview ? undefined : t("desktop.close_aria")} onClose={() => closePanel("hide")}
