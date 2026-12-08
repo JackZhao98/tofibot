@@ -4,6 +4,7 @@ import (
 	"database/sql"
 	"errors"
 	"net/http"
+	"time"
 )
 
 // The sidebar keeps two server-side orders per account (one database per
@@ -34,7 +35,7 @@ type SidebarSlot struct {
 // shows; those get sort_order 1..n and conversations it does not mention keep
 // theirs. A conversation may not appear twice, in both lists, or (for pins) be
 // archived. Nothing is written unless every id is valid.
-func (s *Store) SetSidebarLayout(pinned, order []string) ([]SidebarSlot, error) {
+func (s *Store) SetSidebarLayout(pinned, order []string, placed bool) ([]SidebarSlot, error) {
 	if len(pinned) > maxPinnedConversations || len(order) > maxOrderedConversations {
 		return nil, ErrLayoutInvalid
 	}
@@ -85,6 +86,15 @@ func (s *Store) SetSidebarLayout(pinned, order []string) ([]SidebarSlot, error) 
 			return nil, err
 		}
 	}
+	if placed {
+		// Hand-placed now: a message newer than this lifts the row back to the top.
+		at := time.Now().UnixMilli()
+		for _, id := range order {
+			if _, err = tx.Exec(`UPDATE conversations SET placed_at=? WHERE id=?`, at, id); err != nil {
+				return nil, err
+			}
+		}
+	}
 	if err = insertWorkspaceEventTx(tx, workspaceScopeGroups, now()); err != nil {
 		return nil, err
 	}
@@ -120,12 +130,13 @@ func (s *Server) routeSidebarOrder(w http.ResponseWriter, r *http.Request, p str
 	var x struct {
 		Pinned []string `json:"pinned"`
 		Order  []string `json:"order"`
+		Placed bool     `json:"placed"`
 	}
 	if decode(r, &x) != nil {
 		writeErr(w, 400, "invalid_request", "pinned and order lists required")
 		return true
 	}
-	slots, err := s.store.SetSidebarLayout(x.Pinned, x.Order)
+	slots, err := s.store.SetSidebarLayout(x.Pinned, x.Order, x.Placed)
 	switch {
 	case errors.Is(err, ErrLayoutInvalid):
 		writeErr(w, 400, "invalid_layout", "lists must hold distinct, unarchived ids and stay within the size limits")

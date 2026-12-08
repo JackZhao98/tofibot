@@ -84,7 +84,7 @@ func TestSidebarLayoutSurvivesReopen(t *testing.T) {
 	}
 	a := mustBot(t, s.store, "reopen-a")
 	b := mustBot(t, s.store, "reopen-b")
-	if _, err = s.store.SetSidebarLayout([]string{b.DMConversationID}, []string{a.DMConversationID}); err != nil {
+	if _, err = s.store.SetSidebarLayout([]string{b.DMConversationID}, []string{a.DMConversationID}, false); err != nil {
 		t.Fatal(err)
 	}
 	s.Close()
@@ -101,7 +101,7 @@ func TestSidebarLayoutSurvivesReopen(t *testing.T) {
 
 func TestSidebarLayoutIsAtomicOnInvalidInput(t *testing.T) {
 	s, ids := layoutFixture(t, 3)
-	if _, err := s.store.SetSidebarLayout([]string{ids[0]}, []string{ids[1], ids[2]}); err != nil {
+	if _, err := s.store.SetSidebarLayout([]string{ids[0]}, []string{ids[1], ids[2]}, false); err != nil {
 		t.Fatal(err)
 	}
 	before := listed(t, s)
@@ -140,7 +140,7 @@ func TestArchivingUnpinsAndRestoreStaysUnpinned(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if _, err = s.store.SetSidebarLayout([]string{g.ID, ids[0], ids[1]}, nil); err != nil {
+	if _, err = s.store.SetSidebarLayout([]string{g.ID, ids[0], ids[1]}, nil, false); err != nil {
 		t.Fatal(err)
 	}
 	// Archiving a group unpins it.
@@ -172,7 +172,7 @@ func TestArchivingUnpinsAndRestoreStaysUnpinned(t *testing.T) {
 		t.Fatalf("unrelated pin lost: %+v", got[ids[1]])
 	}
 	// An archived conversation cannot be pinned.
-	if _, err = s.store.SetSidebarLayout([]string{ids[0]}, nil); err != ErrLayoutInvalid {
+	if _, err = s.store.SetSidebarLayout([]string{ids[0]}, nil, false); err != ErrLayoutInvalid {
 		t.Fatalf("pin archived err=%v", err)
 	}
 }
@@ -225,7 +225,7 @@ func TestSidebarColumnsMigrateIdempotently(t *testing.T) {
 // remapped, the target has its own list), so it carries neither; this pins that decision down.
 func TestPortableExportLeavesSidebarLayoutBehind(t *testing.T) {
 	s, ids := layoutFixture(t, 2)
-	if _, err := s.store.SetSidebarLayout([]string{ids[0]}, []string{ids[1]}); err != nil {
+	if _, err := s.store.SetSidebarLayout([]string{ids[0]}, []string{ids[1]}, false); err != nil {
 		t.Fatal(err)
 	}
 	b, err := s.store.exportPortable(context.Background(), s.instance.ID, portableSelection{}, "account")
@@ -243,5 +243,17 @@ func TestPortableExportLeavesSidebarLayoutBehind(t *testing.T) {
 		if strings.Contains(string(raw), `"`+field+`"`) {
 			t.Fatalf("export carries sidebar field %q", field)
 		}
+	}
+}
+
+func TestSidebarLayoutStampsPlacedRows(t *testing.T) {
+	s, ids := layoutFixture(t, 3)
+	h := s.Handler()
+	if code, out := primaryCall(t, h, "PUT", "/api/conversations/order", map[string]any{"pinned": []string{}, "order": []string{ids[1], ids[0]}, "placed": true}); code != 200 {
+		t.Fatalf("code=%d out=%v", code, out)
+	}
+	got := listed(t, s)
+	if got[ids[0]].PlacedAt == 0 || got[ids[1]].PlacedAt == 0 || got[ids[2]].PlacedAt != 0 {
+		t.Fatalf("placed=%d %d %d", got[ids[0]].PlacedAt, got[ids[1]].PlacedAt, got[ids[2]].PlacedAt)
 	}
 }

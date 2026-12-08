@@ -90,6 +90,9 @@ type Conversation struct {
 	Pinned    bool `json:"pinned"`
 	PinOrder  int  `json:"pin_order"`
 	SortOrder int  `json:"sort_order"`
+	// PlacedAt (Unix ms) is when the person last placed the row by hand: it keeps its manual slot (SortOrder) until activity newer
+	// than this lifts it back to the top (0 = never placed).
+	PlacedAt int64 `json:"placed_at"`
 }
 type MessagePreview struct {
 	ID          string `json:"id"`
@@ -899,6 +902,7 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 		{"user_visible", `ALTER TABLE conversations ADD COLUMN user_visible INTEGER NOT NULL DEFAULT 1`},
 		{"pin_order", `ALTER TABLE conversations ADD COLUMN pin_order INTEGER NOT NULL DEFAULT 0`},
 		{"sort_order", `ALTER TABLE conversations ADD COLUMN sort_order INTEGER NOT NULL DEFAULT 0`},
+		{"placed_at", `ALTER TABLE conversations ADD COLUMN placed_at INTEGER NOT NULL DEFAULT 0`},
 		{"purpose", `ALTER TABLE conversations ADD COLUMN purpose TEXT NOT NULL DEFAULT ''`},
 	} {
 		if err = ensureColumn(s.db, "conversations", col.name, col.ddl); err != nil {
@@ -1361,7 +1365,7 @@ func (s *Store) GetConversation(id string) (Conversation, error) {
 	return c, rows.Err()
 }
 func (s *Store) ListConversations(includeArchived ...bool) ([]Conversation, error) {
-	query := `SELECT c.id,c.kind,c.name,c.bot_id,c.updated_at,c.archived,c.user_visible,c.pin_order,c.sort_order,c.project_id,
+	query := `SELECT c.id,c.kind,c.name,c.bot_id,c.updated_at,c.archived,c.user_visible,c.pin_order,c.sort_order,c.placed_at,c.project_id,
 		(SELECT MAX(user_msg.created_at) FROM messages user_msg WHERE user_msg.conversation_id=c.id AND user_msg.role='user' AND user_msg.run_id IS NULL),
 		lm.id,lm.seq,lm.role,lm.kind,lm.sender_bot_id,substr(lm.content,1,480),lm.created_at,
 		CASE WHEN lm.kind='user_message' THEN 0 WHEN lm.run_id IS NOT NULL AND EXISTS (SELECT 1 FROM runs preview_run WHERE preview_run.id=lm.run_id AND preview_run.origin_conversation_id<>lm.conversation_id) THEN 1 ELSE 0 END,
@@ -1391,7 +1395,7 @@ func (s *Store) ListConversations(includeArchived ...bool) ([]Conversation, erro
 		var msgSeq sql.NullInt64
 		var msgInternal int
 		var archived, userVisible int
-		if e := rows.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible, &c.PinOrder, &c.SortOrder, &c.ProjectID, &lastUser, &msgID, &msgSeq, &msgRole, &msgKind, &msgSender, &msgContent, &msgCreated, &msgInternal, &c.ReadSeq, &c.UnreadCount); e != nil {
+		if e := rows.Scan(&c.ID, &c.Kind, &c.Name, &bot, &c.UpdatedAt, &archived, &userVisible, &c.PinOrder, &c.SortOrder, &c.PlacedAt, &c.ProjectID, &lastUser, &msgID, &msgSeq, &msgRole, &msgKind, &msgSender, &msgContent, &msgCreated, &msgInternal, &c.ReadSeq, &c.UnreadCount); e != nil {
 			rows.Close()
 			return nil, e
 		}

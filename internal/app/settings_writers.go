@@ -150,7 +150,7 @@ func init() {
 		if v.(bool) {
 			next = append(next, t.ConversationID)
 		}
-		if _, err := sr.s.store.SetSidebarLayout(next, nil); err != nil {
+		if _, err := sr.s.store.SetSidebarLayout(next, nil, false); err != nil {
 			if errors.Is(err, ErrLayoutInvalid) {
 				return errors.New("the conversation cannot be pinned: it is archived, or too many conversations are pinned")
 			}
