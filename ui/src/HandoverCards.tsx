@@ -177,14 +177,16 @@ export function TakeoverBanner({ item, botName, onChanged, inPanel = false, clas
   const host = siteHost(item.source_url);
   const shot = useHandoverSnapshot(item);
   if (current.status !== "pending") return null;
+  // Beside the text on a wide screen, under it on a phone: two placements of the same buttons, one shown (the kit's layout is not overridden).
+  const actions = (place: string) => <div className={`takeover-banner-actions ${place}`}>
+    <Button size="sm" variant="ghost" disabled={busy || open} onClick={() => void send("cannot")}>{t("handover.cannot")}</Button>
+    <Button size="sm" variant={inPanel ? "primary" : "secondary"} disabled={busy || open} onClick={() => void send("done")}>{t("handover.done")}</Button>
+    {!inPanel && <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>}
+  </div>;
   return <>
     <Banner tone="warning" className={`takeover-banner${className ? ` ${className}` : ""}`} title={t("handover.banner.title", { name: botName })}
-      action={<div className="takeover-banner-actions">
-        <Button size="sm" variant="ghost" disabled={busy || open} onClick={() => void send("cannot")}>{t("handover.cannot")}</Button>
-        <Button size="sm" variant={inPanel ? "primary" : "secondary"} disabled={busy || open} onClick={() => void send("done")}>{t("handover.done")}</Button>
-        {!inPanel && <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>}
-      </div>}
-      more={error ? <Note tone="error" role="alert">{error}</Note> : undefined}>
+      action={actions("is-side")}
+      more={<>{actions("is-below")}{error ? <Note tone="error" role="alert">{error}</Note> : null}</>}>
       {host ? <><span className="takeover-banner-host">{host}</span><span aria-hidden="true"> · </span></> : null}{item.question}
     </Banner>
     {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
