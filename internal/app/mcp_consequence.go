@@ -17,6 +17,22 @@ type MCPConsequence struct {
 	Affects    string `json:"affects"`
 	Reversible *bool  `json:"reversible"`
 	Outward    *bool  `json:"outward"`
+	// Scope is how much one call touches: "one" item, "many" items, or
+	// "all" of a collection or account.
+	Scope string `json:"scope,omitempty"`
+	// Destructive is true when the call deletes or overwrites existing data.
+	Destructive *bool `json:"destructive,omitempty"`
+	// Access is true when the call changes accounts, permissions, sharing,
+	// security settings or credentials.
+	Access *bool `json:"access,omitempty"`
+}
+
+// mcpConsequenceSafe is the six-dimension destructiveness check (owner
+// 2026-12-08): reversible, not outward, no money, one item, not destructive,
+// no access change. Every dimension must be answered and safe.
+func mcpConsequenceSafe(c *MCPConsequence) bool {
+	return c != nil && c.Reversible != nil && *c.Reversible && c.Outward != nil && !*c.Outward && c.Amount == "" &&
+		c.Scope == "one" && c.Destructive != nil && !*c.Destructive && c.Access != nil && !*c.Access
 }
 
 const (
@@ -51,6 +67,9 @@ func parseMCPConsequence(raw json.RawMessage) (*MCPConsequence, bool) {
 	if c.Summary == "" {
 		return nil, false
 	}
+	if c.Scope != "" && c.Scope != "one" && c.Scope != "many" && c.Scope != "all" {
+		return nil, false
+	}
 	return &c, true
 }
 
@@ -60,10 +79,7 @@ func parseMCPConsequence(raw json.RawMessage) (*MCPConsequence, bool) {
 // The cautious level never uses the light form.
 func mcpConsequenceTier(result mcpReviewResult, level string) string {
 	c := result.Consequence
-	if level == autoAllowCautious || c == nil || c.Reversible == nil || c.Outward == nil || result.Source != "" || result.RiskLevel == "high" {
-		return mcpTierApproval
-	}
-	if !*c.Reversible || *c.Outward || c.Amount != "" {
+	if level == autoAllowCautious || result.Source != "" || result.RiskLevel == "high" || !mcpConsequenceSafe(c) {
 		return mcpTierApproval
 	}
 	return mcpTierConfirm

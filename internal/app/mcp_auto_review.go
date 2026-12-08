@@ -893,34 +893,24 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 	}
 
 	// Consequence tier. Only a reviewer needs_human has one. The light tier
-	// (reversible, not outward, no money) runs without a person on the
-	// reviewer's own needs_human with authorization in evidence, never on a
-	// host downgrade, a tier verdict or a context gap. Attended runs need
-	// "hands_off" for this; a schedule-rooted run needs any level but
-	// "cautious", because the owner's saved schedule is the standing request
-	// and a light confirm nobody can tap would only block it (owner
-	// 2026-12-08). The decision stays under autoReviewActor so every mode,
+	// passes all six destructiveness dimensions (mcpConsequenceSafe) and runs
+	// without a person on the reviewer's own needs_human with authorization in
+	// evidence, never on a host downgrade, a tier verdict or a context gap.
+	// Attended and scheduled runs follow the same rule at every level except
+	// "cautious" (owner 2026-12-08). The decision stays under autoReviewActor so every mode,
 	// level and policy invalidation and claim recheck applies to it unchanged.
 	tier, storedDecision, storedConfirm, handsOff := "", result.Decision, result.ConfirmationRequired, false
 	if status == "human_required" && result.Decision == "needs_human" && terminalErr == nil && contextFailure == nil {
 		tier = mcpConsequenceTier(result, settings.AutoAllow)
 		if tier == mcpTierConfirm && settings.Mode == "auto" && q.Status == questionPending && len(mcpAuthorizationSources(x)) > 0 {
-			unattended, uErr := mcpRunRootedInSchedule(tx, r)
-			if uErr != nil {
-				return uErr
-			}
-			if settings.AutoAllow == autoAllowHandsOff || unattended {
+			{
 				deadline, _ := time.Parse(time.RFC3339Nano, q.ExpiresAt)
 				q.Status, q.Answer, q.AnsweredBy = questionAnswered, json.RawMessage("true"), autoReviewActor
 				if short := time.Now().UTC().Add(autoReviewValidity); short.Before(deadline) {
 					q.ExpiresAt = short.Format(time.RFC3339Nano)
 				}
 				status, storedDecision, storedConfirm, handsOff = "approved", "allow", false, true
-				if settings.AutoAllow == autoAllowHandsOff {
-					result.Reason = "Allowed by your auto-allow setting (hands-off). Reviewer note: " + result.Reason
-				} else {
-					result.Reason = "Allowed as part of your saved schedule: reversible, private, no money. Reviewer note: " + result.Reason
-				}
+				result.Reason = "Allowed: passes all six safety checks (undoable, private, no money, one item, nothing deleted, no access change). Reviewer note: " + result.Reason
 			}
 		}
 	}

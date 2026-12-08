@@ -142,7 +142,7 @@ func TestUnattendedLightNeedsHumanExecutes(t *testing.T) {
 					Digest string `json:"context_digest"`
 				}
 				_ = json.Unmarshal([]byte(req.Messages[0].Content), &in)
-				cons := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": tc.outward}
+				cons := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": tc.outward, "scope": "one", "destructive": false, "access": false}
 				raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "Synthetic semantic risk assessment.", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": cons})
 				return &provider.ChatResponse{Content: string(raw)}, nil
 			}

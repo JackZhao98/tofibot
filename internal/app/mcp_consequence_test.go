@@ -12,7 +12,24 @@ import (
 func tptr(b bool) *bool { return &b }
 
 func TestMCPConsequenceTierFailsClosed(t *testing.T) {
-	light := &MCPConsequence{Summary: "x", Reversible: tptr(true), Outward: tptr(false)}
+	light := &MCPConsequence{Summary: "x", Reversible: tptr(true), Outward: tptr(false), Scope: "one", Destructive: tptr(false), Access: tptr(false)}
+	with := func(f func(*MCPConsequence)) *MCPConsequence { c := *light; f(&c); return &c }
+	sixth := []struct {
+		name string
+		c    *MCPConsequence
+	}{
+		{"many items", with(func(c *MCPConsequence) { c.Scope = "many" })},
+		{"no scope", with(func(c *MCPConsequence) { c.Scope = "" })},
+		{"destructive", with(func(c *MCPConsequence) { c.Destructive = tptr(true) })},
+		{"destructive unknown", with(func(c *MCPConsequence) { c.Destructive = nil })},
+		{"access change", with(func(c *MCPConsequence) { c.Access = tptr(true) })},
+		{"access unknown", with(func(c *MCPConsequence) { c.Access = nil })},
+	}
+	for _, s := range sixth {
+		if got := mcpConsequenceTier(mcpReviewResult{Consequence: s.c, RiskLevel: "low"}, autoAllowBalanced); got != mcpTierApproval {
+			t.Errorf("%s: tier=%s want approval", s.name, got)
+		}
+	}
 	cases := []struct {
 		name  string
 		res   mcpReviewResult
@@ -47,7 +64,7 @@ func TestParseMCPReviewConsequence(t *testing.T) {
 		raw, _ := json.Marshal(m)
 		return &provider.ChatResponse{Content: string(raw)}
 	}
-	good := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false}
+	good := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false, "scope": "one", "destructive": false, "access": false}
 	if out, _, err := parseMCPReview(reply("needs_human", good), digest); err != nil || out.Consequence == nil || !*out.Consequence.Reversible {
 		t.Fatalf("good consequence rejected: %v", err)
 	}
@@ -57,7 +74,7 @@ func TestParseMCPReviewConsequence(t *testing.T) {
 	for name, bad := range map[string]any{
 		"missing flag":  map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": ""},
 		"unknown field": map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "", "reversible": true, "outward": false, "x": 1},
-		"empty summary": map[string]any{"summary": " ", "recipient": "", "amount": "", "affects": "", "reversible": true, "outward": false},
+		"empty summary": map[string]any{"summary": " ", "recipient": "", "amount": "", "affects": "", "reversible": true, "outward": false, "scope": "one", "destructive": false, "access": false},
 		"wrong type":    "text",
 	} {
 		if _, _, err := parseMCPReview(reply("needs_human", bad), digest); err == nil {
@@ -94,7 +111,7 @@ func TestHandsOffAutoAllowsOnlyLightNeedsHuman(t *testing.T) {
 		want string
 		runs bool
 	}{
-		{"light", map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false}, "approved", true},
+		{"light", map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": false, "scope": "one", "destructive": false, "access": false}, "approved", true},
 		{"outward", map[string]any{"summary": "s", "recipient": "x", "amount": "", "affects": "a", "reversible": true, "outward": true}, "human_required", false},
 	} {
 		t.Run(tc.name, func(t *testing.T) {

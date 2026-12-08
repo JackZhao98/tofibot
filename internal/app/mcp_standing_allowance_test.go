@@ -807,7 +807,7 @@ func TestStandingAllowanceAutoModeKeepsReviewerDeny(t *testing.T) {
 				Digest string `json:"context_digest"`
 			}
 			_ = json.Unmarshal([]byte(req.Messages[0].Content), &in)
-			raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "r", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": map[string]any{"summary": "s", "recipient": "shop", "amount": "12 USD", "affects": "", "reversible": true, "outward": false}})
+			raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "r", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": map[string]any{"summary": "s", "recipient": "shop", "amount": "12 USD", "affects": "", "reversible": true, "outward": false, "scope": "one", "destructive": false, "access": false}})
 			return &provider.ChatResponse{Content: string(raw)}, nil
 		}
 		before := f.effects.Load()
