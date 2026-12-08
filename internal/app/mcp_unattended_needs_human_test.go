@@ -157,3 +157,34 @@ func TestUnattendedLightNeedsHumanExecutes(t *testing.T) {
 		})
 	}
 }
+
+// The owner's Retry of a failed scheduled run is the same occurrence again:
+// the schedule still authorizes it. A schedule paused since then does not.
+func TestScheduleRetryKeepsOccurrenceAuthorization(t *testing.T) {
+	for _, paused := range []bool{false, true} {
+		t.Run(map[bool]string{false: "active", true: "paused"}[paused], func(t *testing.T) {
+			f := newScheduledMCPFixture(t, false, scheduleSourceChat)
+			f.setStatus(f.root.ID, "failed", "synthetic upstream parse error")
+			retry, err := f.s.store.RetryRun(f.root.ID)
+			if err != nil {
+				t.Fatal(err)
+			}
+			f.target(retry)
+			if paused {
+				f.exec(`UPDATE schedules SET status='paused' WHERE id=?`, f.schedule.ID)
+			}
+			f.proposeTool("publish_note", false)
+			scheduleReviewer(f, "allow", "medium", false)
+			err = f.s.approveMCPCall(context.Background(), f.c, f.r, f.call)
+			if paused {
+				if err == nil || f.claimCount() != 0 {
+					t.Fatalf("paused schedule retry executed: %v", err)
+				}
+				return
+			}
+			if err != nil || f.claimCount() != 1 {
+				t.Fatalf("schedule retry: %v claims=%d", err, f.claimCount())
+			}
+		})
+	}
+}

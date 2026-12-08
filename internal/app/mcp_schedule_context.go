@@ -172,6 +172,36 @@ func mcpScheduleLiveRun(db reviewQuerier, id string) (Run, error) {
 	return r, mcpScheduleMember(db, r.ConversationID, r.BotID)
 }
 
+// mcpScheduleRetryOrigin says whether r is the owner's Retry of a scheduled
+// run (RetryRun: same Bot, conversation, kind and trigger as its failed or
+// interrupted parent, possibly a retry of a retry) and returns the run the
+// schedule fired. The schedule's own checks (active, same revision, same
+// spec) still decide whether that occurrence authorizes anything.
+func mcpScheduleRetryOrigin(db reviewQuerier, r Run) (string, bool, error) {
+	if r.Kind != runKindSchedule || r.ParentRunID == "" {
+		return "", false, nil
+	}
+	cur := r
+	for depth := 0; depth < maxMCPAuthorizationAncestry && cur.ParentRunID != ""; depth++ {
+		parent, err := scanRun(db.QueryRow(mcpScheduleRunSQL, cur.ParentRunID))
+		if err != nil {
+			return "", false, mcpContextFail(mcpContextAncestryUnavailable)
+		}
+		if parent.Kind != runKindSchedule || parent.BotID != r.BotID || parent.ConversationID != r.ConversationID || parent.TriggerMessageID != r.TriggerMessageID || (parent.Status != "failed" && parent.Status != "interrupted") {
+			return "", false, nil
+		}
+		cur = parent
+	}
+	if cur.ParentRunID != "" {
+		return "", false, mcpContextFail(mcpContextAncestryUnavailable)
+	}
+	var fired bool
+	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM schedule_occurrences WHERE run_id=?)`, cur.ID).Scan(&fired); err != nil || !fired {
+		return "", false, err
+	}
+	return cur.ID, true, nil
+}
+
 func mcpGroupRoundEdge(child, parent Run) bool {
 	return child.Kind == runKindGroupChat && parent.Kind == runKindGroupChat && child.ParentRunID == parent.ID && child.ConversationID == parent.ConversationID && child.TriggerMessageID == parent.TriggerMessageID
 }
@@ -189,6 +219,7 @@ func (s *Server) readMCPChainReviewContext(db reviewQuerier, c Conversation, req
 	triggers := make(map[string]Message)
 	var chain []Run
 	id := requested.ID
+	occurrenceRun := ""
 	for id != "" && len(chain) < maxMCPAuthorizationAncestry {
 		if _, seen := byID[id]; seen {
 			return x, "", mcpContextFail(mcpContextAncestryCycle)
@@ -210,13 +241,20 @@ func (s *Server) readMCPChainReviewContext(db reviewQuerier, c Conversation, req
 		byID[id], triggers[id] = r, m
 		chain = append(chain, r)
 		id = r.ParentRunID
+		// The owner's Retry of a failed scheduled run is the same occurrence run
+		// again: its root is this retry, authorized by the original occurrence.
+		if original, ok, err := mcpScheduleRetryOrigin(db, r); err != nil {
+			return x, "", err
+		} else if ok {
+			occurrenceRun, id = original, ""
+		}
 	}
 	if id != "" || len(chain) == 0 {
 		return x, "", mcpContextFail(mcpContextAncestryUnavailable)
 	}
 	switch root := chain[len(chain)-1]; {
 	case root.Kind == runKindSchedule:
-		return s.readMCPScheduleChain(db, account, requested, chain, byID, triggers, proposal)
+		return s.readMCPScheduleChain(db, account, requested, chain, byID, triggers, proposal, occurrenceRun)
 	case root.Kind == "" || root.Kind == "chat" || root.Kind == runKindGroupChat:
 		return readMCPDelegatedChain(db, requested, chain, byID, triggers)
 	}
@@ -257,12 +295,21 @@ func readMCPDelegatedChain(db reviewQuerier, requested Run, chain []Run, byID ma
 	return x, digest, nil
 }
 
-func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requested Run, chain []Run, byID map[string]Run, triggers map[string]Message, proposal mcpProposalFence) (mcpReviewContext, string, error) {
+func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requested Run, chain []Run, byID map[string]Run, triggers map[string]Message, proposal mcpProposalFence, occurrenceRun string) (mcpReviewContext, string, error) {
 	var x mcpReviewContext
 	root := chain[len(chain)-1]
+	// occurrenceRun is the run the schedule fired: the root itself, or the
+	// original run when the root is the owner's Retry of it.
+	if occurrenceRun == "" {
+		occurrenceRun = root.ID
+	}
 	for i, r := range chain {
 		var scheduleID, scheduledFor string
-		err := db.QueryRow(`SELECT schedule_id,scheduled_for_utc FROM schedule_occurrences WHERE run_id=?`, r.ID).Scan(&scheduleID, &scheduledFor)
+		occurrenceID := r.ID
+		if i == len(chain)-1 {
+			occurrenceID = occurrenceRun
+		}
+		err := db.QueryRow(`SELECT schedule_id,scheduled_for_utc FROM schedule_occurrences WHERE run_id=?`, occurrenceID).Scan(&scheduleID, &scheduledFor)
 		if i == len(chain)-1 {
 			if err != nil {
 				return x, "", mcpContextFail(mcpContextScheduleRoot)
@@ -277,12 +324,12 @@ func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requeste
 	if err := validateMCPScheduleEdges(db, chain, byID, triggers); err != nil {
 		return x, "", err
 	}
-	record, err := readScheduleOccurrenceAuthorization(db, root.ID)
+	record, err := readScheduleOccurrenceAuthorization(db, occurrenceRun)
 	if err != nil || record.AccountID != account || record.TriggerMessageID != root.TriggerMessageID {
 		return x, "", mcpContextFail(mcpContextOccurrenceAuth)
 	}
 	var actualSchedule, actualDue string
-	if err := db.QueryRow(`SELECT schedule_id,scheduled_for_utc FROM schedule_occurrences WHERE run_id=?`, root.ID).Scan(&actualSchedule, &actualDue); err != nil || actualSchedule != record.ScheduleID || actualDue != record.ScheduledForUTC {
+	if err := db.QueryRow(`SELECT schedule_id,scheduled_for_utc FROM schedule_occurrences WHERE run_id=?`, occurrenceRun).Scan(&actualSchedule, &actualDue); err != nil || actualSchedule != record.ScheduleID || actualDue != record.ScheduledForUTC {
 		return x, "", mcpContextFail(mcpContextOccurrenceAuth)
 	}
 	schedule, revision, spec, err := readBoundScheduleAuthorization(db, record.ScheduleID, account)
@@ -290,7 +337,7 @@ func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requeste
 		return x, "", mcpContextFail(mcpContextScheduleRevoked)
 	}
 	m := triggers[root.ID]
-	if m.Role != "user" || m.Kind != "scheduled_task" || m.SenderBotID != "" || m.ConversationID != root.ConversationID || m.RunID != root.ID || m.Content != spec.Content {
+	if m.Role != "user" || m.Kind != "scheduled_task" || m.SenderBotID != "" || m.ConversationID != root.ConversationID || m.RunID != occurrenceRun || m.Content != spec.Content {
 		return x, "", mcpContextFail(mcpContextOccurrenceChanged)
 	}
 	snapshot := record.Snapshot
