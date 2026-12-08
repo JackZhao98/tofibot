@@ -1058,7 +1058,8 @@
     "moved": "{{name}} déplacé vers {{folder}}.",
     "removed": "{{name}} retiré de {{folder}}.",
     "chats_one": "{{count}} discussion",
-    "chats_other": "{{count}} discussions"
+    "chats_other": "{{count}} discussions",
+    "chats_many": "{{count}} discussions"
   },
   "projects": {
     "section": "Dossiers",

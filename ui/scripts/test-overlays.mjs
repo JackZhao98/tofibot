@@ -336,7 +336,7 @@ await check("sidebar row menu: right click at the pointer, Shift+F10, Escape bac
   await sleep(60);
   assert.equal((await state(page)).text, "Pin", "the keyboard open focuses the first item");
   await press(page, "ArrowDown");
-  assert.equal((await state(page)).text, "Move to new section");
+  assert.equal((await state(page)).text, "Move to folder");
   await page.keyboard.press("Escape");
   await closed(page, ".sidebar-context-menu");
   await focusBack(page, '.conversation-row[aria-label^="Simile Cat"]', "Escape returns focus to the row");
