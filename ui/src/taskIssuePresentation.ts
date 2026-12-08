@@ -97,6 +97,8 @@ const reviewStatusKeys = {
 } as const;
 const certaintyKeys = {
   not_executed: "certainty.not_executed", unknown: "certainty.unknown", no_side_effect: "certainty.no_side_effects", no_side_effects: "certainty.no_side_effects", executed: "certainty.executed", completed: "certainty.executed",
+  // The server answered with an error (MCP isError): a failed step, not an unknown effect.
+  reported_by_tool: "certainty.tool_error", failed: "certainty.tool_error",
 } as const;
 const outcomeCodeKeys = {
   mcp_review_context_missing: "status.context_missing", mcp_review_setup_missing: "status.setup_incomplete",
@@ -104,6 +106,7 @@ const outcomeCodeKeys = {
   approval_window_expired: "status.approval_expired", batch_skipped: "outcome.batch_skipped",
   stale_schema: "outcome.stale_schema", invalid_arguments: "outcome.invalid_arguments",
   mcp_retry_exhausted: "outcome.retry_exhausted", mcp_result_unknown: "status.needs_checking",
+  mcp_reported_error: "outcome.tool_error", tool_error_limit: "outcome.tool_error_limit",
   // Readiness checks run before anything is sent: "mcp_" + the method readiness state.
   mcp_auth_required: "outcome.auth_required", mcp_unavailable: "outcome.unavailable",
   mcp_not_configured: "outcome.not_configured", mcp_unknown: "outcome.unknown", mcp_ready: "outcome.ready",
@@ -125,6 +128,7 @@ const stepReasonKeys = {
   approval_denied: "reason.step.denied", approval_window_expired: "reason.step.approval_expired",
   mcp_auth_required: "reason.step.auth_required", mcp_unavailable: "reason.step.unreachable",
   tool_timeout: "reason.step.timeout", mcp_result_unknown: "reason.step.unconfirmed",
+  mcp_reported_error: "reason.step.tool_error", tool_error_limit: "reason.step.tool_error_limit",
 } as const;
 const stepName = (tool: Pick<ToolActivity, "name" | "arguments">) => toolStepDetail(tool) ?? toolStepTitle(tool);
 /** Latest step whose outcome explains the failure; any other failed step is the fallback. */

@@ -61,3 +61,16 @@ func TestMCPUncertainFencesExactReplayOnly(t *testing.T) {
 		t.Fatalf("different call fenced: %+v", o)
 	}
 }
+
+// Parallel calls in one turn that hit the same tool error are one attempt.
+func TestMCPReportedErrorsInOneTurnCountOnce(t *testing.T) {
+	var records []ToolRecoveryRecord
+	for _, id := range []string{"p1", "p2", "p3"} {
+		r := mcpRecord(t, id, `{"page":"`+id+`"}`, reportedError())
+		r.Batch = "turn-1"
+		records = append(records, r)
+	}
+	if o := guardMCP(t, records, `{"page":"p4"}`); o != nil {
+		t.Fatalf("one parallel turn spent the whole budget: %+v", o)
+	}
+}

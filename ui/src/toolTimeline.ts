@@ -3,13 +3,15 @@ import { isMidRunKind } from "./runProgress";
 import { i18n, type Language } from "./i18n";
 
 /** A failed request is not evidence that its external effect did not occur. */
-export function toolExecutionState(tool: Pick<ToolActivity, "status" | "outcome">): "not_executed" | "in_progress" | "completed" | "unknown" | "approved" {
+export function toolExecutionState(tool: Pick<ToolActivity, "status" | "outcome">): "not_executed" | "in_progress" | "completed" | "unknown" | "approved" | "failed" {
   const outcome = tool.outcome;
   // A recorded human approval is a resolved wait step, not an effect: the actual
   // execution is a separate call_mcp_tool activity, so nothing is uncertain here.
   if (outcome?.status === "approval_recorded" && tool.status === "completed") return "approved";
   if (outcome?.status === "uncertain_effect" || outcome?.code === "mcp_result_unknown" || outcome?.execution_certainty === "unknown") return "unknown";
   if (outcome?.execution_certainty === "not_executed") return tool.status === "completed" ? "unknown" : "not_executed";
+  // The tool itself answered with an error (MCP isError): a failed step the Bot can correct.
+  if (outcome?.execution_certainty === "reported_by_tool" && tool.status === "failed") return "failed";
   if (tool.status === "completed") return "completed";
   if (tool.status === "running" || tool.status === "queued") return "in_progress";
   // A failed row with no recorded outcome (for example a name the run never had)

@@ -76,7 +76,8 @@
     "unknown": "結果待核實",
     "no_side_effects": "未產生變更",
     "executed": "已執行",
-    "unconfirmed": "執行情況待確認"
+    "unconfirmed": "執行情況待確認",
+    "tool_error": "工具回傳錯誤"
   },
   "outcome": {
     "batch_skipped": "核准過期後未執行",
@@ -95,7 +96,9 @@
     "tool_rejected": "執行前被拒絕，未做任何變更",
     "restart_interrupted": "中斷時正在執行，可安全重做",
     "restart_interrupted_effect": "中斷時正在執行，結果待核實",
-    "batch_skipped_restart": "服務重新啟動後跳過"
+    "batch_skipped_restart": "服務重新啟動後跳過",
+    "tool_error": "工具回傳錯誤",
+    "tool_error_limit": "工具多次回傳錯誤"
   },
   "fact": {
     "labelled": "{{label}}：{{text}}",
@@ -607,7 +610,9 @@
       "unreachable": "{{step}} 失敗：無法連線到工具服務。",
       "timeout": "{{step}} 逾時，已被停止。",
       "unconfirmed": "{{step}} 已執行，但無法確認結果。",
-      "failed": "工具失敗：{{step}}。"
+      "failed": "工具失敗：{{step}}。",
+      "tool_error": "{{step}} 被工具回傳了錯誤。",
+      "tool_error_limit": "{{step}} 多次被工具回傳錯誤，本次執行已暫停該步驟。"
     },
     "run": {
       "model_unavailable": "模型服務無法使用。",

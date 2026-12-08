@@ -76,7 +76,8 @@
     "unknown": "结果待核实",
     "no_side_effects": "未产生改动",
     "executed": "已执行",
-    "unconfirmed": "执行情况待确认"
+    "unconfirmed": "执行情况待确认",
+    "tool_error": "工具返回错误"
   },
   "outcome": {
     "batch_skipped": "批准过期后未执行",
@@ -95,7 +96,9 @@
     "tool_rejected": "运行前被拒绝，未做任何更改",
     "restart_interrupted": "中断时在执行，可安全重做",
     "restart_interrupted_effect": "中断时在执行，结果待核实",
-    "batch_skipped_restart": "服务重启后跳过"
+    "batch_skipped_restart": "服务重启后跳过",
+    "tool_error": "工具返回错误",
+    "tool_error_limit": "工具多次返回错误"
   },
   "fact": {
     "labelled": "{{label}}: {{text}}",
@@ -607,7 +610,9 @@
       "unreachable": "{{step}} 失败：工具服务无法连接。",
       "timeout": "{{step}} 超时，已被停止。",
       "unconfirmed": "{{step}} 已运行，但无法确认结果。",
-      "failed": "工具失败：{{step}}。"
+      "failed": "工具失败：{{step}}。",
+      "tool_error": "{{step}} 被工具返回了错误。",
+      "tool_error_limit": "{{step}} 多次被工具返回错误，本次运行已暂停该步骤。"
     },
     "run": {
       "model_unavailable": "模型服务不可用。",

@@ -134,7 +134,8 @@ func toolRecoveryIdentityGuardAt(records []ToolRecoveryRecord, identity tooloutc
 // are the candidate's raw tool arguments, when known.
 func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.Identity, args string, epoch int) *tooloutcome.Outcome {
 	repairs, toolErrors := 0, 0
-	repairBatches := map[string]bool{}
+	repairBatches, toolErrorBatches := map[string]bool{}, map[string]bool{}
+	lastToolError := ""
 	lastProblem := ""
 	observationFailures := 0
 	for _, record := range records {
@@ -194,9 +195,14 @@ func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.
 				repairBatches[record.Batch] = true
 			}
 		}
-		if toolReportedError(o) {
+		if toolReportedError(o) && (record.Batch == "" || !toolErrorBatches[record.Batch]) {
+			// Parallel calls in one model turn that hit the same error are one
+			// attempt: the model has not had a chance to correct yet.
 			toolErrors++
-			lastProblem = o.Message
+			lastToolError = o.Message
+			if record.Batch != "" {
+				toolErrorBatches[record.Batch] = true
+			}
 		}
 		if prior.ArgumentsHash == identity.ArgumentsHash && (o.Status == tooloutcome.Denied || o.Status == tooloutcome.Permanent || (o.Status == tooloutcome.Transient && o.NextAction != "retry")) {
 			return &o
@@ -208,7 +214,7 @@ func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.
 		return &o
 	}
 	if toolErrors >= toolErrorLimit {
-		o := tooloutcome.New(tooloutcome.Permanent, "tool_error_limit", "not_executed", toolErrorLimitMessage(identity.Operation, lastProblem), "explain_blocker")
+		o := tooloutcome.New(tooloutcome.Permanent, "tool_error_limit", "not_executed", toolErrorLimitMessage(identity.Operation, lastToolError), "explain_blocker")
 		o.RetryLimit = toolErrorLimit
 		return &o
 	}

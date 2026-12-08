@@ -76,7 +76,8 @@
     "unknown": "Result needs checking",
     "no_side_effects": "No changes made",
     "executed": "Executed",
-    "unconfirmed": "Execution unconfirmed"
+    "unconfirmed": "Execution unconfirmed",
+    "tool_error": "Tool returned an error"
   },
   "outcome": {
     "batch_skipped": "Skipped after approval expired",
@@ -95,7 +96,9 @@
     "tool_rejected": "Refused before running; nothing changed",
     "restart_interrupted": "Was running at interruption; safe to repeat",
     "restart_interrupted_effect": "Was running at interruption; effect unverified",
-    "batch_skipped_restart": "Skipped after service restart"
+    "batch_skipped_restart": "Skipped after service restart",
+    "tool_error": "Tool returned an error",
+    "tool_error_limit": "Tool kept returning errors"
   },
   "fact": {
     "labelled": "{{label}}: {{text}}",
@@ -614,7 +617,9 @@
       "unreachable": "{{step}} failed: the tool service was unreachable.",
       "timeout": "{{step}} timed out and was stopped.",
       "unconfirmed": "{{step}} ran, but its result couldn't be confirmed.",
-      "failed": "A tool failed: {{step}}."
+      "failed": "A tool failed: {{step}}.",
+      "tool_error": "{{step}} returned an error from the tool.",
+      "tool_error_limit": "{{step}} kept returning errors and was paused for this run."
     },
     "run": {
       "model_unavailable": "The model service was unavailable.",

@@ -76,7 +76,8 @@
     "unknown": "結果の確認が必要",
     "no_side_effects": "変更なし",
     "executed": "実行済み",
-    "unconfirmed": "実行未確認"
+    "unconfirmed": "実行未確認",
+    "tool_error": "ツールがエラーを返しました"
   },
   "outcome": {
     "batch_skipped": "承認の期限切れによりスキップ",
@@ -95,7 +96,9 @@
     "tool_rejected": "実行前に拒否され、変更はありません",
     "restart_interrupted": "中断時に実行中でした。再実行しても安全です",
     "restart_interrupted_effect": "中断時に実行中でした。結果は未確認です",
-    "batch_skipped_restart": "サービスの再起動後にスキップ"
+    "batch_skipped_restart": "サービスの再起動後にスキップ",
+    "tool_error": "ツールがエラーを返しました",
+    "tool_error_limit": "ツールがエラーを繰り返しました"
   },
   "fact": {
     "labelled": "{{label}}：{{text}}",
@@ -607,7 +610,9 @@
       "unreachable": "{{step}} は失敗しました。ツールサービスに接続できませんでした。",
       "timeout": "{{step}} はタイムアウトし、停止されました。",
       "unconfirmed": "{{step}} は実行されましたが、結果を確認できませんでした。",
-      "failed": "ツールが失敗しました:{{step}}。"
+      "failed": "ツールが失敗しました:{{step}}。",
+      "tool_error": "{{step}} でツールがエラーを返しました。",
+      "tool_error_limit": "{{step}} でツールがエラーを繰り返したため、この実行では停止しました。"
     },
     "run": {
       "model_unavailable": "モデルサービスを利用できませんでした。",

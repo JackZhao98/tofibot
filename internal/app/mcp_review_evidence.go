@@ -239,6 +239,13 @@ func mcpUncertainEffectActivityWith(a ToolActivity, observation func(ToolActivit
 	if mcpObservationOnlyActivity(a) {
 		return false
 	}
+	// Before rc.18 a tool's own error reply (MCP isError) was recorded as
+	// mcp_result_unknown with the server's words in RemoteError. The server
+	// answered, so it is a tool error, not a lost response; a lost response
+	// never carries RemoteError.
+	if a.Outcome != nil && a.Outcome.Code == "mcp_result_unknown" && a.Outcome.RemoteError != "" {
+		return false
+	}
 	// The engine's reads, navigation, tab and view changes are observations;
 	// its clicks, typing, keys and uploads stay effects (like computer_browser).
 	if browserEngineObservation(a.Name) || desktopEngineObservation(a.Name) {

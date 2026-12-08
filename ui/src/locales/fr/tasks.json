@@ -76,7 +76,8 @@
     "unknown": "Résultat à vérifier",
     "no_side_effects": "Aucune modification",
     "executed": "Exécuté",
-    "unconfirmed": "Exécution non confirmée"
+    "unconfirmed": "Exécution non confirmée",
+    "tool_error": "L’outil a renvoyé une erreur"
   },
   "outcome": {
     "batch_skipped": "Ignoré après l’expiration de l’approbation",
@@ -95,7 +96,9 @@
     "tool_rejected": "Refusé avant exécution, rien n'a changé",
     "restart_interrupted": "En cours lors de l’interruption ; peut être relancé sans risque",
     "restart_interrupted_effect": "En cours lors de l’interruption ; effet non vérifié",
-    "batch_skipped_restart": "Ignoré après le redémarrage du service"
+    "batch_skipped_restart": "Ignoré après le redémarrage du service",
+    "tool_error": "L’outil a renvoyé une erreur",
+    "tool_error_limit": "L’outil renvoie des erreurs à répétition"
   },
   "fact": {
     "labelled": "{{label}} : {{text}}",
@@ -621,7 +624,9 @@
       "unreachable": "{{step}} a échoué : le service de l'outil était injoignable.",
       "timeout": "{{step}} a expiré et a été arrêté.",
       "unconfirmed": "{{step}} s'est exécuté, mais son résultat n'a pas pu être confirmé.",
-      "failed": "Un outil a échoué : {{step}}."
+      "failed": "Un outil a échoué : {{step}}.",
+      "tool_error": "{{step}} : l’outil a renvoyé une erreur.",
+      "tool_error_limit": "{{step}} : l’outil a renvoyé plusieurs erreurs ; l’étape est suspendue pour cette exécution."
     },
     "run": {
       "model_unavailable": "Le service du modèle était indisponible.",

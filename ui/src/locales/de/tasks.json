@@ -76,7 +76,8 @@
     "unknown": "Ergebnis prüfen",
     "no_side_effects": "Keine Änderungen vorgenommen",
     "executed": "Ausgeführt",
-    "unconfirmed": "Ausführung unbestätigt"
+    "unconfirmed": "Ausführung unbestätigt",
+    "tool_error": "Tool hat einen Fehler gemeldet"
   },
   "outcome": {
     "batch_skipped": "Übersprungen, weil die Freigabe abgelaufen ist",
@@ -95,7 +96,9 @@
     "tool_rejected": "Vor der Ausführung abgelehnt, nichts geändert",
     "restart_interrupted": "Lief bei der Unterbrechung; kann gefahrlos wiederholt werden",
     "restart_interrupted_effect": "Lief bei der Unterbrechung; Wirkung nicht geprüft",
-    "batch_skipped_restart": "Nach dem Dienstneustart übersprungen"
+    "batch_skipped_restart": "Nach dem Dienstneustart übersprungen",
+    "tool_error": "Tool hat einen Fehler gemeldet",
+    "tool_error_limit": "Tool meldet wiederholt Fehler"
   },
   "fact": {
     "labelled": "{{label}}: {{text}}",
@@ -614,7 +617,9 @@
       "unreachable": "{{step}} ist fehlgeschlagen: Der Tool-Dienst war nicht erreichbar.",
       "timeout": "{{step}} hat zu lange gebraucht und wurde gestoppt.",
       "unconfirmed": "{{step}} lief, aber das Ergebnis ließ sich nicht bestätigen.",
-      "failed": "Ein Tool ist fehlgeschlagen: {{step}}."
+      "failed": "Ein Tool ist fehlgeschlagen: {{step}}.",
+      "tool_error": "{{step}}: Das Tool hat einen Fehler gemeldet.",
+      "tool_error_limit": "{{step}}: Das Tool hat wiederholt Fehler gemeldet; der Schritt ist für diesen Lauf pausiert."
     },
     "run": {
       "model_unavailable": "Der Modelldienst war nicht verfügbar.",

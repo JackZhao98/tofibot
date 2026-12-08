@@ -7,6 +7,7 @@ import (
 	"testing"
 
 	"github.com/JackZhao98/tofibot/internal/provider"
+	"github.com/JackZhao98/tofibot/internal/runtime"
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
@@ -206,5 +207,30 @@ func TestScheduleRetryKeepsUncertainEffectFence(t *testing.T) {
 	out, ok := tooloutcome.FromError(err)
 	if !ok || out.Code != "mcp_review_context_missing" || f.claimCount() != 0 {
 		t.Fatalf("retry after an unknown write executed: %v claims=%d", err, f.claimCount())
+	}
+}
+
+// A run that failed on a tool's own error reply before rc.18 recorded it as
+// mcp_result_unknown with the server's words; its Retry is not fenced.
+func TestScheduleRetryAfterLegacyToolErrorReply(t *testing.T) {
+	f := newScheduledMCPFixture(t, false, scheduleSourceChat)
+	outcome := tooloutcome.New(tooloutcome.Uncertain, "mcp_result_unknown", "unknown", "Synthetic legacy tool error.", "verify_effect")
+	outcome.RemoteError = "Synthetic validation error from the tool."
+	call := `{"name":"mcp_schedule-fixture__publish_note","arguments":{"target":"alpha"}}`
+	for _, event := range []runtime.ToolEvent{{CallID: "legacy", Name: "call_mcp_tool", Arguments: call, Status: "queued"}, {CallID: "legacy", Name: "call_mcp_tool", Status: "running"}, {CallID: "legacy", Name: "call_mcp_tool", Status: "failed", Result: outcome.JSON(), Outcome: &outcome}} {
+		if err := f.s.store.RecordToolEvent(f.c.ID, f.r.BotID, f.r.ID, event); err != nil {
+			t.Fatal(err)
+		}
+	}
+	f.setStatus(f.root.ID, "failed", "synthetic tool error")
+	retry, err := f.s.store.RetryRun(f.root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.target(retry)
+	f.proposeTool("publish_note", false)
+	scheduleReviewer(f, "allow", "medium", false)
+	if err := f.s.approveMCPCall(context.Background(), f.c, f.r, f.call); err != nil || f.claimCount() != 1 {
+		t.Fatalf("retry after a legacy tool error: %v claims=%d", err, f.claimCount())
 	}
 }
