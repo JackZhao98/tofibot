@@ -13,7 +13,7 @@ import (
 // 19:14 for 47 days under a card that said 6:00). retimeText rewrites the old wall-clock time in such text to the new one.
 
 // One clock mention: an optional Chinese period word, the time, an optional AM/PM.
-var retimeClockRe = regexp.MustCompile(`(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上)?(\s*)(\d{1,2})[:：](\d{2})(\s*)([AaPp]\.?[Mm]\.?)?`)
+var retimeClockRe = regexp.MustCompile(`(\x{51cc}\x{6668}|\x{65e9}\x{4e0a}|\x{65e9}\x{6668}|\x{4e0a}\x{5348}|\x{4e2d}\x{5348}|\x{4e0b}\x{5348}|\x{508d}\x{665a}|\x{665a}\x{4e0a})?(\s*)(\d{1,2})[:\x{ff1a}](\d{2})(\s*)([AaPp]\.?[Mm]\.?)?`)
 
 func retimeClock(hhmm string) (int, int, bool) {
 	h, m, ok := strings.Cut(hhmm, ":")
@@ -25,23 +25,6 @@ func retimeClock(hhmm string) (int, int, bool) {
 	return hi, mi, e1 == nil && e2 == nil && hi >= 0 && hi < 24 && mi >= 0 && mi < 60
 }
 
-func zhPeriod(h int) string {
-	switch {
-	case h < 5:
-		return "凌晨"
-	case h < 9:
-		return "早上"
-	case h < 12:
-		return "上午"
-	case h < 13:
-		return "中午"
-	case h < 18:
-		return "下午"
-	default:
-		return "晚上"
-	}
-}
-
 func twelveHour(h int) int {
 	if h%12 == 0 {
 		return 12
@@ -50,10 +33,17 @@ func twelveHour(h int) int {
 }
 
 // rangeMark is a character that makes a time part of a range ("6:00-7:00", "6:00 到 7:00"): such a time is not the schedule's own.
-func rangeMark(r rune) bool { return strings.ContainsRune("-–—~～到至", r) }
+func rangeMark(r rune) bool {
+	switch r {
+	case '-', '~', '\u2013', '\u2014', '\uff5e', '\u5230', '\u81f3':
+		return true
+	}
+	return false
+}
 
 // retimeText replaces mentions of the old clock time oldHHMM with newHHMM in display text, keeping each mention's form: a 12-hour
-// time (with AM/PM or a Chinese period word) stays 12-hour with its marker recomputed, a 24-hour time stays 24-hour. A time inside
+// time with AM/PM stays 12-hour with the marker recomputed, a time after a Chinese period word loses the word and turns
+// 24-hour, a 24-hour time stays 24-hour. A time inside
 // a range or glued to other digits is left alone.
 func retimeText(text, oldHHMM, newHHMM string) string {
 	oh, om, ok1 := retimeClock(oldHHMM)
@@ -111,11 +101,8 @@ func retimeText(text, oldHHMM, newHHMM string) string {
 			if mi != om || (h != oh && h != twelveHour(oh)) {
 				continue
 			}
-			hour := twelveHour(nh)
-			if h > 12 { // the text wrote 24-hour after the period word: keep that
-				hour = nh
-			}
-			repl = fmt.Sprintf("%s%s%d:%02d%s", zhPeriod(nh), g(2), hour, nm, g(5))
+			// The period word goes and the new time is written in 24-hour form: server code writes no Chinese of its own.
+			repl = fmt.Sprintf("%d:%02d%s", nh, nm, g(5))
 		default:
 			if h != oh || mi != om {
 				continue
