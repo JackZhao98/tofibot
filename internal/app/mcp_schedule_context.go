@@ -177,29 +177,31 @@ func mcpScheduleLiveRun(db reviewQuerier, id string) (Run, error) {
 // interrupted parent, possibly a retry of a retry) and returns the run the
 // schedule fired. The schedule's own checks (active, same revision, same
 // spec) still decide whether that occurrence authorizes anything.
-func mcpScheduleRetryOrigin(db reviewQuerier, r Run) (string, bool, error) {
+func mcpScheduleRetryOrigin(db reviewQuerier, r Run) (string, []Run, bool, error) {
 	if r.Kind != runKindSchedule || r.ParentRunID == "" {
-		return "", false, nil
+		return "", nil, false, nil
 	}
 	cur := r
+	var retried []Run
 	for depth := 0; depth < maxMCPAuthorizationAncestry && cur.ParentRunID != ""; depth++ {
 		parent, err := scanRun(db.QueryRow(mcpScheduleRunSQL, cur.ParentRunID))
 		if err != nil {
-			return "", false, mcpContextFail(mcpContextAncestryUnavailable)
+			return "", nil, false, mcpContextFail(mcpContextAncestryUnavailable)
 		}
 		if parent.Kind != runKindSchedule || parent.BotID != r.BotID || parent.ConversationID != r.ConversationID || parent.TriggerMessageID != r.TriggerMessageID || (parent.Status != "failed" && parent.Status != "interrupted") {
-			return "", false, nil
+			return "", nil, false, nil
 		}
+		retried = append(retried, parent)
 		cur = parent
 	}
 	if cur.ParentRunID != "" {
-		return "", false, mcpContextFail(mcpContextAncestryUnavailable)
+		return "", nil, false, mcpContextFail(mcpContextAncestryUnavailable)
 	}
 	var fired bool
 	if err := db.QueryRow(`SELECT EXISTS(SELECT 1 FROM schedule_occurrences WHERE run_id=?)`, cur.ID).Scan(&fired); err != nil || !fired {
-		return "", false, err
+		return "", nil, false, err
 	}
-	return cur.ID, true, nil
+	return cur.ID, retried, true, nil
 }
 
 func mcpGroupRoundEdge(child, parent Run) bool {
@@ -220,6 +222,7 @@ func (s *Server) readMCPChainReviewContext(db reviewQuerier, c Conversation, req
 	var chain []Run
 	id := requested.ID
 	occurrenceRun := ""
+	var retried []Run
 	for id != "" && len(chain) < maxMCPAuthorizationAncestry {
 		if _, seen := byID[id]; seen {
 			return x, "", mcpContextFail(mcpContextAncestryCycle)
@@ -243,10 +246,10 @@ func (s *Server) readMCPChainReviewContext(db reviewQuerier, c Conversation, req
 		id = r.ParentRunID
 		// The owner's Retry of a failed scheduled run is the same occurrence run
 		// again: its root is this retry, authorized by the original occurrence.
-		if original, ok, err := mcpScheduleRetryOrigin(db, r); err != nil {
+		if original, prior, ok, err := mcpScheduleRetryOrigin(db, r); err != nil {
 			return x, "", err
 		} else if ok {
-			occurrenceRun, id = original, ""
+			occurrenceRun, retried, id = original, prior, ""
 		}
 	}
 	if id != "" || len(chain) == 0 {
@@ -254,7 +257,7 @@ func (s *Server) readMCPChainReviewContext(db reviewQuerier, c Conversation, req
 	}
 	switch root := chain[len(chain)-1]; {
 	case root.Kind == runKindSchedule:
-		return s.readMCPScheduleChain(db, account, requested, chain, byID, triggers, proposal, occurrenceRun)
+		return s.readMCPScheduleChain(db, account, requested, chain, byID, triggers, proposal, occurrenceRun, retried)
 	case root.Kind == "" || root.Kind == "chat" || root.Kind == runKindGroupChat:
 		return readMCPDelegatedChain(db, requested, chain, byID, triggers)
 	}
@@ -295,7 +298,7 @@ func readMCPDelegatedChain(db reviewQuerier, requested Run, chain []Run, byID ma
 	return x, digest, nil
 }
 
-func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requested Run, chain []Run, byID map[string]Run, triggers map[string]Message, proposal mcpProposalFence, occurrenceRun string) (mcpReviewContext, string, error) {
+func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requested Run, chain []Run, byID map[string]Run, triggers map[string]Message, proposal mcpProposalFence, occurrenceRun string, retried []Run) (mcpReviewContext, string, error) {
 	var x mcpReviewContext
 	root := chain[len(chain)-1]
 	// occurrenceRun is the run the schedule fired: the root itself, or the
@@ -352,7 +355,17 @@ func (s *Server) readMCPScheduleChain(db reviewQuerier, account string, requeste
 	}
 	// Scheduled ancestry keeps the stricter effect fence, but only for a
 	// proposal that is itself an effect: a read never re-executes anything.
-	if lineage.Ancestry, lineage.Contexts, _, err = readMCPChainContexts(db, chain, triggers, proposal == mcpProposalEffect, "", s.mcpToolObservation); err != nil {
+	// The runs an owner's Retry repeats are not authority, but their tool
+	// records are evidence: an effect whose outcome is unknown there keeps the
+	// same fence as one earlier in this run.
+	evidence := chain
+	if len(retried) > 0 {
+		evidence = append(append([]Run{}, chain...), retried...)
+		for _, r := range retried {
+			triggers[r.ID] = triggers[root.ID]
+		}
+	}
+	if lineage.Ancestry, lineage.Contexts, _, err = readMCPChainContexts(db, evidence, triggers, proposal == mcpProposalEffect, "", s.mcpToolObservation); err != nil {
 		return x, "", err
 	}
 	// The target conversation's text lives once, in its lineage context.

@@ -13,6 +13,7 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
@@ -101,6 +102,11 @@ func TestPrepareRemoteMCPPreservesOriginalNamesAndHandlesErrors(t *testing.T) {
 			got, err = tool.Execute(context.Background(), json.RawMessage(`{}`))
 			if err == nil || !strings.Contains(got, "fixture failure") || !strings.Contains(err.Error(), "fixture failure") {
 				t.Fatalf("isError got=%q err=%v", got, err)
+			}
+			// The server's own error is a tool error for the model to read and
+			// correct (MCP SEP-1303), not an unknown outcome.
+			if o, ok := tooloutcome.FromError(err); !ok || o.Status != tooloutcome.Permanent || o.Code != "mcp_reported_error" || o.Certainty == "unknown" {
+				t.Fatalf("isError outcome = %+v", o)
 			}
 		}
 	}

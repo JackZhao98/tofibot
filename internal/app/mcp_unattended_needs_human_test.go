@@ -188,3 +188,23 @@ func TestScheduleRetryKeepsOccurrenceAuthorization(t *testing.T) {
 		})
 	}
 }
+
+// A Retry does not erase what the failed run did: a write whose outcome is
+// unknown there still blocks an effect in the retry, as it would in one run.
+func TestScheduleRetryKeepsUncertainEffectFence(t *testing.T) {
+	f := newScheduledMCPFixture(t, false, scheduleSourceChat)
+	f.uncertainMCPWrite("publish_note") // recorded on the original occurrence run
+	f.setStatus(f.root.ID, "failed", "synthetic lost response")
+	retry, err := f.s.store.RetryRun(f.root.ID)
+	if err != nil {
+		t.Fatal(err)
+	}
+	f.target(retry)
+	f.proposeTool("publish_note", false)
+	scheduleReviewer(f, "allow", "medium", false)
+	err = f.s.approveMCPCall(context.Background(), f.c, f.r, f.call)
+	out, ok := tooloutcome.FromError(err)
+	if !ok || out.Code != "mcp_review_context_missing" || f.claimCount() != 0 {
+		t.Fatalf("retry after an unknown write executed: %v claims=%d", err, f.claimCount())
+	}
+}

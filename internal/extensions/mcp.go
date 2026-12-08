@@ -989,9 +989,13 @@ func (m *Manager) callMCPToolObserved(callCtx context.Context, cli *mcp.ClientSe
 		if observe.failed != nil {
 			observe.failed(errors.New(text))
 		}
-		// The agent reports err.Error() for a failed executor and discards its
-		// value. Preserve bounded tool output while keeping transport errors private.
-		o := uncertainMCPOutcome(attempts)
+		// isError is the server's own answer (MCP "tool execution error", incl.
+		// input validation per SEP-1303). It goes back to the model as an
+		// ordinary tool error to self-correct, as MCP, the Claude API and the
+		// OpenAI Agents SDK all do; it is not an unknown outcome. The recovery
+		// guard still replays an identical call and caps repeated failures.
+		o := tooloutcome.New(tooloutcome.Permanent, "mcp_reported_error", "reported_by_tool", "MCP tool returned an error. Read its details: if they name a problem with the input, fix the arguments and call again; if they say part of the change was applied, check the target first; otherwise explain the blocker.", "repair_arguments")
+		o.Attempts = attempts
 		if readOnly {
 			o = tooloutcome.New(tooloutcome.Permanent, "mcp_reported_error", "no_side_effect", "MCP tool returned an error.", "explain_blocker")
 		}

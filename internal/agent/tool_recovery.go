@@ -11,6 +11,15 @@ import (
 
 const toolRepairLimit = 3
 
+// toolErrorLimit caps tool-reported errors (MCP isError) per operation in a
+// run: the model may correct and retry, but the loop is bounded ("limit how
+// many retries your loop allows", Claude tool-use docs).
+const toolErrorLimit = 3
+
+func toolReportedError(o tooloutcome.Outcome) bool {
+	return o.Status == tooloutcome.Permanent && o.Code == "mcp_reported_error" && o.Certainty == "reported_by_tool"
+}
+
 // observationRetryLimit caps identical failed observations per epoch.
 const observationRetryLimit = 3
 
@@ -59,7 +68,7 @@ func pruneRepairsAfterSuccess(records []ToolRecoveryRecord, success tooloutcome.
 		if record.Identity != nil {
 			prior = *record.Identity
 		}
-		if record.Outcome.Status == tooloutcome.Validation && prior.Scope == success.Scope && prior.Operation == success.Operation {
+		if (record.Outcome.Status == tooloutcome.Validation || toolReportedError(record.Outcome)) && prior.Scope == success.Scope && prior.Operation == success.Operation {
 			continue
 		}
 		out = append(out, record)
@@ -124,7 +133,7 @@ func toolRecoveryIdentityGuardAt(records []ToolRecoveryRecord, identity tooloutc
 // fixed) until observationRetryLimit failures accrue within one epoch. args
 // are the candidate's raw tool arguments, when known.
 func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.Identity, args string, epoch int) *tooloutcome.Outcome {
-	repairs := 0
+	repairs, toolErrors := 0, 0
 	repairBatches := map[string]bool{}
 	lastProblem := ""
 	observationFailures := 0
@@ -185,6 +194,10 @@ func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.
 				repairBatches[record.Batch] = true
 			}
 		}
+		if toolReportedError(o) {
+			toolErrors++
+			lastProblem = o.Message
+		}
 		if prior.ArgumentsHash == identity.ArgumentsHash && (o.Status == tooloutcome.Denied || o.Status == tooloutcome.Permanent || (o.Status == tooloutcome.Transient && o.NextAction != "retry")) {
 			return &o
 		}
@@ -192,6 +205,11 @@ func toolRecoveryCallGuardAt(records []ToolRecoveryRecord, identity tooloutcome.
 	if observationFailures >= observationRetryLimit {
 		o := tooloutcome.New(tooloutcome.Permanent, "observation_retry_limit", "not_executed", "This identical observation has failed repeatedly since the last successful action. Change its arguments, fix its precondition with another action first, or explain the blocker.", "explain_blocker")
 		o.RetryLimit = observationRetryLimit
+		return &o
+	}
+	if toolErrors >= toolErrorLimit {
+		o := tooloutcome.New(tooloutcome.Permanent, "tool_error_limit", "not_executed", toolErrorLimitMessage(identity.Operation, lastProblem), "explain_blocker")
+		o.RetryLimit = toolErrorLimit
 		return &o
 	}
 	if repairs >= toolRepairLimit {
@@ -223,9 +241,33 @@ func repairBudgetMessage(operation, problem string) string {
 	return b.String()
 }
 
+// toolErrorLimitMessage stops a loop of calls the tool keeps rejecting.
+func toolErrorLimitMessage(operation, problem string) string {
+	var b strings.Builder
+	if operation == "" {
+		operation = "This tool"
+	}
+	fmt.Fprintf(&b, "%s returned an error %d times in this run and is paused until the next run. ", operation, toolErrorLimit)
+	if problem = strings.TrimSpace(problem); problem != "" {
+		r := []rune(problem)
+		if len(r) > 600 {
+			problem = string(r[:600]) + "…"
+		}
+		b.WriteString("Last error: " + problem + " ")
+	}
+	b.WriteString("Report the tool's exact error and what is needed to fix it.")
+	return b.String()
+}
+
 func uncertainIdentityBlocks(prior, candidate tooloutcome.Identity) bool {
 	if prior.Scope != candidate.Scope || prior.Operation != candidate.Operation {
 		return false
+	}
+	if prior.Scope == "call_mcp_tool" {
+		// A lost MCP response (timeout, dropped connection) fences its exact
+		// replay only: the same call might already have run. A call with other
+		// arguments is a new decision and goes through review as usual.
+		return prior.ArgumentsHash == candidate.ArgumentsHash
 	}
 	if prior.Risk == tooloutcome.Observation && candidate.Risk == tooloutcome.Observation {
 		return prior.ArgumentsHash == candidate.ArgumentsHash
