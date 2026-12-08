@@ -5,16 +5,15 @@ import (
 	"regexp"
 	"strconv"
 	"strings"
+	"unicode/utf8"
 )
 
 // A schedule's title, description and task text often state its clock time ("每天早上 6:00", "every day at 6:00 AM"). A timing edit
 // from the form changes only daily_time, so that text went on stating the old time on the card and to the model (a 6:00 task ran at
 // 19:14 for 47 days under a card that said 6:00). retimeText rewrites the old wall-clock time in such text to the new one.
 
-var (
-	retimeZh = regexp.MustCompile(`(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上)?(\s*)(\d{1,2})[:：](\d{2})(\s*[AaPp]\.?[Mm])?`)
-	retimeEn = regexp.MustCompile(`(?i)\b(\d{1,2}):(\d{2})(\s*)(a\.?m\.?|p\.?m\.?)?`)
-)
+// One clock mention: an optional Chinese period word, the time, an optional AM/PM.
+var retimeClockRe = regexp.MustCompile(`(凌晨|早上|早晨|上午|中午|下午|傍晚|晚上)?(\s*)(\d{1,2})[:：](\d{2})(\s*)([AaPp]\.?[Mm]\.?)?`)
 
 func retimeClock(hhmm string) (int, int, bool) {
 	h, m, ok := strings.Cut(hhmm, ":")
@@ -43,58 +42,90 @@ func zhPeriod(h int) string {
 	}
 }
 
-// retimeText replaces mentions of the old clock time oldHHMM with newHHMM, keeping each mention's style: a Chinese period word
-// is recomputed for the new hour, a 12-hour AM/PM time stays 12-hour, a bare 24-hour time stays 24-hour.
+func twelveHour(h int) int {
+	if h%12 == 0 {
+		return 12
+	}
+	return h % 12
+}
+
+// rangeMark is a character that makes a time part of a range ("6:00-7:00", "6:00 到 7:00"): such a time is not the schedule's own.
+func rangeMark(r rune) bool { return strings.ContainsRune("-–—~～到至", r) }
+
+// retimeText replaces mentions of the old clock time oldHHMM with newHHMM in display text, keeping each mention's form: a 12-hour
+// time (with AM/PM or a Chinese period word) stays 12-hour with its marker recomputed, a 24-hour time stays 24-hour. A time inside
+// a range or glued to other digits is left alone.
 func retimeText(text, oldHHMM, newHHMM string) string {
 	oh, om, ok1 := retimeClock(oldHHMM)
 	nh, nm, ok2 := retimeClock(newHHMM)
 	if !ok1 || !ok2 || (oh == nh && om == nm) {
 		return text
 	}
-	twelve := func(h int) int {
-		if h%12 == 0 {
-			return 12
+	var out strings.Builder
+	last := 0
+	for _, m := range retimeClockRe.FindAllStringSubmatchIndex(text, -1) {
+		g := func(i int) string {
+			if m[2*i] < 0 {
+				return ""
+			}
+			return text[m[2*i]:m[2*i+1]]
 		}
-		return h % 12
+		start, end := m[0], m[1]
+		before := strings.TrimRight(text[:m[6]], " ")
+		after := strings.TrimLeft(text[end:], " ")
+		if r, _ := utf8.DecodeLastRuneInString(text[:m[6]]); r >= '0' && r <= '9' {
+			continue
+		}
+		if r, _ := utf8.DecodeRuneInString(text[end:]); r >= '0' && r <= '9' {
+			continue
+		}
+		if r, _ := utf8.DecodeLastRuneInString(before); rangeMark(r) {
+			continue
+		}
+		if r, _ := utf8.DecodeRuneInString(after); rangeMark(r) {
+			continue
+		}
+		h, _ := strconv.Atoi(g(3))
+		mi, _ := strconv.Atoi(g(4))
+		period, ampm := g(1), g(6)
+		var repl string
+		switch {
+		case ampm != "":
+			pm := strings.HasPrefix(strings.ToLower(ampm), "p")
+			h24 := h % 12
+			if pm {
+				h24 += 12
+			}
+			if h24 != oh || mi != om {
+				continue
+			}
+			suffix := "AM"
+			if nh >= 12 {
+				suffix = "PM"
+			}
+			if ampm[:1] == strings.ToLower(ampm[:1]) {
+				suffix = strings.ToLower(suffix)
+			}
+			repl = fmt.Sprintf("%s%s%d:%02d%s%s", period, g(2), twelveHour(nh), nm, g(5), suffix)
+		case period != "":
+			if mi != om || (h != oh && h != twelveHour(oh)) {
+				continue
+			}
+			hour := twelveHour(nh)
+			if h > 12 { // the text wrote 24-hour after the period word: keep that
+				hour = nh
+			}
+			repl = fmt.Sprintf("%s%s%d:%02d%s", zhPeriod(nh), g(2), hour, nm, g(5))
+		default:
+			if h != oh || mi != om {
+				continue
+			}
+			repl = fmt.Sprintf("%s%d:%02d%s", g(2), nh, nm, g(5))
+		}
+		out.WriteString(text[last:start])
+		out.WriteString(repl)
+		last = end
 	}
-	// English 12-hour mentions first ("6:00 AM"), so the Chinese pass does not see them as bare times.
-	text = retimeEn.ReplaceAllStringFunc(text, func(s string) string {
-		g := retimeEn.FindStringSubmatch(s)
-		if g[4] == "" {
-			return s
-		}
-		h, _ := strconv.Atoi(g[1])
-		mi, _ := strconv.Atoi(g[2])
-		pm := strings.HasPrefix(strings.ToLower(g[4]), "p")
-		h24 := h % 12
-		if pm {
-			h24 += 12
-		}
-		if h24 != oh || mi != om {
-			return s
-		}
-		suffix := "AM"
-		if nh >= 12 {
-			suffix = "PM"
-		}
-		if strings.ToLower(g[4][:1]) == g[4][:1] {
-			suffix = strings.ToLower(suffix)
-		}
-		return fmt.Sprintf("%d:%02d%s%s", twelve(nh), nm, g[3], suffix)
-	})
-	return retimeZh.ReplaceAllStringFunc(text, func(s string) string {
-		g := retimeZh.FindStringSubmatch(s)
-		if g[5] != "" {
-			return s // a 12-hour time: the English pass owns it
-		}
-		h, _ := strconv.Atoi(g[3])
-		mi, _ := strconv.Atoi(g[4])
-		if mi != om || !(h == oh || (g[1] != "" && oh > 12 && h == oh-12)) {
-			return s
-		}
-		if g[1] == "" {
-			return fmt.Sprintf("%s%d:%02d", g[2], nh, nm)
-		}
-		return fmt.Sprintf("%s%s%d:%02d", zhPeriod(nh), g[2], nh, nm)
-	})
+	out.WriteString(text[last:])
+	return out.String()
 }

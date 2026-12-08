@@ -94,7 +94,7 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
       if (new Set(all).size !== all.length || all.some(id => !known.has(id))) return json({ error: { code: "invalid_layout", message: "invalid" } }, 400);
       layout.pinned = [...body.pinned];
       body.order.forEach((id, index) => layout.sort.set(id, index + 1));
-      if (body.placed) { const at = Date.now(); body.order.forEach(id => layout.placed.set(id, at)); }
+      if (body.placed) { const at = Date.now(); body.placed.forEach(id => layout.placed.set(id, at)); }
       return json({ layout: [] });
     }
     if (path === "/api/conversations") return json({ conversations: listing() });
@@ -334,7 +334,7 @@ await check("dragging a row lifts it and places it by hand: the rows make room, 
   await settled(page);
   assert.deepEqual((await names(page)).slice(0, 4), ["Cat 03", "Cat 00", "Cat 01", "Cat 02"], "the row stays where it was dropped");
   await until(() => puts.length === 1, "the layout save");
-  assert.equal(puts[0].placed, true, "a hand placement is stamped");
+  assert.deepEqual(puts[0].placed, puts[0].order, "the placed section is stamped");
   assert.deepEqual(puts[0].order.slice(0, 4), ["dm_03", "dm_00", "dm_01", "dm_02"]);
   await reload(page);
   await page.locator(".conversation-row").first().waitFor();
@@ -452,7 +452,7 @@ await check("tiles reorder among themselves; dragging a tile back into the list 
   // An unpinned conversation lands where it was dropped, placed by hand.
   assert.deepEqual((await names(page)).slice(0, 6), ["Cat 00", "Cat 02", "Cat 03", "Cat 01", "Cat 05", "Cat 07"], "Cat 01 lands under Cat 03");
   assert.deepEqual(puts.at(-1).pinned, ["dm_06", "dm_04"]);
-  assert.equal(puts.at(-1).placed, true);
+  assert.ok(puts.at(-1).placed?.includes("dm_01") && !puts.at(-1).placed.includes("dm_06"), "only Messages is stamped");
   await context.close();
 });
 

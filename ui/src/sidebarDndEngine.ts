@@ -313,7 +313,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     const cx = d.px - d.srect.left;
     const cy = d.py - d.srect.top + scrollTop;
     const { dock, list, folder } = d.orig;
-    const middle = (id: string) => { const r = d.rects.get(id)!; return r.top + r.height / 2; };
+    const middle = (id: string) => { const r = d.rects.get(id); return r ? r.top + r.height / 2 : Infinity; };
     // The section under the pointer, when the row would change section by landing there.
     const section = () => { const t = d.targets.find(t => cy >= t.top && cy <= t.bottom); return t && t.key !== d.home ? t.key : ""; };
     if (d.source !== "dock") {
@@ -372,7 +372,8 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
         if (inSec >= 0 && d.source !== "dock") {
           // A row of the held row's section makes room: it takes the slot of the row it moves to.
           const to = sec.indexOf(id);
-          if (to !== inSec) { const a = d.rects.get(d.sec[inSec])!, b = d.rects.get(d.sec[to])!; value = `translate3d(0,${b.top - a.top}px,0)`; }
+          const a = d.rects.get(d.sec[inSec]), b = to >= 0 ? d.rects.get(d.sec[to]) : undefined;
+          if (to !== inSec && a && b) value = `translate3d(0,${b.top - a.top}px,0)`;
         } else {
           const zone = zoneOf(d.orig, id)!;
           const from = d.orig[zone].indexOf(id), to = where[zone].indexOf(id);
@@ -416,7 +417,10 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     const at = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left - d.srect.left, top: r.top - d.srect.top + scroller!.scrollTop, width: r.width, height: r.height }; };
     const dock = scroller!.querySelector("[data-dnd-dock]");
     const box = zone && d.source !== "dock" ? at(zone) : null;
-    Object.assign(d, { rects, els, offs, orig, hyp: { dock: [...orig.dock], list: [...orig.list], folder: [...orig.folder] }, key: "", dockBox: dock ? at(dock) : null, zoneBottom: box ? box.top + box.height : 0, targets: measureTargets(d.srect, scroller!.scrollTop) });
+    // The section may have gained or lost rows (a push moved one in or out): the held row's section is read again.
+    const homeEl = d.el.closest<HTMLElement>("[data-dnd-target]");
+    const sec = d.source !== "dock" && homeEl ? Array.from(homeEl.querySelectorAll<HTMLElement>("[data-dnd-id]")).map(item => item.dataset.dndId!) : [];
+    Object.assign(d, { sec, secHyp: [...sec], rects, els, offs, orig, hyp: { dock: [...orig.dock], list: [...orig.list], folder: [...orig.folder] }, key: "", dockBox: dock ? at(dock) : null, zoneBottom: box ? box.top + box.height : 0, targets: measureTargets(d.srect, scroller!.scrollTop) });
     update();
   }
 

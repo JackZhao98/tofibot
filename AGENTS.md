@@ -429,9 +429,9 @@ Index: `messages_fts`, a standalone FTS5 table with the `trigram` tokenizer (cas
 # Sidebar order and pins
 
 Two per-account integers on `conversations` (added by `ensureColumn`): `pin_order` (1-based pinned slot, 0 = not pinned) and `sort_order`
-(1-based manual slot, 0 = never placed by hand), plus `placed_at` (Unix ms of the last hand placement). `PUT /api/conversations/order {pinned, order, placed?}` (`internal/app/sidebar_order.go`) replaces both
-atomically and rejects duplicates, unknown ids, ids in both lists and archived pins; archiving a Bot or group clears its pin; `placed: true` stamps
-`placed_at` (server time) on every id of `order`. Each section (Messages, a folder) is recency until the person drags a row in it; then that order wins,
+(1-based manual slot, 0 = never placed by hand), plus `placed_at` (Unix ms of the last hand placement). `PUT /api/conversations/order {pinned, order, placed?}` (`placed`: ids to stamp) (`internal/app/sidebar_order.go`) replaces both
+atomically and rejects duplicates, unknown ids, ids in both lists and archived pins; archiving a Bot or group clears its pin; `placed` stamps
+`placed_at` (server time) on the ids of the one section the person dragged in, never on other sections. Each section (Messages, a folder) is recency until the person drags a row in it; then that order wins,
 and a row with activity newer than its `placed_at` goes back on top, newest first (owner 2026-12-07). Exports (`portable*`) deliberately carry neither field. In the UI, `sidebarOrder.ts` is the pure ordering, and the sidebar drag is v0.6.2's
 own engine: `sidebarDndEngine.ts`, with `useSidebarDnd.ts` (the hook that survives renders). **The sidebar does not use dnd-kit** (owner, 2026-11-30: an explicit exception to the
 use-a-library rule, after two dnd-kit rounds, V3 PR 5.2 and #240, still felt wrong at pickup and drop); `SortableList.tsx` (dnd-kit) is only for the other sortable lists. Do not swap

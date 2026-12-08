@@ -159,7 +159,7 @@ const openProject = async page => {
   const want = [before.at(-1), ...before.slice(0, -1)];
   for (let i = 0; i < 40 && !orders.length; i++) await page.waitForTimeout(50);
   assert.deepEqual(orders.at(-1)?.order, want, "the folder's new order is saved");
-  assert.equal(orders.at(-1)?.placed, true);
+  assert.deepEqual(orders.at(-1)?.placed, want, "only the folder is stamped");
   assert.deepEqual(errors, []);
   await context.close();
 }

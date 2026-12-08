@@ -219,16 +219,14 @@ func (s *Store) patchScheduleWithSource(id string, patch SchedulePatch, source *
 	if patch.Content != nil {
 		x.Content = *patch.Content
 	}
-	// A time change that leaves the text alone: the text stops stating the old time (see schedule_retime.go).
+	// A time change that leaves the display text alone: title and description stop stating the old time (see schedule_retime.go).
+	// The task text is what the Bot runs: it is never rewritten behind the editor's back.
 	if timingChanged && clockKind(plan.Kind) && clockKind(x.Kind) && plan.DailyTime != x.DailyTime {
 		if patch.Title == nil {
 			x.Title = retimeText(x.Title, x.DailyTime, plan.DailyTime)
 		}
 		if patch.Description == nil {
 			x.Description = retimeText(x.Description, x.DailyTime, plan.DailyTime)
-		}
-		if patch.Content == nil {
-			x.Content = retimeText(x.Content, x.DailyTime, plan.DailyTime)
 		}
 	}
 	x.UpdatedAt = now()

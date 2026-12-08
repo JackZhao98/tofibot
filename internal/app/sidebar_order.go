@@ -27,6 +27,7 @@ type SidebarSlot struct {
 	Pinned    bool   `json:"pinned"`
 	PinOrder  int    `json:"pin_order"`
 	SortOrder int    `json:"sort_order"`
+	PlacedAt  int64  `json:"placed_at"`
 }
 
 // SetSidebarLayout replaces the pinned set and the manual order atomically.
@@ -35,7 +36,7 @@ type SidebarSlot struct {
 // shows; those get sort_order 1..n and conversations it does not mention keep
 // theirs. A conversation may not appear twice, in both lists, or (for pins) be
 // archived. Nothing is written unless every id is valid.
-func (s *Store) SetSidebarLayout(pinned, order []string, placed bool) ([]SidebarSlot, error) {
+func (s *Store) SetSidebarLayout(pinned, order []string, placed []string) ([]SidebarSlot, error) {
 	if len(pinned) > maxPinnedConversations || len(order) > maxOrderedConversations {
 		return nil, ErrLayoutInvalid
 	}
@@ -86,10 +87,16 @@ func (s *Store) SetSidebarLayout(pinned, order []string, placed bool) ([]Sidebar
 			return nil, err
 		}
 	}
-	if placed {
-		// Hand-placed now: a message newer than this lifts the row back to the top.
+	if len(placed) > maxOrderedConversations {
+		return nil, ErrLayoutInvalid
+	}
+	if len(placed) > 0 {
+		// Hand-placed now (only the section the person dragged in): a message newer than this lifts the row back to the top.
 		at := time.Now().UnixMilli()
-		for _, id := range order {
+		for _, id := range placed {
+			if err = check(id, false); err != nil {
+				return nil, err
+			}
 			if _, err = tx.Exec(`UPDATE conversations SET placed_at=? WHERE id=?`, at, id); err != nil {
 				return nil, err
 			}
@@ -98,14 +105,14 @@ func (s *Store) SetSidebarLayout(pinned, order []string, placed bool) ([]Sidebar
 	if err = insertWorkspaceEventTx(tx, workspaceScopeGroups, now()); err != nil {
 		return nil, err
 	}
-	rows, err := tx.Query(`SELECT id,pin_order,sort_order FROM conversations WHERE user_visible=1 AND (pin_order<>0 OR sort_order<>0) ORDER BY id`)
+	rows, err := tx.Query(`SELECT id,pin_order,sort_order,placed_at FROM conversations WHERE user_visible=1 AND (pin_order<>0 OR sort_order<>0 OR placed_at<>0) ORDER BY id`)
 	if err != nil {
 		return nil, err
 	}
 	out := []SidebarSlot{}
 	for rows.Next() {
 		var x SidebarSlot
-		if err = rows.Scan(&x.ID, &x.PinOrder, &x.SortOrder); err != nil {
+		if err = rows.Scan(&x.ID, &x.PinOrder, &x.SortOrder, &x.PlacedAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -130,7 +137,7 @@ func (s *Server) routeSidebarOrder(w http.ResponseWriter, r *http.Request, p str
 	var x struct {
 		Pinned []string `json:"pinned"`
 		Order  []string `json:"order"`
-		Placed bool     `json:"placed"`
+		Placed []string `json:"placed"`
 	}
 	if decode(r, &x) != nil {
 		writeErr(w, 400, "invalid_request", "pinned and order lists required")
