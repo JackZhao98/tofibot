@@ -167,19 +167,22 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
 
 /**
  * The strong call-out for an open takeover: pinned where the person is looking (the conversation, the Bot computer), so the step
- * that only they can do is never lost above the fold. Take opens the same control overlay as the card; Cannot answers the card.
+ * that only they can do is never lost above the fold. In the chat, Take over opens the same control overlay as the card; on the
+ * enlarged Bot computer the person is already at the screen (its own switch takes control), so the banner only closes the step.
  */
-export function TakeoverBanner({ item, botName, onChanged, className }: { item: Question; botName: string; onChanged: CardProps["onChanged"]; className?: string }) {
+export function TakeoverBanner({ item, botName, onChanged, inPanel = false, className }: { item: Question; botName: string; onChanged: CardProps["onChanged"]; /** Shown above the enlarged Bot computer. */ inPanel?: boolean; className?: string }) {
   const { t } = useTranslation("tasks");
-  const { busy, error, send } = useHandoverAnswer(item, onChanged);
+  const { current, busy, error, send } = useHandoverAnswer(item, onChanged);
   const [open, setOpen] = useState(false);
   const host = siteHost(item.source_url);
   const shot = useHandoverSnapshot(item);
+  if (current.status !== "pending") return null;
   return <>
     <Banner tone="warning" className={`takeover-banner${className ? ` ${className}` : ""}`} title={t("handover.banner.title", { name: botName })}
       action={<div className="takeover-banner-actions">
         <Button size="sm" variant="ghost" disabled={busy || open} onClick={() => void send("cannot")}>{t("handover.cannot")}</Button>
-        <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>
+        <Button size="sm" variant={inPanel ? "primary" : "secondary"} disabled={busy || open} onClick={() => void send("done")}>{t("handover.done")}</Button>
+        {!inPanel && <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>}
       </div>}
       more={error ? <Note tone="error" role="alert">{error}</Note> : undefined}>
       {host ? <><span className="takeover-banner-host">{host}</span><span aria-hidden="true"> · </span></> : null}{item.question}

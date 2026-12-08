@@ -33,18 +33,34 @@ try {
     await banner.waitFor({ timeout: 10000 });
     assert.ok((await banner.innerText()).includes("Mochi needs you on its computer"));
     assert.ok((await banner.innerText()).includes("wiki.example.test"));
+    if (process.env.SHOTS) { mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: `${process.env.SHOTS}/takeover-banner-${label}.png`, clip: { x: 0, y: 0, width: mobile ? 390 : 1280, height: mobile ? 700 : 600 } }); }
     // Pinned under the header: it stays put when the conversation scrolls.
     const header = await page.locator(".chat-header").first().boundingBox();
     const box = await banner.boundingBox();
     assert.ok(box.y >= header.y + header.height - 1, "below the header");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal scroll");
-    if (process.env.SHOTS) { mkdirSync(process.env.SHOTS, { recursive: true }); await page.screenshot({ path: `${process.env.SHOTS}/takeover-banner-${label}.png`, clip: { x: 0, y: 0, width: mobile ? 390 : 1280, height: 320 } }); }
+    // The oldest message starts below the banner, not under it.
+    await page.locator(".message-scroll").evaluate(el => { el.scrollTop = 0; });
+    await page.waitForTimeout(100);
+    const first = await page.locator(".message-scroll .message-user").first().boundingBox();
+    assert.ok(first.y >= box.y + box.height - 1, `first message clear of the banner (${Math.round(first.y)} < ${Math.round(box.y + box.height)})`);
     // Cannot answers the card; the banner leaves with the open request.
     await banner.getByRole("button", { name: "Can't complete" }).click();
     await page.waitForFunction(() => !document.querySelector(".takeover-banner-slot"), null, { timeout: 5000 });
     assert.deepEqual(state.answers.map(a => a.body), [{ result: "cannot" }]);
     assert.deepEqual(errors, []);
     results.push(`${label}: pinned banner, answers Cannot, leaves`);
+    await context.close();
+  }
+  // Done hands back from the banner: the card is answered "done" and the banner leaves.
+  {
+    const { context, page, errors, state } = await open({ questions: [take()] });
+    const banner = page.locator(".takeover-banner-slot .takeover-banner");
+    await banner.getByRole("button", { name: "Done", exact: true }).click();
+    await page.waitForFunction(() => !document.querySelector(".takeover-banner-slot"), null, { timeout: 5000 });
+    assert.deepEqual(state.answers.map(a => a.body), [{ result: "done" }]);
+    assert.deepEqual(errors, []);
+    results.push("Done hands back and leaves");
     await context.close();
   }
   // Answered or expired requests draw no banner.

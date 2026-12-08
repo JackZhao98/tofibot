@@ -93,7 +93,7 @@ func handoverResult(q Question) string {
 	switch {
 	case q.Type == questionTakeover && answer == takeoverDone:
 		out["status"], out["completed"] = "handed_back", true
-		out["message"] = "The person finished their part on the Bot computer and returned control. Nothing they typed, copied or saw is shared with you. Reinspect the screen now and continue from its actual state. If the page still needs them for the same step (still signed out, the check still showing), call request_takeover again and say what is still needed; do not work around it."
+		out["message"] = "The person finished their part on the Bot computer and returned control. Nothing they typed, copied or saw is shared with you. Reinspect the screen now and continue from its actual state; reload or navigate first if the page may be stale. If it still needs them for the same step (still signed out, the check still showing), call request_takeover once more and say exactly what is still missing; do not work around it. If it is still blocked after that, report the blocker instead."
 	case q.Type == questionTakeover && answer == takeoverCannot:
 		out["status"], out["completed"] = "declined", false
 		out["message"] = "The person could not or chose not to do this step. Do not request the same handover again; report the blocker."
@@ -149,6 +149,9 @@ func (s *Server) takeoverTool(c Conversation, r Run) Tool {
 		in, err := normalizeQuestionInput(askQuestionInput{Question: arg.Question, Type: questionTakeover, SourceURL: arg.Site, ExpiresInSeconds: arg.ExpiresInSeconds})
 		if err != nil {
 			return "", err
+		}
+		if s.store.takeoverHandbacks(r.ID) >= maxTakeoverHandbacks {
+			return "", tooloutcome.New(tooloutcome.Permanent, "takeover_limit", "not_executed", "The person already handed back this run's computer twice and the step is still blocked. Do not ask again; report what is still blocked so they can decide.", "explain_blocker").Err()
 		}
 		s.handoverSnapshot(ctx, r)
 		return s.postHandoverCard(ctx, c, r, in)
@@ -312,6 +315,18 @@ func (s *Server) endHandoverControl(q Question) {
 	c.mu.Lock()
 	s.releaseControl(c)
 	c.mu.Unlock()
+}
+
+// maxTakeoverHandbacks bounds how often one run asks the person to step in
+// after they already handed back: a step still blocked after two rounds is
+// reported, not asked a third time.
+const maxTakeoverHandbacks = 2
+
+// takeoverHandbacks counts the takeover cards of a run the person answered done.
+func (s *Store) takeoverHandbacks(runID string) int {
+	var n int
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM questions WHERE run_id=? AND type=? AND status=? AND answer_json=?`, runID, questionTakeover, questionAnswered, `"`+takeoverDone+`"`).Scan(&n)
+	return n
 }
 
 // holdsPendingTakeover says whether the run is parked on a takeover card; its

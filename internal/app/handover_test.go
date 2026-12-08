@@ -350,6 +350,10 @@ func TestTakeoverSuspendsSurvivesRestartAndIsNotStolenByIdleRelease(t *testing.T
 	if result["status"] != "handed_back" || result["completed"] != true {
 		t.Fatalf("done result: %v", result)
 	}
+	// A handback is counted toward the per-run limit on asking again.
+	if n := g.s.store.takeoverHandbacks(g.run.ID); n != 1 {
+		t.Fatalf("handbacks = %d, want 1", n)
+	}
 	g.s.computerOwnerMu.Lock()
 	remaining := g.s.computerControls[g.bot.ID]
 	g.s.computerOwnerMu.Unlock()
