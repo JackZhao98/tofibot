@@ -2,6 +2,7 @@ package app
 
 import (
 	"context"
+	"encoding/json"
 	"strings"
 	"testing"
 
@@ -121,5 +122,38 @@ func TestUnattendedAllowStillExecutes(t *testing.T) {
 	scheduleReviewer(f, "allow", "medium", false)
 	if err := f.s.approveMCPCall(context.Background(), f.c, f.r, f.call); err != nil || f.claimCount() != 1 {
 		t.Fatalf("scheduled allow: %v claims=%d", err, f.claimCount())
+	}
+}
+
+// A schedule run whose reviewer asks a person about a light call (reversible,
+// private, no money) runs it: the saved schedule is the owner's request. An
+// outward call in the same run stays with the owner.
+func TestUnattendedLightNeedsHumanExecutes(t *testing.T) {
+	for _, tc := range []struct {
+		name    string
+		outward bool
+		runs    bool
+	}{{"light", false, true}, {"outward", true, false}} {
+		t.Run(tc.name, func(t *testing.T) {
+			f := newScheduledMCPFixture(t, false, scheduleSourceChat)
+			f.proposeTool("publish_note", false)
+			f.p.reply = func(_ context.Context, req *provider.ChatRequest) (*provider.ChatResponse, error) {
+				var in struct {
+					Digest string `json:"context_digest"`
+				}
+				_ = json.Unmarshal([]byte(req.Messages[0].Content), &in)
+				cons := map[string]any{"summary": "s", "recipient": "", "amount": "", "affects": "a", "reversible": true, "outward": tc.outward}
+				raw, _ := json.Marshal(map[string]any{"decision": "needs_human", "reason": "Synthetic semantic risk assessment.", "context_digest": in.Digest, "risk_level": "medium", "confirmation_required": true, "consequence": cons})
+				return &provider.ChatResponse{Content: string(raw)}, nil
+			}
+			err := f.s.approveMCPCall(context.Background(), f.c, f.r, f.call)
+			if tc.runs {
+				if err != nil || f.claimCount() != 1 {
+					t.Fatalf("light scheduled call: %v claims=%d", err, f.claimCount())
+				}
+				return
+			}
+			requireNeedsHumanUnattended(t, f, err)
+		})
 	}
 }
