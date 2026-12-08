@@ -39,6 +39,9 @@ try {
     const box = await banner.boundingBox();
     assert.ok(box.y >= header.y + header.height - 1, "below the header");
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1), "no horizontal scroll");
+    // Same edges as the conversation column under it.
+    const column = await page.locator(".message-list").first().boundingBox();
+    assert.ok(Math.abs(box.x - column.x) <= 1 && Math.abs(box.x + box.width - (column.x + column.width)) <= 1, `banner ${Math.round(box.x)}..${Math.round(box.x + box.width)} vs column ${Math.round(column.x)}..${Math.round(column.x + column.width)}`);
     // The oldest message starts below the banner, not under it.
     await page.locator(".message-scroll").evaluate(el => { el.scrollTop = 0; });
     await page.waitForTimeout(100);
