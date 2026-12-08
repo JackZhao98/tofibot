@@ -1,6 +1,7 @@
 // Cards in the timeline: the question card in all its forms, the approval card it draws with, handover cards and
 // the "Always allow" surfaces. QuestionCard takes the same JSON the server sends, so these are its real states.
 import { QuestionCard } from "../../QuestionCard";
+import { TakeoverBanner } from "../../HandoverCards";
 import { ApprovalCard } from "../../ApprovalCard";
 import { StandingAllowances } from "../../StandingAllowances";
 import { PermissionsPage } from "../../settings/SettingsPages";
@@ -118,6 +119,7 @@ export const handover: CatalogSection = {
   server: isolated({ "/api/extensions/oauth-options": { vm_available: true, web_callback_origin: "", desktop_redirect_uri: "" }, "/api/extensions/mcp": { servers: [{ name: "notes", oauth: { connected: false } }] } }),
   states: [
     card("takeover", "Takeover, waiting", takeover()),
+    { id: "takeover-banner", label: "Takeover banner (pinned under the chat header)", note: "the strong call-out while a takeover is open", kind: "inline", render: () => <TakeoverBanner item={takeover({ question: "This site shows a human check before the page loads. Complete it, then hand back.", source_url: "https://onepiece.fandom.com" })} botName="Mochi" onChanged={async () => {}} /> },
     card("takeover-done", "Takeover, done", takeover(answered("done"))),
     card("takeover-cannot", "Takeover, could not do it", takeover(answered("cannot"))),
     card("takeover-expired", "Takeover, expired", takeover({ status: "expired" })),

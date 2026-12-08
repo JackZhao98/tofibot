@@ -93,7 +93,7 @@ func handoverResult(q Question) string {
 	switch {
 	case q.Type == questionTakeover && answer == takeoverDone:
 		out["status"], out["completed"] = "handed_back", true
-		out["message"] = "The person finished their part on the Bot computer and returned control. Nothing they typed, copied or saw is shared with you. Reinspect the screen and continue from its actual state."
+		out["message"] = "The person finished their part on the Bot computer and returned control. Nothing they typed, copied or saw is shared with you. Reinspect the screen now and continue from its actual state. If the page still needs them for the same step (still signed out, the check still showing), call request_takeover again and say what is still needed; do not work around it."
 	case q.Type == questionTakeover && answer == takeoverCannot:
 		out["status"], out["completed"] = "declined", false
 		out["message"] = "The person could not or chose not to do this step. Do not request the same handover again; report the blocker."

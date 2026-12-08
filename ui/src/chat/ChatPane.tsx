@@ -27,7 +27,7 @@ import { focusComposerEnd } from "../composerFill";
 import { MessageRow, type RowHandlers, type RowModel } from "./MessageBubble";
 import { Composer, type ComposerAttachment, type ComposerDraft } from "./Composer";
 import type { TFunction } from "i18next";
-import type { Question } from "../questionTimeline";
+import { pendingTakeover, type Question } from "../questionTimeline";
 import type { MailDraft } from "../mailDrafts";
 import type { ConversationItem } from "../questionTimeline";
 import type { GreetingPlayback } from "../onboardingGreeting";
@@ -196,6 +196,7 @@ export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, mod
             <Ground />
             <ProgressiveBlur edge="top" above height={active.kind === "dm" ? "calc(max(8px, env(safe-area-inset-top)) + 30px)" : "calc(var(--chat-header-height, 64px) + 30px)"} />
             {header(atTop)}
+            {(() => { const open = pendingTakeover(questions.items, active.archived); return open ? <div className="takeover-banner-slot"><Suspense fallback={null}><TakeoverBanner key={open.question_id} item={open} botName={botById.get(open.bot_id)?.name ?? "Bot"} onChanged={questions.refresh} /></Suspense></div> : null; })()}
             <RunStatusAnnouncement key={`run-status-${active.id}`} conversationId={active.id} runs={runs} botById={botById} ready={loadedId === active.id && !loadingMessages} taskAnnouncements={taskAnnouncements} />
             <div className="chat-body">
               <div className="message-scroll" ref={viewport.scrollRef} onScroll={viewport.onScroll}>{hasMark && <div className="chat-top-mark" ref={setTopMark} aria-hidden="true" />}
@@ -357,6 +358,7 @@ export function relatedChatTarget(message: Message, source: Conversation, conver
 }
 
 const SpendBanner = lazy(() => import("./SpendBanner"));
+const TakeoverBanner = lazy(() => import("../HandoverCards").then(module => ({ default: module.TakeoverBanner })));
 export const HandoverChips = lazy(() => import("../HandoverChips"));
 
 export const DayOneTemplates = lazy(() => import("../DayOneTemplates"));

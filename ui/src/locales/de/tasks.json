@@ -670,6 +670,9 @@
         "incomplete": "Die Anmeldung wurde nicht abgeschlossen. Versuche es erneut.",
         "not_ready": "Tofi sieht die Verbindung noch nicht. Schließe die Anmeldung ab und versuche es dann erneut."
       }
+    },
+    "banner": {
+      "title": "{{name}} braucht dich am Computer"
     }
   },
   "trace": {

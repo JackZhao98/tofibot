@@ -670,6 +670,9 @@
         "incomplete": "Sign-in wasn't completed. Try again.",
         "not_ready": "Tofi doesn't see the connection yet. Finish signing in, then try again."
       }
+    },
+    "banner": {
+      "title": "{{name}} needs you on its computer"
     }
   },
   "trace": {

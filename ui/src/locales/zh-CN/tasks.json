@@ -663,6 +663,9 @@
         "incomplete": "登录未完成，请重试。",
         "not_ready": "Tofi 尚未检测到连接。请先完成登录，再重试。"
       }
+    },
+    "banner": {
+      "title": "{{name}} 需要你上场"
     }
   },
   "trace": {

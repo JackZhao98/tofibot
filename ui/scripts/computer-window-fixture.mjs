@@ -42,6 +42,8 @@ export async function installStubs(page, state) {
       if (state.capture === "fail") return json({ error: { message: "Synthetic: desktop is not reachable", code: "unreachable" } }, 500);
       return json({ ok: true, result: { image_url: screenImage() } });
     }
+    if (p === "/api/questions") return json({ questions: state.questions ?? [] });
+    if (p.startsWith("/api/questions/") && p.endsWith("/answer")) { const id = decodeURIComponent(p.split("/")[3]); state.answers?.push({ id, body: route.request().postDataJSON() }); const q = (state.questions ?? []).find(item => item.question_id === id); if (q) Object.assign(q, { status: "answered", answer: route.request().postDataJSON()?.result }); return json({ question: q }); }
     if (p === "/api/computer/desktop-ownership") return json(state.ownership ?? { owner: null, waiting: [] });
     if (p.endsWith("/messages")) return json({ messages: state.messages ?? [], has_more: false, event_cursor: 0 });
     if (p.endsWith("/runs") || p.endsWith("/memories") || p.endsWith("/schedules") || p.endsWith("/work-items")) return json({ runs: [], memories: [], schedules: [], work_items: [] });

@@ -677,6 +677,9 @@
         "incomplete": "La connexion n’a pas abouti. Réessayez.",
         "not_ready": "Tofi ne voit pas encore la connexion. Terminez la connexion, puis réessayez."
       }
+    },
+    "banner": {
+      "title": "{{name}} a besoin de vous sur son ordinateur"
     }
   },
   "trace": {

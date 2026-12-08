@@ -144,3 +144,10 @@ export function buildQuestionTimeline(messages: Message[], questions: Question[]
   while (cursor < ordered.length) output.push(ordered[cursor++]);
   return output;
 }
+
+/** The open takeover request a surface should call out: the newest one the person can still answer. */
+export function pendingTakeover(items: Question[], archived = false) {
+  if (archived) return undefined;
+  for (let i = items.length - 1; i >= 0; i--) if (items[i].question_type === "takeover" && items[i].status === "pending") return items[i];
+  return undefined;
+}

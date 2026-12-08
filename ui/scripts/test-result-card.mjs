@@ -38,7 +38,9 @@ try {
     assert.equal(await tail.locator("dl.result-facts dt").count(), 3);
     assert.equal(await tail.locator(".result-chip").count(), 2);
     assert.ok((await tail.innerText()).includes("1,284"));
-    await tail.getByText("Done", { exact: true }).waitFor();
+    // Done carries no stamp: the answer itself is the finish; the card is named for screen readers only.
+    assert.equal(await tail.locator(".result-head").count(), 0, "no Done badge row");
+    await tail.getByRole("group", { name: "Done" }).waitFor();
     // A chip fills the composer and sends nothing.
     let sent = 0;
     page.on("request", request => { if (request.method() === "POST" && /\/messages$/.test(new URL(request.url()).pathname)) sent++; });
@@ -67,6 +69,17 @@ try {
     const { context, page } = await open({ messages: [msg(1, "user", "Hi"), msg(2, "assistant", "Hello.", { result: { outcome: "done" } })] });
     assert.equal(await page.locator("[data-result-tail]").count(), 0, "nothing to show, nothing drawn");
     results.push("empty result draws nothing");
+    await context.close();
+  }
+  // One key figure: the receipt hugs it (no full-width near-empty card, no Done row).
+  {
+    const { context, page } = await open({ messages: [msg(1, "user", "Find the episode"), msg(2, "assistant", "It is the Egghead arc opener.", { result: { outcome: "done", facts: [{ label: "Episode", value: "1089" }] } })] });
+    const card = page.locator("[data-result-tail] .result-card");
+    await card.waitFor();
+    const { width } = await card.boundingBox();
+    assert.ok(width < 240, `one fact hugs its content (${Math.round(width)}px)`);
+    await shot(page, "result-card-one-fact");
+    results.push("one fact: compact receipt");
     await context.close();
   }
   // A run that stopped on a question: the stamp says so.

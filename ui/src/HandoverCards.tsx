@@ -17,6 +17,7 @@ import { VMOAuthDialog, type VMOAuthSession } from "./VMOAuthDialog";
 import type { Bot } from "./types";
 import "./handover.css";
 import { Note } from "./ds/Notice/Notice";
+import { Banner } from "./ds/Banner/Banner";
 
 const TakeoverDialog = lazy(() => import("./TakeoverDialog").then(module => ({ default: module.TakeoverDialog })));
 
@@ -162,6 +163,31 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
       still={shot.image === "ok" ? shot.url : ""} getFrom={screenRect} ended={!active}
       onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
   </Frame>;
+}
+
+/**
+ * The strong call-out for an open takeover: pinned where the person is looking (the conversation, the Bot computer), so the step
+ * that only they can do is never lost above the fold. Take opens the same control overlay as the card; Cannot answers the card.
+ */
+export function TakeoverBanner({ item, botName, onChanged, className }: { item: Question; botName: string; onChanged: CardProps["onChanged"]; className?: string }) {
+  const { t } = useTranslation("tasks");
+  const { busy, error, send } = useHandoverAnswer(item, onChanged);
+  const [open, setOpen] = useState(false);
+  const host = siteHost(item.source_url);
+  const shot = useHandoverSnapshot(item);
+  return <>
+    <Banner tone="warning" className={`takeover-banner${className ? ` ${className}` : ""}`} title={t("handover.banner.title", { name: botName })}
+      action={<div className="takeover-banner-actions">
+        <Button size="sm" variant="ghost" disabled={busy || open} onClick={() => void send("cannot")}>{t("handover.cannot")}</Button>
+        <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>
+      </div>}
+      more={error ? <Note tone="error" role="alert">{error}</Note> : undefined}>
+      {host ? <><span className="takeover-banner-host">{host}</span><span aria-hidden="true"> · </span></> : null}{item.question}
+    </Banner>
+    {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
+      still={shot.image === "ok" ? shot.url : ""} getFrom={() => null} ended={false}
+      onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
+  </>;
 }
 
 type Phase = "idle" | "starting" | "waiting";
