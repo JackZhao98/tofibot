@@ -1,5 +1,6 @@
-// Projects: group chats under shared instructions and files. One small store the sidebar, the row menu and the
-// project cover read; every mutation refetches the list so they agree.
+// Folders (the API and the code say "project"): sidebar sections any chat can sit in, with optional shared instructions and
+// files for the group chats inside. One small store the sidebar, the row menu and the shared-instructions cover read; every
+// mutation refetches the list so they agree.
 import { useSyncExternalStore } from "react";
 import { request } from "./api";
 import type { Attachment, Conversation } from "./types";
@@ -27,6 +28,11 @@ export const projectOf = (list: Project[], conversationId: string) => list.find(
 export const openProjectId = () => openId;
 export const setOpenProject = (id: string) => { openId = id; emit(); };
 export const newChatProject = () => newChatIn;
+/** The folder whose name is being typed in the sidebar (a new folder starts there). */
+let editingId = "";
+export const editingFolder = () => editingId;
+export const setEditingFolder = (id: string) => { editingId = id; emit(); };
+export const useEditingFolder = () => useSyncExternalStore(subscribe, editingFolder, editingFolder);
 export const setNewChatProject = (id: string) => { newChatIn = id; };
 
 const json = (method: string, body: unknown): RequestInit => ({ method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });

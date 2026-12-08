@@ -72,7 +72,7 @@
 .workspace .sidebar-eyebrow { padding: 14px 10px 6px; }
 .workspace .contact-section > .sidebar-eyebrow:first-child { padding-top: 2px; }
 .workspace .pin-dock > .sidebar-eyebrow { padding-top: 2px; }
-.workspace .pin-frame:not([data-empty]) + .sidebar-eyebrow { padding-top: 16px; }
+.workspace .pin-frame:not([data-empty]) + .sidebar-plain > .sidebar-eyebrow { padding-top: 16px; }
 .workspace .contact-row .contact-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* The footer: the update banner, then Settings and the account as two rows. */
@@ -101,7 +101,7 @@
   .workspace .sidebar-collapsed .sidebar-eyebrow { display: none; }
   .workspace .sidebar-collapsed .contact-section { margin-inline: -10px; padding-inline: 10px; align-items: center; scrollbar-width: none; }
   .workspace .sidebar-collapsed .contact-section::-webkit-scrollbar { display: none; }
-  .workspace .sidebar-collapsed .contact-section > :is(.pin-frame, .sidebar-custom-section) { width: 100%; display: flex; flex-direction: column; align-items: center; }
+  .workspace .sidebar-collapsed .contact-section > :is(.pin-frame, .sidebar-plain) { width: 100%; display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-dock { display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-frame { padding: 0; border-width: 0; margin-inline: 0; }
   .workspace .sidebar-collapsed .pin-frame[data-dnd="row"] { border-width: 2px; }
@@ -161,7 +161,34 @@
 @media (prefers-reduced-motion: reduce) { .pin-frame, .pin-frame-hint { animation: none; transition: none; } }
 }
 
-/* Projects: each project row opens its cover; its chats sit under it, indented one step. */
+/* Folders and Messages: sections on the level of Pinned, under the same small label; rows are not indented. The section box reaches
+   4 px past the rows on each side so the drop highlight frames them without moving them. */
 @layer legacy {
-  .workspace .sidebar-project > :not(.sidebar-project-head) { margin-inline-start: 14px; width: calc(100% - 14px); }
+  .workspace .sidebar-folder, .workspace .sidebar-plain { display: flex; flex-direction: column; margin-inline: -4px; padding: 0 4px 4px; border-radius: var(--radius-md); transition: background-color var(--m-quick) var(--ease-out), box-shadow var(--m-quick) var(--ease-out); }
+  .workspace .sidebar-folder[data-dnd-over], .workspace .sidebar-plain[data-dnd-over] { background: color-mix(in srgb, var(--tomato) 14%, var(--sunk)); box-shadow: inset 0 0 0 2px var(--tomato); }
+  .workspace :is(.sidebar-folder, .sidebar-plain)[data-dnd-over] .sidebar-eyebrow { color: var(--tomato-text); }
+  .workspace .sidebar-folder-head { display: flex; align-items: center; gap: 2px; margin-top: 10px; border-radius: var(--radius-sm); }
+  .workspace .sidebar-folder-head:hover { background: var(--c-srow-hover); }
+  .workspace .sidebar-folder-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 4px 10px; border: 0; background: none; text-align: start; cursor: pointer; border-radius: var(--radius-sm); }
+  .workspace .sidebar-folder-toggle:hover { color: var(--ink-soft); }
+  .workspace .sidebar-folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  .workspace .sidebar-folder-chev { flex: none; opacity: 0; transition: transform var(--m-quick) var(--ease-out), opacity var(--m-quick) var(--ease-out); }
+  .workspace .sidebar-folder-head:is(:hover, :focus-within) .sidebar-folder-chev, .workspace .sidebar-folder[data-folded] .sidebar-folder-chev { opacity: 1; }
+  .workspace .sidebar-folder[data-folded] .sidebar-folder-chev { transform: rotate(-90deg); }
+  .workspace .sidebar-folder-count, .workspace .sidebar-folder-total { margin-inline-start: auto; }
+  .workspace .sidebar-folder-total { font: var(--type-status-regular); letter-spacing: 0; text-transform: none; color: var(--muted); }
+  .workspace .sidebar-folder-more { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-inline-end: 4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-soft); cursor: pointer; opacity: 0; }
+  .workspace .sidebar-folder-more:hover { background: var(--hover); }
+  .workspace .sidebar-folder-head:is(:hover, :focus-within) .sidebar-folder-more { opacity: 1; }
+  @media (hover: none) { .workspace .sidebar-folder-more { opacity: 1; width: 36px; height: 36px; } .workspace .sidebar-folder-toggle { min-height: 40px; } }
+  .workspace .sidebar-folder-rename { flex: 1; min-width: 0; height: 28px; margin: 0 4px; padding: 0 8px; border: var(--border-1) solid var(--edge); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); font: var(--type-row-title); }
+  .workspace .sidebar-folder-empty { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: var(--border-1) dashed var(--line); border-radius: var(--radius-sm); color: var(--muted); font: 12px/1.35 var(--font-body); }
+  @media (prefers-reduced-motion: reduce) { .workspace .sidebar-folder, .workspace .sidebar-plain, .workspace .sidebar-folder-chev { transition: none; } }
+}
+@media (min-width: 768px) {
+  @layer legacy {
+    .workspace .sidebar-collapsed .contact-section > :is(.sidebar-folder, .sidebar-plain) { width: 100%; align-items: center; margin-inline: 0; padding: 0; }
+    .workspace .sidebar-collapsed .sidebar-folder-head, .workspace .sidebar-collapsed .sidebar-folder-empty { display: none; }
+    .workspace .sidebar-collapsed .sidebar-folder { border-top: var(--border-1) solid var(--line); border-radius: 0; padding-top: 6px; margin-top: 6px; }
+  }
 }

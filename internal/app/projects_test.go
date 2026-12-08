@@ -36,8 +36,9 @@ func TestProjects(t *testing.T) {
 		}
 	}
 
-	if _, err := s.SetConversationProject(bot.DMConversationID, p.ID); !errors.Is(err, ErrProjectDMNotAllowed) {
-		t.Fatalf("a DM cannot join a project, got %v", err)
+	// A DM may sit in a folder for order; the checks below prove it still gets no folder instructions or files.
+	if dm, err := s.SetConversationProject(bot.DMConversationID, p.ID); err != nil || dm.ProjectID != p.ID {
+		t.Fatalf("a DM joins a folder: %+v %v", dm, err)
 	}
 	if _, err := s.CreateGroup("solo", []string{bot.ID}); err == nil {
 		t.Fatal("outside a project a group still needs two Bots")
@@ -80,7 +81,7 @@ func TestProjects(t *testing.T) {
 	}
 
 	full, err := s.GetProject(p.ID)
-	if err != nil || len(full.Files) != 1 || len(full.ConversationIDs) != 1 {
+	if err != nil || len(full.Files) != 1 || len(full.ConversationIDs) != 2 {
 		t.Fatalf("project = %+v err=%v", full, err)
 	}
 

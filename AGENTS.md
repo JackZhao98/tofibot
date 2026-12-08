@@ -435,14 +435,22 @@ until the person reorders; after that their order wins, and a conversation the s
 top, newest first. Exports (`portable*`) deliberately carry neither field. In the UI, `sidebarOrder.ts` is the pure ordering, and the sidebar drag is v0.6.2's
 own engine: `sidebarDndEngine.ts`, with `useSidebarDnd.ts` (the hook that survives renders). **The sidebar does not use dnd-kit** (owner, 2026-11-30: an explicit exception to the
 use-a-library rule, after two dnd-kit rounds, V3 PR 5.2 and #240, still felt wrong at pickup and drop); `SortableList.tsx` (dnd-kit) is only for the other sortable lists. Do not swap
-it back. The engine is a lazy chunk fetched in idle time; the rows are the same elements before and after. It works on the DOM: rows carry `data-dnd-id` / `data-dnd-zone` ("list" | "dock"),
+it back. The engine is a lazy chunk fetched in idle time; the rows are the same elements before and after. It works on the DOM: rows carry `data-dnd-id` / `data-dnd-zone` ("list" | "dock" | "folder"),
 the dragged row follows the pointer through one transform per frame, neighbours glide through one transform each, every rect is measured at pickup, and React renders once, on the drop.
 Mouse after 4 px (primary button, not Control), touch after a 380 ms long press (a held finger that moves first is a scroll; a long press released without moving opens the row menu;
-the native context menu and the click that ends a drag are swallowed), Escape cancels, Menu / Shift+F10 open the row menu, Alt+Arrow moves a pinned row. A list row can only be dragged
-into the pinned area (list order is recency); a pinned row dragged below the dock is unpinned. The pinned area is the drop target: `.pin-frame` wraps the pinned group (`.pin-dock`; empty when
-nothing is pinned) as the first block of the list, no sticky or positioned layer over it; a row drag sets `data-dnd` on it (dashed outline and hint, rows move down, the list goes to the
-top), the lifted row cancels that shift in its transform and the rows glide from where they were seen. `settleSidebarDnd` runs in the commit of the drop (layout effect on `signature`): it
+the native context menu and the click that ends a drag are swallowed), Escape cancels, Menu / Shift+F10 open the row menu, Alt+Arrow moves a pinned row. A row can only be dragged
+into the pinned area or into another section (order inside a section is recency); a pinned row dragged below the dock is unpinned, onto a folder it is unpinned and moved in. The pinned area is the drop target: `.pin-frame` wraps the pinned group (`.pin-dock`; empty when
+nothing is pinned) as the first block of the list, no sticky or positioned layer over it; a row drag sets `data-dnd` on it (dashed outline and hint, rows move down; a scrolled list keeps its place, the scroll takes up the frame's height and holding the row at the top edge scrolls
+up to it), the lifted row cancels that shift in its transform and the rows glide from where they were seen. `settleSidebarDnd` runs in the commit of the drop (layout effect on `signature`): it
 clears the transforms, closes the area, measures the final layout and flies the row in from the lifted pose at full size and opacity (a pinned row and a list row are the same size).
+
+Folders (`projects` table, `conversations.project_id`; the UI says folder / 分组, the API and code say project). The sidebar is one level of sections: Pinned, each
+folder (`workspace/SidebarFolder.tsx`), then Messages (`.sidebar-plain`). A section carries `data-dnd-target` ("folder:<id>" | "plain"); the engine measures them at pickup,
+lights the one a drop would move the row into (`data-dnd-over`), opens a folded folder after 600 ms over it (`onSpring`), and commits `move: {id, folder}`. A folder's label only
+folds it (a per-browser set in `tofi:sidebar-folded`; a folded folder still shows the open chat); its ⋯ / right-click menu has new group chat here, rename (in place), shared
+instructions and files (the `project` cover, `ProjectPanel.tsx`) and delete. The row menu has Move to folder ▸ (folders + New folder…; on a phone a second step in the same
+menu) and Remove from folder. Any chat can sit in a folder; folder instructions and files reach group chats only (`conversationProject` and the attachment check filter
+`kind='group'`): a Bot's direct chat is its lifelong thread. The old browser-only "sections" are retired.
 The landing row is opaque until it is in its slot, and the frame stays dashed while it fades: no name is drawn through another. A pickup in a scrolled list shows the top at once with a short fade, no
 glide; the hint fades in after the rows have left its place. The drag's state on a row is attributes (`data-dnd-dragging`, `-live`, `-settling`, `-landing`), not classes, because React writes a row's class whole;
 an order that changes while a row is held goes through `relayout`. `data-dnd-settling` is the glide back of a drag that changed nothing. The dragged and landing element sit on `--z-drag`.

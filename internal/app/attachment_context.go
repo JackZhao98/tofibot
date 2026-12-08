@@ -103,7 +103,7 @@ func (s *Store) attachmentAvailableInConversation(id, conv string) (bool, error)
 	var n int
 	err := s.db.QueryRow(`SELECT COUNT(*) FROM attachments a WHERE a.id=? AND (a.conversation_id=? OR EXISTS(
 	 SELECT 1 FROM attachment_messages am JOIN messages m ON m.id=am.message_id WHERE am.attachment_id=a.id AND m.conversation_id=?) OR EXISTS(
-	 SELECT 1 FROM conversations c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND p.files_conversation_id=a.conversation_id))`, id, conv, conv, conv).Scan(&n)
+	 SELECT 1 FROM conversations c JOIN projects p ON p.id=c.project_id WHERE c.id=? AND c.kind='group' AND p.files_conversation_id=a.conversation_id))`, id, conv, conv, conv).Scan(&n)
 	return n > 0, err
 }
 

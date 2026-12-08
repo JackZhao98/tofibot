@@ -117,7 +117,7 @@ import { Sidebar } from "./Sidebar";
 import { MemoryMarkContext, type MemoryMarkState } from "../chat/MemoryMarker";
 import { focusMemoryOnOpen } from "../memoryFocus";
 import { Button } from "../ds/Button/Button";
-import { openProjectId, refreshProjects, setNewChatProject, setOpenProject, useProjects } from "../projects";
+import { openProjectId, projectApi, refreshProjects, setNewChatProject, setOpenProject, useProjects, type Project } from "../projects";
 
 // The page-wide file drop target loads right after first paint; it is not needed to draw the shell.
 const BotBrowserPanel = lazy(() => import("../BotBrowserPanel").then(m => ({default: m.BotBrowserPanel})));
@@ -144,6 +144,11 @@ function terminalToolRunIDs(messages: Message[], runs: Run[]) {
     const status = runByID.get(id)?.status;
     return status !== undefined && status !== "queued" && status !== "running" && status !== "waiting";
   });
+}
+const FOLDED_KEY = "tofi:sidebar-folded";
+function readFoldedFolders(): ReadonlySet<string> {
+  try { const value: unknown = JSON.parse(localStorage.getItem(FOLDED_KEY) ?? "[]"); return new Set(Array.isArray(value) ? value.filter((id): id is string => typeof id === "string") : []); }
+  catch { return new Set(); }
 }
 function readSidebarLayout(): SidebarLayout {
   try {
@@ -1204,25 +1209,39 @@ export function Workspace() {
   const visibleSidebarConversations = filteredConversations.filter((conversation) => !conversation.archived);
   const pinnedConversations = visibleSidebarConversations.filter((conversation) => conversation.pinned);
   const projects = useProjects();
-  // A project's chats sit under the project, not in the plain list or a custom section.
-  const projectSections = projects.map(project => ({ project, items: visibleSidebarConversations.filter(item => !item.pinned && item.project_id === project.id) }));
-  // A chat counts as a project's only once that project is known here; until then it stays in the plain list.
+  // A folder's chats sit in the folder's section, not in Messages. A chat counts as a folder's only once that folder is known here;
+  // until then it stays in Messages.
+  const folderSections = projects.map(project => ({ project, items: visibleSidebarConversations.filter(item => !item.pinned && item.project_id === project.id) }));
   const knownProjects = new Set(projects.map(project => project.id));
   const inKnownProject = (item: Conversation) => !!item.project_id && knownProjects.has(item.project_id);
-  const customSidebarSections = Object.entries(sidebarLayout.sections).reduce<Record<string, Conversation[]>>((groups, [id, name]) => {
-    const conversation = visibleSidebarConversations.find((item) => item.id === id && !item.pinned && !inKnownProject(item));
-    if (conversation && name.trim()) (groups[name] ??= []).push(conversation);
-    return groups;
-  }, {});
-  const sectionedConversationIds = new Set(Object.values(customSidebarSections).flat().map((conversation) => conversation.id));
-  const defaultSidebarConversations = visibleSidebarConversations.filter((conversation) => !conversation.pinned && !inKnownProject(conversation) && !sectionedConversationIds.has(conversation.id));
-  // Drag, drop and Alt+Arrow move work on the plain list and the pinned tiles.
+  const defaultSidebarConversations = visibleSidebarConversations.filter((conversation) => !conversation.pinned && !inKnownProject(conversation));
+  const [foldedFolders, setFoldedFolders] = useState<ReadonlySet<string>>(readFoldedFolders);
+  const setFolded = (id: string, folded: boolean) => setFoldedFolders(current => {
+    if (current.has(id) === folded) return current;
+    const next = new Set(current);
+    if (folded) next.add(id); else next.delete(id);
+    try { localStorage.setItem(FOLDED_KEY, JSON.stringify([...next])); } catch { /* a local preference */ }
+    return next;
+  });
+  const [folderMenu, setFolderMenu] = useState<{ project: Project; x: number; y: number } | null>(null);
+  /** Move a chat into a folder (or out, with ""): shown at once, put back if the server refuses. */
+  const moveToFolder = (id: string, folder: string) => {
+    const before = conversations.find(item => item.id === id)?.project_id ?? "";
+    snapshotGeneration.current += 1;
+    setConversations(current => current.map(item => item.id === id ? { ...item, project_id: folder } : item));
+    void projectApi.move(id, folder).catch(cause => {
+      snapshotGeneration.current += 1;
+      setConversations(current => current.map(item => item.id === id ? { ...item, project_id: before } : item));
+      setError(errorText(cause));
+    });
+  };
+  // Drag and drop work on every row: pinned tiles reorder, any row can be pinned or moved into a folder or back to Messages.
   const sidebarDndEnabled = !sidebarFolded;
   // Spoken status for moves. Written straight to the live region: a lift must not re-render the whole workspace.
   const sidebarLiveRef = useRef<HTMLDivElement | null>(null);
   const setSidebarAnnouncement = (text: string) => { if (sidebarLiveRef.current) sidebarLiveRef.current.textContent = text; };
-  const sidebarIdsRef = useRef({ pinned: [] as string[], list: [] as string[], unpinned: [] as string[] });
-  sidebarIdsRef.current = { pinned: pinnedConversations.map(item => item.id), list: defaultSidebarConversations.map(item => item.id), unpinned: sortedConversations.filter(item => !item.pinned && !item.archived).map(item => item.id) };
+  const sidebarIdsRef = useRef({ pinned: [] as string[], list: [] as string[], folder: [] as string[], unpinned: [] as string[] });
+  sidebarIdsRef.current = { pinned: pinnedConversations.map(item => item.id), list: defaultSidebarConversations.map(item => item.id), folder: folderSections.flatMap(({ project, items }) => foldedFolders.has(project.id) ? items.filter(item => item.id === activeId) : items).map(item => item.id), unpinned: sortedConversations.filter(item => !item.pinned && !item.archived).map(item => item.id) };
   // Pins used to live in this browser only. Once the list has loaded, hand them to the server (when it holds none) and forget them here.
   useEffect(() => {
     if (!sidebarLayout.pinned.length || !conversations.length) return;
@@ -1241,13 +1260,22 @@ export function Workspace() {
   };
   const announceSidebar = (event: DndAnnounce) => {
     const name = conversations.find(item => item.id === event.id)?.name ?? "";
+    if (event.kind === "folder" || event.kind === "unfolder") {
+      setSidebarAnnouncement(t(event.kind === "folder" ? "folders.moved" : "folders.removed", { name, folder: projects.find(project => project.id === event.folder)?.name ?? "" }));
+      return;
+    }
     const key = event.kind === "lift" ? "sidebar.dnd_lift" : event.kind === "pin" ? "sidebar.dnd_pinned" : event.kind === "unpin" ? "sidebar.dnd_unpinned" : "sidebar.dnd_moved";
     setSidebarAnnouncement(t(key, { name, pos: event.pos, total: event.total }));
   };
   useSidebarDnd({
-    scrollRef: sidebarListRef, enabled: sidebarDndEnabled, signature: `${sidebarIdsRef.current.pinned.join(",")}|${sidebarIdsRef.current.list.join(",")}`, skipFlip: sidebarSkipFlip,
+    scrollRef: sidebarListRef, enabled: sidebarDndEnabled, signature: `${sidebarIdsRef.current.pinned.join(",")}|${sidebarIdsRef.current.list.join(",")}|${folderSections.map(({ project, items }) => `${project.id}${foldedFolders.has(project.id) ? "-" : "+"}${items.map(item => item.id).join(",")}`).join(";")}`, skipFlip: sidebarSkipFlip,
     getIds: () => sidebarIdsRef.current,
-    onCommit: next => commitSidebarLayout(layoutFromDrop(next)),
+    onCommit: next => {
+      const pinnedNow = sidebarIdsRef.current.pinned;
+      if (next.pinned.join(",") !== pinnedNow.join(",") || !next.move) commitSidebarLayout(layoutFromDrop(next));
+      if (next.move) moveToFolder(next.move.id, next.move.folder ?? "");
+    },
+    onSpring: id => setFolded(id, false),
     onMenu: (id, x, y) => { const conversation = conversations.find(item => item.id === id); if (conversation) setSidebarContextMenu({ conversation, x, y }); },
     onAnnounce: announceSidebar,
   });
@@ -2167,8 +2195,7 @@ export function Workspace() {
     setSidebarContextMenu(null);
   }
 
-  // The prompt and the request of the row menu live in its own chunk (SidebarRowMenu.tsx); these only write the state.
-  const setSection = (id: string, name: string) => setSidebarLayout(current => { const sections = { ...current.sections }; if (name) sections[id] = name; else delete sections[id]; return { ...current, sections }; });
+  // The requests of the row menu live in its own chunk (SidebarRowMenu.tsx); these only write the state.
   const markUnread = (id: string, seq: number) => api.markUnread(id, seq).then(() => setConversations(current => current.map(item => item.id === id ? { ...item, read_seq: seq, unread_count: Math.max(1, item.unread_count ?? 0) } : item)));
 
   async function makePrimary(botId: string) {
@@ -2345,7 +2372,8 @@ export function Workspace() {
     const unread = conversation.unread_count ?? 0;
     const indicator = rowIndicator(task, unread, motion === "working");
     const dnd = draggable || pinned;
-    const draw = () => <SidebarRow as="button" data-sidebar-flip={conversation.id} data-dnd-id={dnd ? conversation.id : undefined} data-dnd-zone={dnd ? (pinned ? "dock" : "list") : undefined} aria-keyshortcuts={dnd ? "Alt+ArrowUp Alt+ArrowDown" : undefined} data-hint={sidebarFolded ? conversation.name : undefined}
+    const zone = pinned ? "dock" : inKnownProject(conversation) ? "folder" : "list";
+    const draw = () => <SidebarRow as="button" data-sidebar-flip={conversation.id} data-dnd-id={dnd ? conversation.id : undefined} data-dnd-zone={dnd ? zone : undefined} aria-keyshortcuts={dnd ? "Alt+ArrowUp Alt+ArrowDown" : undefined} data-hint={sidebarFolded ? conversation.name : undefined}
       aria-label={[conversation.name, task ? taskStateLabel(task) : "", indicator === "working" && !task ? t("sidebar.working") : "", conversation.unread_count ? t("sidebar.unread", { count: conversation.unread_count }) : ""].filter(Boolean).join(t("sidebar.label_separator"))}
       className={pinned ? "contact-row pin-tile" : "contact-row conversation-row"} compact={sidebarFolded} active={activeId === conversation.id} unread={unread > 0} data-unread={unread > 0 ? "" : undefined}
       onClick={() => rowCalls.current.focus(conversation.id)}
@@ -2359,7 +2387,7 @@ export function Workspace() {
       {...rowStatus(indicator, unread)} />;
     // A row is drawn again only when something it shows changed (`sig` lists all of it): a drop, a refresh or a message elsewhere
     // does not render sixty rows. Its handlers read the live conversation through `rowCalls`, so the drawn closure may be older.
-    return <MemoRow key={conversation.id} sig={JSON.stringify([conversation.id, conversation.name, conversation.kind, preview, botId, bot?.is_primary, indicator, unread, conversation.unread_count, task ? taskStateLabel(task) : "", activeId === conversation.id, sidebarFolded, dnd, pinned, i18n.language])} draw={draw} />;
+    return <MemoRow key={conversation.id} sig={JSON.stringify([conversation.id, conversation.name, conversation.kind, preview, botId, bot?.is_primary, indicator, unread, conversation.unread_count, task ? taskStateLabel(task) : "", activeId === conversation.id, sidebarFolded, dnd, zone, i18n.language])} draw={draw} />;
   }
 
   function pinTile(conversation: Conversation) { return conversationRow(conversation, true, true); }
@@ -2561,9 +2589,13 @@ export function Workspace() {
       {computerInfo && ((computerInfo.state !== "ready" && computerInfo.state !== "hibernated" && computerInfo.state !== "hibernating") || computerHealthAlert(computerInfo.health)) && !computerShown && <div className="computer-preparing" role="status"><strong>{computerInfo.guest_outdated_required ? t("computer.outdated_required") : computerInfo.error_code === "org_resource_missing" ? t("computer.org_missing") : computerInfo.health?.state === "unresponsive" ? t("computer.health_unresponsive") : computerInfo.health?.state === "restarting" ? t("computer.health_restarting") : computerInfo.state === "starting" ? t("computer.starting") : computerInfo.state === "resuming" ? t("computer.resuming") : computerInfo.state === "error" ? t("computer.failed") : computerInfo.state === "stopped" ? t("computer.stopped") : t("computer.unavailable")}</strong><span>{(computerInfo.state === "starting" || computerInfo.state === "resuming") && computerInfo.phase ? ` · ${computerPhaseKeys[computerInfo.phase] ? t(computerPhaseKeys[computerInfo.phase]) : computerInfo.phase}` : ""}{computerInfo.error && !computerInfo.guest_outdated_required ? ` · ${computerInfo.error}` : ""}</span>{computerInfo.guest_outdated_required ? <Button size="sm" onClick={() => openSettings("computer")}>{t("computer.open_environments")}</Button> : (computerInfo.state === "error" || computerInfo.state === "stopped" || computerInfo.health?.state === "unresponsive") && <Button size="sm" onClick={() => void api.computerRetry().then(() => api.computerInfo()).then(setComputerInfo).catch(cause => setError(errorText(cause)))}>{t("common:action.retry")}</Button>}</div>}
       <div className="native-titlebar" aria-hidden="true" /><ActionHints /><div className={`workspace-grid${sidebarFolded ? " sidebar-collapsed" : ""}${macNarrow ? " mac-narrow" : ""}${contextPanelOpen ? " context-open" : ""}${columnMode && surfaces.sidebar ? " sidebar-open" : ""}${nativePanel.open ? " native-panel-open" : ""}${columnMode && sidebarExpandedShown ? " sidebar-expanded" : ""}${cover ? " cover-open" : ""}`}>
         {macNarrow && narrowSidebarOpen && <div className="sidebar-scrim" aria-hidden="true" onClick={() => setNarrowSidebarOpen(false)} />}
-        <Sidebar CreateMenu={menus?.CreateMenu} mobileList={mobileList} modalPanelOpen={modalPanelOpen} desktopExpanded={desktopExpanded} sidebarFolded={sidebarFolded} t={t} setSidebarFolded={setSidebarFolded} setSearchOpen={setSearchOpen} createMenuRef={createMenuRef} createMenuTriggerRef={createMenuTriggerRef} setCreateMenuOpen={setCreateMenuOpen} createMenuOpen={createMenuOpen} botImportRef={botImportRef} importBotPackage={importBotPackage} showCreateMenu={showCreateMenu} newBotBusy={newBotBusy} createNewBot={createNewBot} openCoverPanel={openCoverPanel} botImportBusy={botImportBusy} newBotError={newBotError} botImportError={botImportError} sidebarListRef={sidebarListRef} pinnedConversations={pinnedConversations} pinTile={pinTile} customSidebarSections={customSidebarSections} projectSections={projectSections} openProject={(id: string) => { setOpenProject(id); openCoverPanel("project"); }} conversationRow={conversationRow} defaultSidebarConversations={defaultSidebarConversations} sidebarDndEnabled={sidebarDndEnabled} sidebarLiveRef={sidebarLiveRef} onboardingState={onboardingState} visibleSidebarConversations={visibleSidebarConversations} bots={bots} conversations={conversations} modelReady={modelReady} setOnboardingForced={setOnboardingForced} linkConnected={linkConnected} setPortabilityBotID={setPortabilityBotID} setPortabilityFile={setPortabilityFile} openSettings={openSettings} setUsageBotId={setUsageBotId} setArtifactsMode={setArtifactsMode} />
+        <Sidebar CreateMenu={menus?.CreateMenu} mobileList={mobileList} modalPanelOpen={modalPanelOpen} desktopExpanded={desktopExpanded} sidebarFolded={sidebarFolded} t={t} setSidebarFolded={setSidebarFolded} setSearchOpen={setSearchOpen} createMenuRef={createMenuRef} createMenuTriggerRef={createMenuTriggerRef} setCreateMenuOpen={setCreateMenuOpen} createMenuOpen={createMenuOpen} botImportRef={botImportRef} importBotPackage={importBotPackage} showCreateMenu={showCreateMenu} newBotBusy={newBotBusy} createNewBot={createNewBot} openCoverPanel={openCoverPanel} botImportBusy={botImportBusy} newBotError={newBotError} botImportError={botImportError} sidebarListRef={sidebarListRef} pinnedConversations={pinnedConversations} pinTile={pinTile} folderSections={folderSections} foldedFolders={foldedFolders} toggleFolder={id => setFolded(id, !foldedFolders.has(id))} openFolderMenu={(project, x, y) => setFolderMenu({ project, x, y })} activeId={activeId} conversationRow={conversationRow} defaultSidebarConversations={defaultSidebarConversations} sidebarDndEnabled={sidebarDndEnabled} sidebarLiveRef={sidebarLiveRef} onboardingState={onboardingState} visibleSidebarConversations={visibleSidebarConversations} bots={bots} conversations={conversations} modelReady={modelReady} setOnboardingForced={setOnboardingForced} linkConnected={linkConnected} setPortabilityBotID={setPortabilityBotID} setPortabilityFile={setPortabilityFile} openSettings={openSettings} setUsageBotId={setUsageBotId} setArtifactsMode={setArtifactsMode} />
         {onboardingState === "sheet" && onboarding && <Suspense fallback={null}><Onboarding initialStep={onboardingForced ?? resumeStep(onboarding, modelReady)} modelConfigured={modelReady} bot={bots.find((item) => !item.archived)} onProgress={saveOnboarding} onModelChanged={refreshConfig} onBot={adoptOnboardingBot} onSkip={() => { saveOnboarding({ skipped: true }); setOnboardingForced(null); }} onFinish={finishOnboarding} /></Suspense>}
-        <SlotView slot={sidebarMenuSlot}>{menu => menus && <menus.default menu={menu} t={t} bot={botByConversationId.get(menu.conversation.id)} a={{ close: () => setSidebarContextMenu(null), togglePinned, sections: sidebarLayout.sections, setSection, markUnread, fail: (cause: unknown) => setError(errorText(cause)), openBotSettings: c => { selectConversation(c.id); setMobileList(false); openCoverPanel("bot-settings"); setSidebarContextMenu(null); }, makePrimary, copyLink: copyConversationLink, archive: setArchived, confirmDelete, moved: updated => { snapshotGeneration.current += 1; setConversations(current => current.map(item => item.id === updated.id ? { ...item, project_id: updated.project_id } : item)); } }} />}</SlotView>
+        <SlotView slot={sidebarMenuSlot}>{menu => menus && <menus.default menu={menu} t={t} bot={botByConversationId.get(menu.conversation.id)} a={{ close: () => setSidebarContextMenu(null), togglePinned, moveToFolder: (c, folder) => { setSidebarContextMenu(null); if (c.pinned && folder) togglePinned(c); moveToFolder(c.id, folder); }, markUnread, fail: (cause: unknown) => setError(errorText(cause)), openBotSettings: c => { selectConversation(c.id); setMobileList(false); openCoverPanel("bot-settings"); setSidebarContextMenu(null); }, makePrimary, copyLink: copyConversationLink, archive: setArchived, confirmDelete }} />}</SlotView>
+        {folderMenu && menus && <menus.FolderMenu target={folderMenu} t={t} a={{ close: () => setFolderMenu(null), fail: (cause: unknown) => setError(errorText(cause)),
+          newChat: () => { setNewChatProject(folderMenu.project.id); openCoverPanel("new-group"); },
+          shared: () => { setOpenProject(folderMenu.project.id); openCoverPanel("project"); },
+          removed: id => { snapshotGeneration.current += 1; setConversations(current => current.map(item => item.project_id === id ? { ...item, project_id: "" } : item)); } }} />}
 
         <MemoryMarkContext.Provider value={memoryMarks}><ChatPane coveredByPage={cover === "project"} runLiveStatus={runLiveStatus} header={atTop => active ? <ChatHeader atTop={atTop} covered={!!cover} botCardOpen={columnWidgets.includes("bot")} openBotCard={openBotCard} cats={{ runs, activities: toolActivities, asked: new Set(questions.items.filter(question => question.status === "pending").map(question => question.run_id)), asleep: botId => active ? conversationMotion(active, botId) === "sleeping" : false }} chatHeaderRef={chatHeaderRef} setMobileList={setMobileList} t={t} active={active} columnMode={columnMode} toggleWidgetId={toggleWidgetId} openCoverPanel={openCoverPanel} botById={botById} computers={computers} artifactsOn={artifactsOn} setArtifactsMode={setArtifactsMode} toggleSidebarId={toggleSidebarId} headerMenuTriggerRef={headerMenuTriggerRef} headerMenuOpen={headerMenuOpen} setHeaderMenuOpen={setHeaderMenuOpen} desktopBot={desktopBot} openTerminalSurface={openTerminalSurface} openSidebarId={openSidebarId} openWidgetId={openWidgetId} openUsageSettings={openUsageSettings} copyConversationLink={copyConversationLink} confirmDelete={confirmDelete} /> : null} mobileList={mobileList} modalPanelOpen={modalPanelOpen} desktopExpanded={desktopExpanded} active={active} routeUnavailable={routeUnavailable} t={t} setMobileList={setMobileList} onboardingState={onboardingState} createNewBot={createNewBot} newBotBusy={newBotBusy} newBotError={newBotError} runs={runs} botById={botById} loadedId={loadedId} loadingMessages={loadingMessages} taskAnnouncements={taskAnnouncements} viewport={viewport} expiryFinishing={expiryFinishing} runStarts={runStarts} activityView={activityView} computerLook={computerLook} messageListRef={messageListRef} onMessageListPointerOver={onMessageListPointerOver} onMessageListPointerLeave={onMessageListPointerLeave} onMessageListFocus={onMessageListFocus} onMessageListBlur={onMessageListBlur} onMessageListKeyDown={onMessageListKeyDown} jumpLatest={jumpLatest} historyError={historyError} loadOlder={loadOlder} loadingOlder={loadingOlder} hasMore={hasMore} questions={questions} mailDrafts={mailDrafts} snapshotError={snapshotError} refreshTaskStatus={refreshTaskStatus} setSnapshotError={setSnapshotError} conversationItems={conversationItems} greeting={greeting} timelineFrom={timelineFrom} taskView={taskView} placementsAt={placementsAt} renderPlacement={renderPlacement} ownedBy={ownedBy} timezone={timezone} refreshConversations={refreshConversations} ownerAnchors={ownerAnchors} runById={runById} toolTimeline={toolTimeline} foldedProgress={foldedProgress} ownedRunIDs={ownedRunIDs} keepActivityRun={keepActivityRun} toolSummaryAnchors={toolSummaryAnchors} terminalToolSummaries={terminalToolSummaries} toolSummaryErrorAnchors={toolSummaryErrorAnchors} toolSummaryState={toolSummaryState} toolSummaryLoadingAnchors={toolSummaryLoadingAnchors} loadedToolActivities={loadedToolActivities} drafts={drafts} messageById={messageById} quoteTimeline={quoteTimeline} quoteIndexById={quoteIndexById} messageRecordIDs={messageRecordIDs} runHasActivity={runHasActivity} runsForMessage={runsForMessage} lastReplySeq={lastReplySeq} knownBotNames={knownBotNames} arrivalIDs={arrivalIDs} streamedIDs={streamedIDs} streamConnected={streamConnected} traceRunFor={traceRunFor} toolDetailState={toolDetailState} activeRunIds={activeRunIds} scheduleOccurrences={scheduleOccurrences} scheduleCardPending={scheduleCardPending} scheduleMetadata={scheduleMetadata} conversations={conversations} bots={bots} canRetrySend={canRetrySend} showActivity={showActivity} revealedRuns={activitySidebarRuns} botNames={botNames} reactionMenu={reactionMenu} placementDraws={placementDraws} placementSig={placementSig} rowHandlers={rowHandlers} draftStream={draftStream} activeBot={activeBot} messages={messages} updateComposerDraft={updateComposerDraft} openSidebarId={openSidebarId} loadToolDetails={loadToolDetails} pendingRuns={pendingRuns} error={error} proxyChallenged={proxyChallenged} openCoverPanel={openCoverPanel} openUsageSettings={openUsageSettings} taskItems={taskItems} openTasks={openTasks} conversationMotion={conversationMotion} toolActivities={toolActivities} runSignals={runSignals} stepRunIds={stepRunIds} setRuns={setRuns} setError={setError} avatarMention={avatarMention} composerDrafts={composerDrafts} send={send} config={config} connectModel={connectModel} composerDraftReady={composerDraftReady} /></MemoryMarkContext.Provider>
 

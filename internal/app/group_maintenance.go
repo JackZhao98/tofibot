@@ -283,8 +283,6 @@ func (s *Server) patchConversation(w http.ResponseWriter, r *http.Request, id st
 		}
 		c, err := s.store.SetConversationProject(id, *in.ProjectID)
 		switch {
-		case errors.Is(err, ErrProjectDMNotAllowed):
-			writeErr(w, http.StatusBadRequest, "project_dm_unsupported", err.Error())
 		case errors.Is(err, ErrProjectNotFound):
 			writeErr(w, http.StatusNotFound, "not_found", "project not found")
 		case err != nil:

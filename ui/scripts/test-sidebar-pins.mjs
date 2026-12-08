@@ -456,6 +456,14 @@ await check("the pinned area is the drop frame: below the search bar, around eve
     await dragTo(page, from, { x: from.x, y: from.y + 8 }, { hold: true, steps: 4 });
     await until(() => dropZoneVisible(page), "the hint inside the frame");
     await sleep(500);
+    // A scrolled list stays where it is when a row is lifted (the target may be a folder further down); the frame is at the top.
+    if (where !== "top") {
+      const held = await page.evaluate(() => { const r = document.querySelector("[data-dnd-dragging]").getBoundingClientRect(); return r.top + r.height / 2; });
+      assert.ok(Math.abs(held - (from.y + 8)) <= 3, `${pins} pins, scrolled ${where}: the lifted row stays under the pointer (${held} vs ${from.y + 8})`);
+      assert.ok(await page.evaluate(() => document.querySelector(".contact-section").scrollTop > 0), `${pins} pins, scrolled ${where}: the list does not jump to the top`);
+      await page.evaluate(() => { document.querySelector(".contact-section").scrollTop = 0; });
+      await sleep(200);
+    }
     const probe = await page.evaluate(() => {
       const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
       const frameEl = document.querySelector(".pin-frame");
@@ -485,7 +493,7 @@ await check("the pinned area is the drop frame: below the search bar, around eve
       return { frame, search, tiles, offenders, topmost, scrollTop: scroller.scrollTop, ghostZ: getComputedStyle(ghost).zIndex, frameZ: getComputedStyle(frameEl).zIndex, hint, hintDisplay: getComputedStyle(document.querySelector(".pin-frame-hint")).display, frameTouches: frame.height };
     });
     const what = `${pins} pins, scrolled ${where}`;
-    assert.equal(probe.scrollTop, 0, `${what}: lifting a row takes the list to the top, where the whole frame is`);
+    assert.equal(probe.scrollTop, 0, `${what}: at the top of the list the whole frame is on screen`);
     assert.ok(probe.frame.top >= probe.search.bottom - 0.5, `${what}: the frame top ${probe.frame.top} is at or below the sidebar header bottom ${probe.search.bottom}`);
     assert.equal(probe.tiles.length, pins, `${what}: every pinned tile is drawn`);
     for (const [i, t] of probe.tiles.entries()) assert.ok(t.left >= probe.frame.left - 0.5 && t.right <= probe.frame.right + 0.5 && t.top >= probe.frame.top - 0.5 && t.bottom <= probe.frame.bottom + 0.5, `${what}: tile ${i} is inside the frame ${JSON.stringify(t)} vs ${JSON.stringify(probe.frame)}`);

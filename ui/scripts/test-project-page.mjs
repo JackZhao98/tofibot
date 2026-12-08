@@ -1,4 +1,5 @@
-// The project page, against a mocked API: it opens in the main area (not a dialog), lists the project's chats newest first,
+// Sidebar folders and the folder's shared-instructions page, against a mocked API. Folders: a section beside Messages that folds,
+// takes chats through the row menu and by drag. The page: it opens in the main area (not a dialog), lists the project's chats newest first,
 // saves the name on Enter, opens a chat, starts a new chat through the New group dialog, and on a phone covers the screen
 // with a back button. Synthetic data only. Screenshots go to PROJECT_PAGE_SHOTS when set.
 // Run: PLAYWRIGHT_MODULE=/path/to/playwright/index.mjs npm run test:project-page
@@ -47,8 +48,8 @@ async function open({ viewport = { width: 1280, height: 820 }, dark = false, emp
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const project = { id: "prj_1", name: "Spring launch", instructions: empty ? "" : "Write for small-business owners. Keep copy under 80 words and prefer plain verbs.", files_conversation_id: "hold_1", created_at: iso(5000), updated_at: iso(20) };
-  const convs = empty ? conversations.filter(c => !c.project_id) : conversations;
-  const patches = [];
+  const convs = structuredClone(empty ? conversations.filter(c => !c.project_id) : conversations);
+  const patches = [], moves = [];
   const full = () => ({ ...project, conversation_ids: convs.filter(c => c.project_id === project.id).map(c => c.id), files: empty ? [] : files });
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -65,6 +66,10 @@ async function open({ viewport = { width: 1280, height: 820 }, dark = false, emp
       return json(full());
     }
     if (path === "/api/conversations") return json({ conversations: convs });
+    if (path.startsWith("/api/conversations/") && request.method() === "PATCH") {
+      const body = request.postDataJSON(); moves.push({ id: path.split("/").pop(), ...body });
+      const c = convs.find(item => item.id === path.split("/").pop()); Object.assign(c, body); return json(c);
+    }
     if (path.endsWith("/messages")) return json({ messages: [], drafts: [], has_more: false, event_cursor: 0 });
     if (path.endsWith("/runs")) return json({ runs: [] });
     if (path.endsWith("/memories")) return json({ memories: [] });
@@ -77,17 +82,68 @@ async function open({ viewport = { width: 1280, height: 820 }, dark = false, emp
     return json({});
   });
   await page.goto(origin + "/b/dm_a");
-  return { page, context, errors, patches };
+  return { page, context, errors, patches, moves };
 }
 
 const shot = async (page, name) => { if (shots) await page.screenshot({ path: join(shots, `${name}.png`) }); };
 const openProject = async page => {
   if ((page.viewportSize()?.width ?? 1280) < 768) { const back = page.locator(".chat-pane .mobile-back, .chat-pane [data-mobile-back]").first(); if (await back.count()) await back.click(); }
-  await page.locator("[data-project-id='prj_1'] .sidebar-project-head").click();
+  await page.locator("[data-dnd-target='folder:prj_1'] .sidebar-folder-more").click();
+  await page.getByRole("menuitem", { name: /Shared instructions and files/ }).click();
   await page.locator(".project-page").waitFor();
   await page.locator(".project-chat").first().or(page.locator(".project-page .tb-empty")).waitFor();
   await page.waitForTimeout(350);
 };
+
+// Folders in the sidebar: one level with Messages, fold on a click, take chats from the row menu and by drag.
+{
+  const { page, context, errors, moves } = await open();
+  const folder = page.locator("[data-dnd-target='folder:prj_1']");
+  const plain = page.locator("[data-dnd-target='plain']");
+  await folder.waitFor();
+  assert.equal(await folder.locator("[data-dnd-id]").count(), 2, "the folder's chats sit in its section, draggable");
+  assert.equal(await plain.locator("[data-dnd-id='pc_new']").count(), 0, "a folder's chat is not in Messages");
+  await shot(page, "folders-desktop");
+  await folder.locator(".sidebar-folder-toggle").click();
+  assert.equal(await folder.locator("[data-dnd-id]").count(), 0, "a folded folder hides its chats");
+  assert.match(await folder.locator(".sidebar-folder-total").innerText(), /2 chats/);
+  await folder.locator(".sidebar-folder-toggle").click();
+  assert.equal(await folder.locator("[data-dnd-id]").count(), 2, "it unfolds again");
+
+  // Right-click a DM → Move to folder ▸ the folder.
+  await plain.locator("[data-dnd-id='dm_b']").click({ button: "right" });
+  await page.getByRole("menuitem", { name: "Move to folder" }).hover();
+  await page.getByRole("menuitemradio", { name: "Spring launch" }).click();
+  await folder.locator("[data-dnd-id='dm_b']").waitFor();
+  assert.deepEqual(moves.at(-1), { id: "dm_b", project_id: "prj_1" }, "a DM moves into the folder");
+  assert.equal(await page.getByText("Copy conversation ID").count(), 0);
+
+  // Drag a row from Messages onto the folder, then one back out to Messages.
+  await page.locator("[role=menu]").waitFor({ state: "detached" }); await page.waitForTimeout(500); // the rows glide to their new places
+  await page.waitForFunction(() => document.querySelector(".contact-section")?.dataset.dndReady === "1" && getComputedStyle(document.body).pointerEvents !== "none");
+  const drag = async (from, to) => {
+    const a = await from.boundingBox(), b = await to.boundingBox();
+    await page.mouse.move(a.x + 40, a.y + a.height / 2); await page.mouse.down();
+    await page.mouse.move(a.x + 40, a.y + a.height / 2 + 10, { steps: 3 });
+    await page.waitForTimeout(400); const c = await to.boundingBox();
+    await page.mouse.move(c.x + 60, c.y + Math.min(30, c.height / 2), { steps: 12 });
+    await page.waitForTimeout(60);
+    if (shots && to === folder) await shot(page, "folders-drag-over");
+    assert.equal(await to.getAttribute("data-dnd-over"), "", "the target section lights up");
+    await page.mouse.up();
+    void b;
+  };
+  await drag(plain.locator("[data-dnd-id='dm_a']"), folder);
+  await folder.locator("[data-dnd-id='dm_a']").waitFor();
+  assert.deepEqual(moves.at(-1), { id: "dm_a", project_id: "prj_1" }, "a drop on the folder moves the chat in");
+  await page.waitForTimeout(700);
+  await drag(folder.locator("[data-dnd-id='pc_old']"), plain);
+  await plain.locator("[data-dnd-id='pc_old']").waitFor();
+  assert.deepEqual(moves.at(-1), { id: "pc_old", project_id: "" }, "a drop on Messages takes it out");
+  await shot(page, "folders-after-moves");
+  assert.deepEqual(errors, []);
+  await context.close();
+}
 
 // Desktop, light: the page sits in the main area, not in a dialog.
 {
@@ -136,7 +192,7 @@ const openProject = async page => {
   await page.locator(".project-start").click();
   await page.locator(".project-page").waitFor({ state: "detached" });
   await page.getByRole("dialog").waitFor();
-  assert.match(await page.getByRole("dialog").innerText(), /New chat in project[\s\S]*Pick 1–8 Bots/, "the dialog speaks of a project chat");
+  assert.match(await page.getByRole("dialog").innerText(), /New chat in folder[\s\S]*Pick 1–8 Bots/, "the dialog speaks of a project chat");
   await page.keyboard.press("Escape");
   await openProject(page);
   await page.keyboard.press("Escape");

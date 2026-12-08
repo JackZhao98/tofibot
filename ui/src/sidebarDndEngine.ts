@@ -14,17 +14,20 @@ import { moveItem } from "./sidebarOrder";
  * A long press released without moving opens the row's context menu, like a native list. Alt+Arrow moves the focused
  * row or tile. A drag that ends where it began changes nothing and the element glides back.
  */
-export type Zone = "dock" | "list";
+export type Zone = "dock" | "list" | "folder";
 export type Where = Record<Zone, string[]>;
-export type DndAnnounce = { kind: "lift" | "move" | "pin" | "unpin"; id: string; pos: number; total: number };
-export type DndCommit = { pinned: string[]; list: string[] };
+export type DndAnnounce = { kind: "lift" | "move" | "pin" | "unpin" | "folder" | "unfolder"; id: string; pos: number; total: number; folder?: string };
+/** `move`: the row changed folder (`folder` null = back to Messages). Rows inside folders follow recency, so a drop there sets only where it belongs. */
+export type DndCommit = { pinned: string[]; list: string[]; move?: { id: string; folder: string | null } };
 
 export type Options = {
   scrollRef: RefObject<HTMLElement | null>;
   enabled: boolean;
   /** Draggable ids as currently displayed: pinned tiles in order, and the reorderable list rows in order. */
-  getIds: () => { pinned: string[]; list: string[] };
+  getIds: () => { pinned: string[]; list: string[]; folder: string[] };
   onCommit: (next: DndCommit) => void;
+  /** A row held over a folded folder for a moment opens it (a spring-loaded folder). */
+  onSpring: (folder: string) => void;
   onMenu: (id: string, x: number, y: number) => void;
   onAnnounce: (event: DndAnnounce) => void;
   /** Set on a drop so the row-move animation of the list does not replay on top of the settle. */
@@ -52,6 +55,9 @@ const SETTLING = "data-dnd-settling";
 const LIVE = "data-dnd-live";
 // The dropped element keeps the drag layer while it flies to its slot, so the rows it passes cannot paint over it.
 const LANDING = "data-dnd-landing";
+// On the section (a folder, or Messages) the held row would move into.
+const OVER = "data-dnd-over";
+const SPRING_MS = 600;
 
 /** What the hook owns across renders and hands to the engine. */
 export type DndContext = { live: MutableRefObject<Options>; pending: MutableRefObject<Pending | null>; settleTimer: MutableRefObject<number | undefined>; relayout: MutableRefObject<(() => void) | null> };
@@ -65,7 +71,9 @@ const sameWhere = (a: Where, b: Where) => a.dock.join("\n") === b.dock.join("\n"
 function flowTops(scroller: HTMLElement, skip: Array<Element | null>, inside: Element | null = null): Tops {
   const box = scroller.getBoundingClientRect();
   const tops: Tops = new Map();
-  for (const child of [...Array.from(scroller.children) as HTMLElement[], ...Array.from(inside?.querySelectorAll<HTMLElement>("[data-dnd-id]") ?? [])]) {
+  // A section (a folder, Messages) is not one block: its label and rows each glide, as they did when they sat in the list itself.
+  const flow = (Array.from(scroller.children) as HTMLElement[]).flatMap(child => child.hasAttribute("data-dnd-target") ? Array.from(child.children) as HTMLElement[] : [child]);
+  for (const child of [...flow, ...Array.from(inside?.querySelectorAll<HTMLElement>("[data-dnd-id]") ?? [])]) {
     if (skip.includes(child)) continue;
     const r = child.getBoundingClientRect();
     // A screen above and below too: a row that the change brings into view glides in with the rest.
@@ -151,6 +159,8 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
   const zone = pane?.querySelector<HTMLElement>("[data-dnd-dropzone]") ?? null;
 
   type Down = { id: string; zone: Zone; x: number; y: number; pointerId: number; type: string; timer?: number; pressed: boolean };
+  /** A section a row can move into: a folder ("folder:<id>") or Messages ("plain"), in scroll-content coordinates. */
+  type Target = { key: string; el: HTMLElement; top: number; bottom: number };
   type Drag = {
     id: string; source: Zone; el: HTMLElement; pointerId: number;
     startX: number; startY: number; startScroll: number; px: number; py: number;
@@ -159,6 +169,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     /** Layout shift the pin zone's opening put under the lifted row: the row's transform takes it back out. */
     shift: number; zoneBottom: number;
     type: string; reduced: boolean;
+    targets: Target[]; home: string; move: string; overEl: HTMLElement | null; spring?: number;
   };
   let down: Down | null = null;
   let drag: Drag | null = null;
@@ -168,8 +179,12 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
   // The click that follows a release belongs to the drag, not to whatever is under the finger afterwards (a menu may have just opened there).
   let swallowUntil = 0;
 
-  const idsOf = (): Where => { const { pinned, list } = live.current.getIds(); return { dock: [...pinned], list: [...list] }; };
-  const zoneOf = (where: Where, id: string): Zone | null => where.dock.includes(id) ? "dock" : where.list.includes(id) ? "list" : null;
+  const idsOf = (): Where => { const { pinned, list, folder } = live.current.getIds(); return { dock: [...pinned], list: [...list], folder: [...folder] }; };
+  const zoneOf = (where: Where, id: string): Zone | null => where.dock.includes(id) ? "dock" : where.list.includes(id) ? "list" : where.folder.includes(id) ? "folder" : null;
+  const measureTargets = (srect: DOMRect, scrollTop: number): Target[] => Array.from(scroller.querySelectorAll<HTMLElement>("[data-dnd-target]")).map(el => {
+    const r = el.getBoundingClientRect();
+    return { key: el.dataset.dndTarget!, el, top: r.top - srect.top + scrollTop, bottom: r.bottom - srect.top + scrollTop };
+  });
 
   function removeListeners() {
     window.removeEventListener("pointermove", onMove);
@@ -240,15 +255,19 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     // once, and the list is taken back to the top so the whole frame is on screen under the search bar (it scrolls with the
     // list, so nothing is ever laid over it). The lifted row cancels the shift with its own transform, the rest glide from
     // where they were seen.
-    const scrolled = source === "list" && scroller!.scrollTop > 0;
-    const seen = source === "list" && zone && !scrolled ? flowTops(scroller!, [el, zone]) : null;
+    // A list that is scrolled stays where it is (the target may be a folder in the middle): the frame opens above, off screen, and the
+    // scroll takes up its height so nothing under the finger moves; holding the row at the top edge scrolls up to it.
+    const row = source !== "dock";
+    const scrolled = row && scroller!.scrollTop > 0;
+    const seen = row && zone && !scrolled ? flowTops(scroller!, [el, zone]) : null;
     const elBefore = el.getBoundingClientRect().top;
-    if (source === "list") { zone?.setAttribute("data-dnd", "row"); if (scroller!.scrollTop) scroller!.scrollTop = 0; }
+    if (row) zone?.setAttribute("data-dnd", "row");
+    if (scrolled) scroller!.scrollTop += el.getBoundingClientRect().top - elBefore;
     const srect = scroller!.getBoundingClientRect();
     const scrollTop = scroller!.scrollTop;
-    const shift = source === "list" && zone ? el.getBoundingClientRect().top - elBefore : 0;
+    const shift = row && zone ? el.getBoundingClientRect().top - elBefore : 0;
     // Bottom edge of the pinned frame in scroll-content coordinates (the list scrolls while the frame stays where it is).
-    const zoneBottom = source === "list" && zone ? zone.getBoundingClientRect().bottom - srect.top + scrollTop : 0;
+    const zoneBottom = row && zone ? zone.getBoundingClientRect().bottom - srect.top + scrollTop : 0;
     const rects = new Map<string, Rect>();
     const els = new Map<string, HTMLElement>();
     scroller!.querySelectorAll<HTMLElement>("[data-dnd-id]").forEach(item => {
@@ -259,12 +278,13 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     const dock = scroller!.querySelector<HTMLElement>("[data-dnd-dock]");
     let dockBox: Rect | null = null;
     if (dock) { const r = dock.getBoundingClientRect(); dockBox = { left: r.left - srect.left, top: r.top - srect.top + scrollTop, width: r.width, height: r.height }; }
+    // Measured before the glides start: a gliding section reads where it was, not where it is.
+    const targets = measureTargets(srect, scrollTop);
     if (seen) glideFrom(seen, reducedMotion());
-    // A jump to the top is another part of the list: rows are shown in their new places at once (a short fade, never blank), not flown over the pinned ones.
-    if (scrolled && !reducedMotion()) flowTops(scroller!, [el]).forEach((_top, child) => child.animate([{ opacity: .35 }, { opacity: 1 }], { duration: MOTION.quick, easing: EASE.out }));
     drag = {
       id: down.id, source, el, pointerId: down.pointerId, startX: down.x, startY: down.y, startScroll: scrollTop,
-      px: down.x, py: down.y, srect, rects, els, orig, hyp: { dock: [...orig.dock], list: [...orig.list] }, key: "",
+      px: down.x, py: down.y, srect, rects, els, orig, hyp: { dock: [...orig.dock], list: [...orig.list], folder: [...orig.folder] }, key: "",
+      targets, home: el.closest<HTMLElement>("[data-dnd-target]")?.dataset.dndTarget ?? "", move: "", overEl: null,
       dockBox, shown: new Map(), offs: new Map([...els].map(([id, item]) => [id, layoutTop(scroller!, item)])), shift, zoneBottom, type: down.type, reduced: reducedMotion(),
     };
     if (down.timer) window.clearTimeout(down.timer);
@@ -292,18 +312,20 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     return { ...last, left: last.left + stepX * extra, top: last.top + stepY * extra };
   }
 
-  function aim(d: Drag, scrollTop: number): { where: Where; over: "pin" | "" } {
+  function aim(d: Drag, scrollTop: number): { where: Where; over: "pin" | ""; move: string } {
     const cx = d.px - d.srect.left;
     const cy = d.py - d.srect.top + scrollTop;
-    const { dock, list } = d.orig;
+    const { dock, list, folder } = d.orig;
     const middle = (id: string) => { const r = d.rects.get(id)!; return r.top + r.height / 2; };
-    if (d.source === "list") {
+    // The section under the pointer, when the row would change section by landing there.
+    const section = () => { const t = d.targets.find(t => cy >= t.top && cy <= t.bottom); return t && t.key !== d.home ? t.key : ""; };
+    if (d.source !== "dock") {
       // Over the pinned frame, which is the first block of the list (or above the list altogether).
       const overDrop = d.py < d.srect.top || cy < d.zoneBottom;
       const overDock = Boolean(d.dockBox && dock.length && cy >= d.dockBox.top && cy <= d.dockBox.top + d.dockBox.height);
-      if (overDrop || overDock) return { where: { dock: [...dock, d.id], list: list.filter(id => id !== d.id) }, over: "pin" };
-      // The list is ordered by recency: a row moves only into the pinned dock, never among other rows.
-      return { where: { dock, list }, over: "" };
+      if (overDrop || overDock) return { where: { dock: [...dock, d.id], list: list.filter(id => id !== d.id), folder: folder.filter(id => id !== d.id) }, over: "pin", move: "" };
+      // Rows are ordered by recency: a row moves only into the pinned dock or another section, never among other rows.
+      return { where: { dock, list, folder }, over: "", move: section() };
     }
     const dockBottom = d.dockBox ? d.dockBox.top + d.dockBox.height : 0;
     if (cy <= dockBottom + 12) {
@@ -313,10 +335,13 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
         const distance = Math.hypot(cx - (r.left + r.width / 2), cy - (r.top + r.height / 2));
         if (distance < bestDistance) { best = index; bestDistance = distance; }
       });
-      return { where: { dock: moveItem(dock, dock.indexOf(d.id), best), list }, over: "" };
+      return { where: { dock: moveItem(dock, dock.indexOf(d.id), best), list, folder }, over: "", move: "" };
     }
+    // A pinned row dropped on a folder leaves the pins and goes into the folder.
+    const into = section();
+    if (into.startsWith("folder:")) return { where: { dock: dock.filter(id => id !== d.id), list, folder }, over: "", move: into };
     const at = list.filter(id => middle(id) < cy).length;
-    return { where: { dock: dock.filter(id => id !== d.id), list: moveItem([...list, d.id], list.length, at) }, over: "" };
+    return { where: { dock: dock.filter(id => id !== d.id), list: moveItem([...list, d.id], list.length, at), folder }, over: "", move: "" };
   }
 
   function update() {
@@ -327,12 +352,17 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     const dx = d.px - d.startX;
     const dy = d.py - d.startY + (scrollTop - d.startScroll) - d.shift;
     d.el.style.transform = `translate3d(${dx}px,${dy}px,0) scale(${LIFT})`;
-    const { where, over } = aim(d, scrollTop);
-    const key = `${where.dock.join(",")}|${where.list.join(",")}`;
+    const { where, over, move } = aim(d, scrollTop);
+    const key = `${where.dock.join(",")}|${where.list.join(",")}|${move}`;
     if (key !== d.key) {
       d.key = key;
       d.hyp = where;
+      d.move = move;
       zone?.setAttribute("data-dnd-over", over);
+      const target = move ? d.targets.find(t => t.key === move)!.el : null;
+      if (target !== d.overEl) { d.overEl?.removeAttribute(OVER); target?.setAttribute(OVER, ""); d.overEl = target; }
+      window.clearTimeout(d.spring);
+      if (target?.hasAttribute("data-folded")) d.spring = window.setTimeout(() => { if (drag === d && d.move === move) live.current.onSpring(move.slice("folder:".length)); }, SPRING_MS);
       for (const [id, el] of d.els) {
         if (id === d.id) continue;
         const zone = zoneOf(d.orig, id)!;
@@ -376,8 +406,8 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     });
     const at = (el: Element) => { const r = el.getBoundingClientRect(); return { left: r.left - d.srect.left, top: r.top - d.srect.top + scroller!.scrollTop, width: r.width, height: r.height }; };
     const dock = scroller!.querySelector("[data-dnd-dock]");
-    const box = zone && d.source === "list" ? at(zone) : null;
-    Object.assign(d, { rects, els, offs, orig, hyp: { dock: [...orig.dock], list: [...orig.list] }, key: "", dockBox: dock ? at(dock) : null, zoneBottom: box ? box.top + box.height : 0 });
+    const box = zone && d.source !== "dock" ? at(zone) : null;
+    Object.assign(d, { rects, els, offs, orig, hyp: { dock: [...orig.dock], list: [...orig.list], folder: [...orig.folder] }, key: "", dockBox: dock ? at(dock) : null, zoneBottom: box ? box.top + box.height : 0, targets: measureTargets(d.srect, scroller!.scrollTop) });
     update();
   }
 
@@ -391,8 +421,10 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     if (!d || !press) return;
     swallowUntil = performance.now() + (press.type === "touch" ? 400 : 60);
     zone?.removeAttribute("data-dnd-over");
+    d.overEl?.removeAttribute(OVER);
+    window.clearTimeout(d.spring);
     const moved = Math.hypot(d.px - d.startX, d.py - d.startY) > 6;
-    const changed = commit && !sameWhere(d.hyp, d.orig);
+    const changed = commit && (!sameWhere(d.hyp, d.orig) || Boolean(d.move));
     if (commit && press.type === "touch" && !moved) {
       // A long press that never moved: show the row's menu instead of leaving it lifted.
       revert(d);
@@ -401,18 +433,26 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     }
     if (!changed) { revert(d); return; }
     const from = d.el.getBoundingClientRect();
-    const target = zoneOf(d.hyp, d.id)!;
+    const folderId = d.move.startsWith("folder:") ? d.move.slice("folder:".length) : null;
+    const target: Zone = d.move ? (folderId ? "folder" : "list") : zoneOf(d.hyp, d.id)!;
     pending.current = { id: d.id, from, source: d.source, target, reduced: d.reduced, tops: flowTops(scroller!, [d.el, zone], zone), background: getComputedStyle(d.el).backgroundColor };
     live.current.skipFlip.current = true;
-    const ids = d.hyp[target];
-    live.current.onAnnounce({ kind: d.source === target ? "move" : target === "dock" ? "pin" : "unpin", id: d.id, pos: ids.indexOf(d.id) + 1, total: ids.length });
-    live.current.onCommit({ pinned: d.hyp.dock, list: d.hyp.list });
+    if (d.move) {
+      const left = d.home.startsWith("folder:") ? d.home.slice("folder:".length) : undefined;
+      live.current.onAnnounce({ kind: folderId ? "folder" : "unfolder", id: d.id, pos: 0, total: 0, folder: folderId ?? left });
+      live.current.onCommit({ pinned: d.hyp.dock, list: d.hyp.list, move: { id: d.id, folder: folderId } });
+    } else {
+      const ids = d.hyp[target];
+      live.current.onAnnounce({ kind: d.source === target ? "move" : target === "dock" ? "pin" : "unpin", id: d.id, pos: ids.indexOf(d.id) + 1, total: ids.length });
+      live.current.onCommit({ pinned: d.hyp.dock, list: d.hyp.list });
+    }
     // If the commit renders nothing new, do not leave the rows displaced.
     settleTimer.current = window.setTimeout(() => { if (pending.current && scroller) settle(scroller); }, 400);
   }
 
   function revert(d: Drag) {
     zone?.removeAttribute("data-dnd-over");
+    d.overEl?.removeAttribute(OVER);
     d.el.setAttribute(SETTLING, "");
     d.els.forEach(el => { el.style.transform = ""; });
     // The pane stays in drag mode for the glide back: the frame keeps its hint so the rows glide to slots that do not move;
@@ -457,7 +497,7 @@ export function mountSidebarDnd(scroller: HTMLElement, ctx: DndContext): () => v
     const zone = el.dataset.dndZone as Zone;
     const step = ({ ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 } as Record<string, number>)[event.key];
     // List rows follow recency; only pinned tiles take a manual order.
-    if (!step || zone === "list") return;
+    if (!step || zone !== "dock") return;
     event.preventDefault();
     const where = idsOf();
     const ids = where[zone];

@@ -24,8 +24,7 @@ const (
 )
 
 var (
-	ErrProjectNotFound     = errors.New("project not found")
-	ErrProjectDMNotAllowed = errors.New("direct chats cannot join a project")
+	ErrProjectNotFound = errors.New("project not found")
 	// ErrProjectHolder refuses deleting a project's files holder through the generic paths; delete the project instead.
 	ErrProjectHolder = errors.New("this conversation holds a project's files; delete the project instead")
 )
@@ -227,14 +226,10 @@ func (s *Store) DeleteProject(id string) (string, error) {
 }
 
 func (s *Store) SetConversationProject(conv, project string) (Conversation, error) {
-	c, err := s.GetConversation(conv)
-	if err != nil {
+	if _, err := s.GetConversation(conv); err != nil {
 		return Conversation{}, err
 	}
 	if project != "" {
-		if c.Kind != "group" {
-			return Conversation{}, ErrProjectDMNotAllowed
-		}
 		if _, err := s.GetProject(project); err != nil {
 			return Conversation{}, err
 		}
@@ -274,10 +269,11 @@ func (s *Store) removeProjectFile(id string) error {
 	return s.deleteUnboundAttachment(id)
 }
 
-// conversationProject is the project a conversation belongs to; ok is false when none.
+// conversationProject is the project whose instructions and files a conversation uses; ok is false when none.
+// A Bot's direct chat may sit in a folder for order only: it is the Bot's lifelong thread, so it never takes a folder's instructions or files.
 func (s *Store) conversationProject(conv string) (Project, bool) {
 	var id string
-	if err := s.db.QueryRow(`SELECT project_id FROM conversations WHERE id=?`, conv).Scan(&id); err != nil || id == "" {
+	if err := s.db.QueryRow(`SELECT project_id FROM conversations WHERE id=? AND kind='group'`, conv).Scan(&id); err != nil || id == "" {
 		return Project{}, false
 	}
 	var p Project
