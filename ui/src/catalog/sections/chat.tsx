@@ -110,7 +110,9 @@ export const edges: CatalogSection = {
   states: [
     { id: "blur", kind: "app", label: "Top and bottom blur on the dot ground", note: "messages scroll under the header and the composer and stay visible, blurred, in both bands", app: { ...DM, longHistory: true } },
     { id: "pill", kind: "app", label: "Jump to latest", app: { ...DM, longHistory: true }, probe: ".jump-latest",
-      drive: async step => { await step.scrollTo(".message-scroll", 0); await step.find(".jump-latest"); } },
+      // A wheel turn first: a scroll set from code alone is not a reader's gesture, so the pane may pin its bottom
+      // again on its next layout and the pill never shows.
+      drive: async step => { await step.until(".jump-latest", async () => { await step.wheel(".message-scroll", -600); await step.scrollTo(".message-scroll", 0); }); } },
   ],
   gaps: ["Reduced transparency fallback: macOS Settings › Accessibility › Display › Reduce transparency."],
 };
