@@ -1272,7 +1272,11 @@ export function Workspace() {
     getIds: () => sidebarIdsRef.current,
     onCommit: next => {
       const pinnedNow = sidebarIdsRef.current.pinned;
-      if (next.pinned.join(",") !== pinnedNow.join(",") || !next.move) commitSidebarLayout(layoutFromDrop(next));
+      // Placed by hand inside its section: that section's rows keep this order until newer activity lifts one of them.
+      if (next.reorder) { commitSidebarLayout({ pinned: pinnedNow, order: next.reorder, placed: true }); return; }
+      // A pinned row dropped into the list is placed where it was dropped.
+      const unpinned = !next.move && pinnedNow.some(id => !next.pinned.includes(id));
+      if (next.pinned.join(",") !== pinnedNow.join(",") || !next.move) commitSidebarLayout({ ...layoutFromDrop(next), placed: unpinned || undefined });
       if (next.move) moveToFolder(next.move.id, next.move.folder ?? "");
     },
     onSpring: id => setFolded(id, false),

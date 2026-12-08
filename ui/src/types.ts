@@ -109,6 +109,8 @@ export interface Conversation {
   pinned?: boolean;
   pin_order?: number;
   sort_order?: number;
+  /** Unix ms of the last hand placement: activity newer than this lifts the row back to the top (0 = never placed). */
+  placed_at?: number;
   unread_count?: number;
   task_state?: {
     status: "executing" | "needs_attention" | "waiting" | "failed" | "completed" | "cancelled" | "finishing" | "expired";

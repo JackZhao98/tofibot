@@ -3,9 +3,9 @@ import type { Conversation } from "./types";
 /**
  * Sidebar ordering.
  *
- * Pinned conversations sit in the tile dock in pin_order, the person's own order. The rest of the list is recency,
- * as in every chat app: a message sent or received moves its conversation to the top. A stored manual sort_order
- * only breaks ties between rows with the same time.
+ * Pinned conversations sit in the tile dock in pin_order, the person's own order. The rest is the person's order too, once
+ * they have dragged a row (sort_order, stamped placed_at): a row with activity newer than its placement goes back on top, by
+ * recency, as in every chat app (owner 2026-12-07). Rows never placed by hand follow recency alone.
  */
 const recency = (conversation: Conversation) => +new Date(conversation.last_message?.created_at ?? conversation.updated_at);
 
@@ -15,10 +15,17 @@ export function pinnedOf(list: Conversation[]): Conversation[] {
 
 export function listOrder(list: Conversation[]): Conversation[] {
   const rest = list.filter(conversation => !conversation.pinned);
-  return rest.sort((a, b) => recency(b) - recency(a) || (a.sort_order || Infinity) - (b.sort_order || Infinity) || a.id.localeCompare(b.id));
+  const lifted = (c: Conversation) => recency(c) > (c.placed_at ?? 0);
+  return rest.sort((a, b) => {
+    const la = lifted(a), lb = lifted(b);
+    if (la !== lb) return la ? -1 : 1;
+    if (la) return recency(b) - recency(a) || a.id.localeCompare(b.id);
+    return (a.sort_order || Infinity) - (b.sort_order || Infinity) || recency(b) - recency(a) || a.id.localeCompare(b.id);
+  });
 }
 
-export type SidebarIds = { pinned: string[]; order: string[] };
+/** `placed`: the order is a hand placement; the server stamps placed_at on every row of `order`. */
+export type SidebarIds = { pinned: string[]; order: string[]; placed?: boolean };
 
 /** Where `moved` lands when it leaves slot `from` for slot `to` (indexes into the array without it, `to` = final index). */
 export function moveItem<T>(items: readonly T[], from: number, to: number): T[] {
@@ -39,7 +46,9 @@ export function fillSlots(full: readonly string[], slotIds: readonly string[], n
 export function applyLayout(list: Conversation[], layout: SidebarIds): Conversation[] {
   const pin = new Map(layout.pinned.map((id, index) => [id, index + 1]));
   const place = new Map(layout.order.map((id, index) => [id, index + 1]));
+  const stamp = Date.now();
   return list.map(conversation => {
+    if (layout.placed && place.has(conversation.id)) return { ...conversation, pinned: false, pin_order: 0, sort_order: place.get(conversation.id)!, placed_at: stamp };
     const pinOrder = pin.get(conversation.id) ?? 0;
     const sortOrder = place.get(conversation.id) ?? conversation.sort_order ?? 0;
     if ((conversation.pin_order ?? 0) === pinOrder && Boolean(conversation.pinned) === pinOrder > 0 && (conversation.sort_order ?? 0) === sortOrder) return conversation;
@@ -52,6 +61,6 @@ export function keepLocalLayout(fresh: Conversation[], local: Conversation[]): C
   const byId = new Map(local.map(conversation => [conversation.id, conversation]));
   return fresh.map(conversation => {
     const mine = byId.get(conversation.id);
-    return mine ? { ...conversation, pinned: mine.pinned, pin_order: mine.pin_order, sort_order: mine.sort_order } : conversation;
+    return mine ? { ...conversation, pinned: mine.pinned, pin_order: mine.pin_order, sort_order: mine.sort_order, placed_at: Math.max(mine.placed_at ?? 0, conversation.placed_at ?? 0) } : conversation;
   });
 }

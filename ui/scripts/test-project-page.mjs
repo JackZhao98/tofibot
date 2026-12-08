@@ -141,6 +141,25 @@ const openProject = async page => {
   await plain.locator("[data-dnd-id='pc_old']").waitFor();
   assert.deepEqual(moves.at(-1), { id: "pc_old", project_id: "" }, "a drop on Messages takes it out");
   await shot(page, "folders-after-moves");
+  // Inside a folder a row is placed by hand: drag the folder's last row above its first.
+  await page.waitForTimeout(700);
+  const orders = [];
+  page.on("request", r => { if (r.url().endsWith("/api/conversations/order") && r.method() === "PUT") orders.push(r.postDataJSON()); });
+  const ids = () => folder.locator("[data-dnd-id]").evaluateAll(els => els.map(el => el.dataset.dndId));
+  const before = await ids();
+  assert.ok(before.length >= 2, `the folder has rows to order: ${before}`);
+  const first = await folder.locator(`[data-dnd-id='${before[0]}']`).boundingBox();
+  const last = await folder.locator(`[data-dnd-id='${before.at(-1)}']`).boundingBox();
+  await page.mouse.move(last.x + 40, last.y + last.height / 2); await page.mouse.down();
+  await page.mouse.move(last.x + 40, last.y + last.height / 2 - 10, { steps: 3 });
+  await page.mouse.move(first.x + 40, first.y + 6, { steps: 12 });
+  assert.equal(await folder.getAttribute("data-dnd-over"), null, "a row inside its own folder does not light the folder");
+  await page.mouse.up();
+  await page.waitForFunction(() => !document.querySelector("[data-dnd-dragging]"));
+  const want = [before.at(-1), ...before.slice(0, -1)];
+  for (let i = 0; i < 40 && !orders.length; i++) await page.waitForTimeout(50);
+  assert.deepEqual(orders.at(-1)?.order, want, "the folder's new order is saved");
+  assert.equal(orders.at(-1)?.placed, true);
   assert.deepEqual(errors, []);
   await context.close();
 }

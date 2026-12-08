@@ -68,12 +68,12 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
   if (process.env.DEBUG_TOUCH || process.env.DEBUG_FRAMES) page.on("console", m => console.log("  [page]", m.text()));
   page.on("pageerror", error => errors.push(error.message));
   // The mock keeps the layout the way the server does: 1-based pin slots and manual order slots.
-  const layout = { pinned: [], sort: new Map() };
+  const layout = { pinned: [], sort: new Map(), placed: new Map() };
   const puts = [];
   const convs = seed ?? baseConvs;
   const listing = () => convs.map(c => {
     const pin = layout.pinned.indexOf(c.id) + 1;
-    return { ...c, pinned: pin > 0, pin_order: pin, sort_order: layout.sort.get(c.id) ?? 0 };
+    return { ...c, pinned: pin > 0, pin_order: pin, sort_order: layout.sort.get(c.id) ?? 0, placed_at: layout.placed.get(c.id) ?? 0 };
   });
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -94,6 +94,7 @@ async function open({ reduced = false, viewport = { width: 1180, height: 820 }, 
       if (new Set(all).size !== all.length || all.some(id => !known.has(id))) return json({ error: { code: "invalid_layout", message: "invalid" } }, 400);
       layout.pinned = [...body.pinned];
       body.order.forEach((id, index) => layout.sort.set(id, index + 1));
+      if (body.placed) { const at = Date.now(); body.order.forEach(id => layout.placed.set(id, at)); }
       return json({ layout: [] });
     }
     if (path === "/api/conversations") return json({ conversations: listing() });
@@ -140,7 +141,15 @@ async function dragTo(page, from, to, { steps = 14, hold = false } = {}) {
 }
 const paneAttr = (page, name) => page.evaluate(attr => document.querySelector("[data-dnd-dropzone]")?.getAttribute(attr), name);
 // The frame around the pinned area is always there once something is pinned; its hint shows only while a row is dragged.
-const dropZoneVisible = page => page.locator(".pin-frame-hint").isVisible();
+// A held row puts the pane in drag mode; nothing about the layout shows it (owner 2026-12-07: the pinned area only frames on hover).
+const dropZoneVisible = page => page.evaluate(() => Boolean(document.querySelector("[data-dnd-dropzone][data-dnd]")));
+/** Where a held row is pinned: over the pinned rows, or the top strip of the list when nothing is pinned yet. */
+const pinPoint = page => page.evaluate(() => {
+  const dock = document.querySelector("[data-dnd-dock]")?.getBoundingClientRect();
+  if (dock && dock.height) return { x: dock.left + dock.width / 2, y: dock.top + dock.height / 2 };
+  const list = document.querySelector(".contact-section").getBoundingClientRect();
+  return { x: list.left + list.width / 2, y: list.top + 8 };
+});
 const live = page => page.locator(".contact-section [role=status]").innerText();
 const settled = async page => { await page.waitForFunction(() => !document.querySelector("[data-dnd-dragging]") && !document.querySelector("[data-dnd-dropzone][data-dnd]"), null, { timeout: 4000 }); await sleep(350); };
 
@@ -296,17 +305,18 @@ const check = async (name, run) => {
   catch (error) { failures.push(name); console.log(`not ok - ${name}\n    ${String(error.message).split("\n").slice(0, 16).join("\n    ")}`); }
 };
 
-await check("dragging a row lifts it, but the list stays in recency order: nothing moves, nothing is saved", async () => {
-  const { page, context, puts, errors } = await open();
+await check("dragging a row lifts it and places it by hand: the rows make room, the order is saved and survives a reload; a new message lifts a row back to the top", async () => {
+  const seed = structuredClone(baseConvs);
+  const { page, context, puts, errors } = await open({ dms: seed });
   assert.deepEqual((await names(page)).slice(0, 4), ["Cat 00", "Cat 01", "Cat 02", "Cat 03"], "starts in recency order");
   const from = await centre(rowFor(page, "Cat 03"));
-  // Lifting a row opens the pin zone above the list, which moves the rows down: aim at where Cat 00 is once the zone is open.
+  const before = await page.evaluate(() => [...document.querySelectorAll(".conversation-row")].slice(0, 4).map(el => Math.round(el.getBoundingClientRect().top)));
   await dragTo(page, from, { x: from.x, y: from.y - 20 }, { hold: true });
-  await until(() => dropZoneVisible(page), "the drop zone");
-  await sleep(300);
+  await until(() => dropZoneVisible(page), "the drag");
+  const after = await page.evaluate(() => [...document.querySelectorAll(".conversation-row")].slice(0, 4).map(el => Math.round(el.getBoundingClientRect().top - new DOMMatrixReadOnly(getComputedStyle(el).transform).m42)));
+  assert.deepEqual(after, before, "a pickup moves no row: the pinned area does not open");
   const top = await centre(rowFor(page, "Cat 00"));
   await page.mouse.move(from.x, top.y - 12, { steps: 10 });
-  // While held: the row is lifted (scale <= 1.02, shadow) and follows the pointer; the other rows keep their slots (rows are ordered by recency, a row only moves into the pinned dock).
   const lift = await page.evaluate(() => {
     const el = document.querySelector("[data-dnd-dragging]");
     const m = new DOMMatrixReadOnly(getComputedStyle(el).transform);
@@ -315,22 +325,26 @@ await check("dragging a row lifts it, but the list stays in recency order: nothi
   assert.equal(lift.label, "Cat 03");
   assert.ok(lift.scale > 1.0 && lift.scale <= 1.0201, `lift scale ${lift.scale}`);
   assert.notEqual(lift.shadow, "none");
+  assert.equal(await paneAttr(page, "data-dnd-over"), "", "the first rows are not the pinned area");
   await sleep(300);
-  const moved = await page.evaluate(() => [...document.querySelectorAll(".conversation-row:not([data-dnd-dragging])")].slice(0, 4).map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
-  assert.ok(moved.every(y => Math.abs(y) < 1.5), `rows do not glide aside for a drag inside the list: ${moved}`);
-  // The held row is over the selected one, which keeps its fill (the rows around a drag do not light up, but it is not emptied either).
-  const under = await page.evaluate(() => { const el = document.querySelector(".conversation-row.is-active"); return { hover: el.matches(":hover"), fill: getComputedStyle(el).backgroundColor }; });
-  if (engine === "chromium") assert.ok(under.hover, "the pointer is over the selected row"); // WebKit may keep the old hover while a button is down
-  assert.ok(!/rgba\(.*, 0\)|transparent/.test(under.fill), `the selected row keeps its fill under a drag (${under.fill})`);
+  const moved = await page.evaluate(() => [...document.querySelectorAll(".conversation-row:not([data-dnd-dragging])")].slice(0, 3).map(el => new DOMMatrixReadOnly(getComputedStyle(el).transform).m42));
+  assert.ok(moved.every(y => y > 20), `the rows above make room: ${moved}`);
   if (shots) await page.screenshot({ path: join(shots, "drag-reorder.png") });
   await page.mouse.up();
   await settled(page);
-  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 00", "Cat 01", "Cat 02", "Cat 03"], "the row went back to its recency slot");
-  await sleep(300);
-  assert.equal(puts.length, 0, "a drop that changes nothing saves nothing");
+  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 03", "Cat 00", "Cat 01", "Cat 02"], "the row stays where it was dropped");
+  await until(() => puts.length === 1, "the layout save");
+  assert.equal(puts[0].placed, true, "a hand placement is stamped");
+  assert.deepEqual(puts[0].order.slice(0, 4), ["dm_03", "dm_00", "dm_01", "dm_02"]);
   await reload(page);
   await page.locator(".conversation-row").first().waitFor();
-  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 00", "Cat 01", "Cat 02", "Cat 03"], "recency order after a reload");
+  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 03", "Cat 00", "Cat 01", "Cat 02"], "the order survives a reload");
+  // A message newer than the placement lifts its chat to the top; the rest keep the hand order.
+  const later = new Date(Date.now() + 60_000).toISOString();
+  Object.assign(seed.find(c => c.id === "dm_02"), { updated_at: later, last_message: { ...seed.find(c => c.id === "dm_02").last_message, created_at: later } });
+  await reload(page);
+  await page.locator(".conversation-row").first().waitFor();
+  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 02", "Cat 03", "Cat 00", "Cat 01"], "a new message lifts Cat 02");
   assert.deepEqual(errors, []);
   await context.close();
 });
@@ -354,7 +368,7 @@ await check("the drop zone exists only while a row is dragged", async () => {
   assert.equal(await paneAttr(page, "data-dnd"), "row");
   await until(() => dropZoneVisible(page), "the drop zone to show");
   if (shots) await page.screenshot({ path: join(shots, "drop-zone-idle.png") });
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 8 });
   await until(async () => (await paneAttr(page, "data-dnd-over")) === "pin", "the zone to highlight");
   if (shots) await page.screenshot({ path: join(shots, "drop-zone-armed.png") });
@@ -374,7 +388,7 @@ await check("dropping on the zone pins: the row joins the pinned group with its 
   await page.mouse.down();
   await page.mouse.move(from.x, from.y - 30, { steps: 5 });
   await until(() => dropZoneVisible(page), "the drop zone");
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 10 });
   await page.mouse.up();
   await settled(page);
@@ -406,7 +420,7 @@ async function pinBy(page, name) {
   await page.mouse.down();
   await page.mouse.move(from.x, from.y - 30, { steps: 4 });
   await until(() => dropZoneVisible(page), "the drop zone");
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 8 });
   if (process.env.DEBUG_PIN) console.log("  [pinBy]", name, JSON.stringify(zone), await paneAttr(page, "data-dnd-over"), await page.evaluate(() => JSON.stringify(document.querySelector(".pin-dropzone").getBoundingClientRect())));
   await page.mouse.up();
@@ -423,7 +437,6 @@ await check("tiles reorder among themselves; dragging a tile back into the list 
   const first = await centre(tileFor(page, "Cat 01"));
   await dragTo(page, last, { x: first.x - 20, y: first.y }, { hold: true });
   assert.equal(await paneAttr(page, "data-dnd"), "tile");
-  assert.equal(await dropZoneVisible(page), false, "the pin zone is for rows, not tiles");
   await page.mouse.up();
   await settled(page);
   assert.deepEqual(await pinnedNames(page), ["Cat 06", "Cat 01", "Cat 04"]);
@@ -436,74 +449,55 @@ await check("tiles reorder among themselves; dragging a tile back into the list 
   await page.mouse.up();
   await settled(page);
   assert.deepEqual(await pinnedNames(page), ["Cat 06", "Cat 04"]);
-  // An unpinned conversation goes back to its recency slot, wherever it was dropped.
-  assert.deepEqual((await names(page)).slice(0, 6), ["Cat 00", "Cat 01", "Cat 02", "Cat 03", "Cat 05", "Cat 07"], "Cat 01 is back at its recency slot");
+  // An unpinned conversation lands where it was dropped, placed by hand.
+  assert.deepEqual((await names(page)).slice(0, 6), ["Cat 00", "Cat 02", "Cat 03", "Cat 01", "Cat 05", "Cat 07"], "Cat 01 lands under Cat 03");
   assert.deepEqual(puts.at(-1).pinned, ["dm_06", "dm_04"]);
+  assert.equal(puts.at(-1).placed, true);
   await context.close();
 });
 
-await check("the pinned area is the drop frame: below the search bar, around every tile, and nothing covers it at any scroll position", async () => {
-  for (const pins of [0, 3]) for (const where of ["top", "middle", "bottom"]) {
+await check("the pinned area frames only while a row is held over it: nothing moves, and nothing covers it", async () => {
+  for (const pins of [0, 3]) for (const where of ["top", "middle"]) {
     const { page, context } = await open();
     for (const name of ["Cat 01", "Cat 04", "Cat 06"].slice(0, pins)) await pinBy(page, name);
-    await page.evaluate(w => { const el = document.querySelector(".contact-section"); el.scrollTop = w === "top" ? 0 : w === "middle" ? (el.scrollHeight - el.clientHeight) / 2 : el.scrollHeight; }, where);
+    await page.evaluate(w => { const el = document.querySelector(".contact-section"); el.scrollTop = w === "top" ? 0 : (el.scrollHeight - el.clientHeight) / 2; }, where);
     await sleep(250);
     const box = await page.locator(".contact-section").boundingBox();
     let pick = null;
-    for (const n of await names(page)) { const b = await rowFor(page, n).boundingBox(); if (b && b.y > box.y + 10 && b.y + b.height < box.y + box.height - 10) { pick = n; break; } }
+    for (const n of await names(page)) { const b = await rowFor(page, n).boundingBox(); if (b && b.y > box.y + 60 && b.y + b.height < box.y + box.height - 60) { pick = n; break; } }
     assert.ok(pick, "a row is on screen");
+    const what = `${pins} pins, scrolled ${where}`;
+    const scrollBefore = await page.evaluate(() => document.querySelector(".contact-section").scrollTop);
+    const tops = held => page.evaluate(h => Object.fromEntries([...document.querySelectorAll("[data-dnd-id]:not([data-dnd-dragging])")].map(el => [el.dataset.dndId, Math.round(el.getBoundingClientRect().top - (h ? new DOMMatrixReadOnly(getComputedStyle(el).transform).m42 : 0))])), held);
+    const rowsBefore = await tops(false);
     const from = await centre(rowFor(page, pick));
     await dragTo(page, from, { x: from.x, y: from.y + 8 }, { hold: true, steps: 4 });
-    await until(() => dropZoneVisible(page), "the hint inside the frame");
-    await sleep(500);
-    // A scrolled list stays where it is when a row is lifted (the target may be a folder further down); the frame is at the top.
-    if (where !== "top") {
-      const held = await page.evaluate(() => { const r = document.querySelector("[data-dnd-dragging]").getBoundingClientRect(); return r.top + r.height / 2; });
-      assert.ok(Math.abs(held - (from.y + 8)) <= 3, `${pins} pins, scrolled ${where}: the lifted row stays under the pointer (${held} vs ${from.y + 8})`);
-      assert.ok(await page.evaluate(() => document.querySelector(".contact-section").scrollTop > 0), `${pins} pins, scrolled ${where}: the list does not jump to the top`);
-      await page.evaluate(() => { document.querySelector(".contact-section").scrollTop = 0; });
-      await sleep(200);
-    }
+    await until(() => dropZoneVisible(page), "the drag");
+    await sleep(300);
+    const rowsHeld = await tops(true);
+    for (const [id, top] of Object.entries(rowsHeld)) assert.ok(Math.abs(top - rowsBefore[id]) <= 1, `${what}: a pickup moves no row (${id} ${rowsBefore[id]} -> ${top})`);
+    assert.equal(await page.evaluate(() => document.querySelector(".contact-section").scrollTop), scrollBefore, `${what}: the list does not scroll on pickup`);
+    assert.equal(await paneAttr(page, "data-dnd-over"), "", `${what}: no frame until the row reaches the top`);
+    if (where !== "top") { await page.mouse.up(); await settled(page); await context.close(); continue; }
+    const frameBefore = await page.evaluate(() => { const r = document.querySelector(".pin-frame").getBoundingClientRect(); return [r.top, r.height]; });
+    const target = await pinPoint(page);
+    await page.mouse.move(target.x, target.y, { steps: 10 });
+    await until(async () => (await paneAttr(page, "data-dnd-over")) === "pin", "the frame");
+    await sleep(250);
     const probe = await page.evaluate(() => {
-      const box = el => { const r = el.getBoundingClientRect(); return { top: r.top, bottom: r.bottom, left: r.left, right: r.right, width: r.width, height: r.height }; };
       const frameEl = document.querySelector(".pin-frame");
-      const frame = box(frameEl);
-      const inside = el => frameEl.contains(el) || el.contains(frameEl);
-      const hit = (a, b) => a.top < b.bottom - 0.5 && a.bottom > b.top + 0.5 && a.left < b.right - 0.5 && a.right > b.left + 0.5;
-      const tiles = [...document.querySelectorAll(".pin-tile")].map(box);
-      const regions = [["frame", frame], ...tiles.map((t, i) => ["tile " + i, t])];
-      const offenders = [];
-      // Anything in the sidebar that is painted over a region: elements inside the frame do not count; nothing outside it may overlap it.
-      for (const el of document.querySelectorAll(".contact-pane *")) {
-        if (inside(el) || el.hasAttribute("data-dnd-dragging") || el.closest("[data-dnd-dragging]")) continue;
-        const cs = getComputedStyle(el);
-        if (cs.display === "none" || cs.visibility === "hidden" || cs.opacity === "0") continue;
-        const r = box(el);
-        if (!r.width || !r.height) continue;
-        for (const [name, region] of regions) if (hit(r, region)) offenders.push(`${el.className || el.tagName} over ${name}`);
-      }
-      // What is actually on top at points of the frame and at each tile's centre (this sees positioned layers and blurs, not only boxes).
-      const topmost = [];
-      const points = [[frame.left + frame.width / 2, frame.top + 6], [frame.left + 6, frame.top + frame.height / 2], [frame.right - 20, frame.bottom - 20], ...tiles.map(t => [t.left + t.width / 2, t.top + t.height / 2])];
-      for (const [x, y] of points) { const hitEl = document.elementFromPoint(x, y); if (!hitEl || !frameEl.contains(hitEl)) topmost.push(`${hitEl?.className || hitEl?.tagName} at ${Math.round(x)},${Math.round(y)}`); }
-      const search = box(document.querySelector(".sidebar-top"));
-      const scroller = document.querySelector(".contact-section");
-      const ghost = document.querySelector("[data-dnd-dragging]");
-      const hint = box(document.querySelector(".pin-frame-hint"));
-      return { frame, search, tiles, offenders, topmost, scrollTop: scroller.scrollTop, ghostZ: getComputedStyle(ghost).zIndex, frameZ: getComputedStyle(frameEl).zIndex, hint, hintDisplay: getComputedStyle(document.querySelector(".pin-frame-hint")).display, frameTouches: frame.height };
+      const r = frameEl.getBoundingClientRect();
+      const hit = document.elementFromPoint(r.left + r.width / 2, r.top + 4);
+      return { top: r.top, height: r.height, border: getComputedStyle(frameEl).borderTopColor, topmost: !hit || frameEl.contains(hit) || hit.closest("[data-dnd-dragging]") !== null, search: document.querySelector(".sidebar-top").getBoundingClientRect().bottom };
     });
-    const what = `${pins} pins, scrolled ${where}`;
-    assert.equal(probe.scrollTop, 0, `${what}: at the top of the list the whole frame is on screen`);
-    assert.ok(probe.frame.top >= probe.search.bottom - 0.5, `${what}: the frame top ${probe.frame.top} is at or below the sidebar header bottom ${probe.search.bottom}`);
-    assert.equal(probe.tiles.length, pins, `${what}: every pinned tile is drawn`);
-    for (const [i, t] of probe.tiles.entries()) assert.ok(t.left >= probe.frame.left - 0.5 && t.right <= probe.frame.right + 0.5 && t.top >= probe.frame.top - 0.5 && t.bottom <= probe.frame.bottom + 0.5, `${what}: tile ${i} is inside the frame ${JSON.stringify(t)} vs ${JSON.stringify(probe.frame)}`);
-    assert.ok(probe.hint.top >= probe.frame.top - 0.5 && probe.hint.bottom <= probe.frame.bottom + 0.5, `${what}: the hint is inside the frame`);
-    if (pins === 0) assert.ok(probe.frame.height >= 100 && probe.frame.height <= 140, `${what}: the empty frame is about one tile row tall (${probe.frame.height})`);
-    assert.deepEqual(probe.offenders, [], `${what}: nothing is laid over the frame or the tiles`);
-    assert.deepEqual(probe.topmost, [], `${what}: the frame and the tiles are topmost`);
-    assert.equal(probe.ghostZ, "110", `${what}: the ghost is on --z-drag`);
-    assert.ok(probe.frameZ === "auto" || Number(probe.frameZ) < 110, `${what}: the frame is under the ghost`);
-    if (shots) await page.screenshot({ path: join(shots, `frame-${pins}-pins-${where}.png`) });
+    const rowsFramed = await tops(true);
+    assert.ok(!/rgba\(.*, 0\)|transparent/.test(probe.border), `${what}: the frame is drawn (${probe.border})`);
+    assert.ok(probe.top >= probe.search - 0.5, `${what}: the frame is below the sidebar header`);
+    assert.ok(probe.topmost, `${what}: nothing covers the frame`);
+    if (pins) assert.deepEqual([probe.top, probe.height], frameBefore, `${what}: framing the pinned rows changes no size`);
+    else assert.ok(probe.height >= 40 && probe.height <= 96, `${what}: the empty strip (${probe.height})`);
+    for (const [id, top] of Object.entries(rowsFramed)) if (!rowsHeld[id] || Math.abs(top - rowsBefore[id]) > 1) assert.fail(`${what}: framing moves no row (${id} ${rowsBefore[id]} -> ${top})`);
+    if (shots) await page.screenshot({ path: join(shots, `frame-${pins}-pins.png`) });
     await page.keyboard.press("Escape");
     await settled(page);
     await context.close();
@@ -526,7 +520,7 @@ await check("a drop lands where it ends: no step between the last animated frame
   await page.mouse.down();
   await page.mouse.move(from.x, from.y - 30, { steps: 4 });
   await until(() => dropZoneVisible(page), "the drop zone");
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 8 });
   await sleep(250);
   frames = assertNoJump(await releaseSampled(page, "dm_03"), "pin");
@@ -586,7 +580,7 @@ await check("a drop does not flash: rows keep their size, opacity and cat, and t
   await page.mouse.down();
   await page.mouse.move(from.x, from.y - 30, { steps: 4 });
   await until(() => dropZoneVisible(page), "the drop zone");
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 8 });
   await sleep(250);
   await watchRows(page); await sleep(80); await page.mouse.up(); await sleep(600);
@@ -637,7 +631,7 @@ await check("a drop lands where it ends while the list is scrolled (reorder, the
   const p2 = await centre(rowFor(page, target));
   await page.mouse.move(p2.x, p2.y); await page.mouse.down(); await page.mouse.move(p2.x, p2.y - 30, { steps: 4 });
   await until(() => dropZoneVisible(page), "zone");
-  const z = await centre(page.locator(".pin-frame"));
+  const z = await pinPoint(page);
   await page.mouse.move(z.x, z.y, { steps: 8 });
   await sleep(250);
   assertNoJump(await releaseSampled(page, "dm_" + target.slice(4)), "scrolled pin", { continuity: false });
@@ -687,7 +681,7 @@ await check("a pickup does not jerk, and rows that stay are not rendered by a dr
   await page.mouse.down();
   await page.mouse.move(row.x, row.y - 30, { steps: 4 });
   await until(() => dropZoneVisible(page), "the drop zone");
-  const zone = await centre(page.locator(".pin-frame"));
+  const zone = await pinPoint(page);
   await page.mouse.move(zone.x, zone.y, { steps: 8 });
   await sleep(250);
   await page.mouse.up();
@@ -880,9 +874,10 @@ await check("announcements: lift, pin and unpin are spoken", async () => {
   await page.mouse.move(from.x, from.y + 10);
   await until(async () => /Picked up Cat 04\. Position 5 of /.test(await live(page)), "pickup announcement");
   await page.mouse.move(from.x, from.y - 140, { steps: 10 });
+  await page.mouse.move(from.x, from.y, { steps: 10 });
   await page.mouse.up();
   await settled(page);
-  assert.equal(puts.length, 0, "a row dropped back in the list changes nothing");
+  assert.equal(puts.length, 0, "a row dropped back on its own slot changes nothing");
   await pinBy(page, "Cat 07");
   await until(async () => /Cat 07 pinned\. Position 1 of 1/.test(await live(page)), "pin announcement");
   assert.equal(puts.length, 1);
@@ -1039,21 +1034,21 @@ for (const _ of engine === "chromium" ? [0] : []) await check("touch: a long pre
   assert.equal(puts.length, 0);
   assert.equal(await page.locator("[data-dnd-dragging]").count(), 0);
   if (process.env.DEBUG_TOUCH) await page.evaluate(() => { window.__ev = []; for (const t of ["pointerdown","pointermove","pointerup","pointercancel","touchmove","contextmenu","click","touchstart","touchend"]) window.addEventListener(t, e => window.__ev.push(t + (e.cancelable === false ? "!" : "")), true); });
-  // Long press, then drag Cat 03 to the top: it lifts, but a row does not take a new place in the list.
+  // Long press, then drag Cat 03 above Cat 00: it lifts and takes that place.
   await page.evaluate(() => document.querySelector(".contact-section").scrollTo(0, 0));
   p = await centre(rowFor(page, "Cat 03"));
   await touch(cdp, "touchStart", p.x, p.y);
   await sleep(520);
   await until(async () => (await page.locator("[data-dnd-dragging]").count()) === 1, "the long press to lift the row");
   await sleep(300);
-  const top = await centre(rowFor(page, "Cat 00")); // the pin zone opened above the list: Cat 00 is lower than before the lift
+  const top = await centre(rowFor(page, "Cat 00"));
   if (shots) await page.screenshot({ path: join(shots, "touch-lifted-390.png") });
   for (let i = 1; i <= 12; i++) { await touch(cdp, "touchMove", p.x, p.y + (top.y - 14 - p.y) * i / 12); await sleep(16); }
   await touch(cdp, "touchEnd");
   if (process.env.DEBUG_TOUCH) console.log((await page.evaluate(() => window.__ev)).join(" "));
   await settled(page);
-  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 00", "Cat 01", "Cat 02", "Cat 03"]);
-  assert.equal(puts.length, 0, "nothing is saved for a drop that changes nothing");
+  assert.deepEqual((await names(page)).slice(0, 4), ["Cat 03", "Cat 00", "Cat 01", "Cat 02"]);
+  assert.equal(puts.length, 1, "the hand placement is saved");
   // The page did not open the chat from the drag.
   assert.ok(await page.locator(".contact-pane.open").count() > 0, "still on the list");
   // A long press released without moving opens the menu rather than leaving the row lifted.
@@ -1066,7 +1061,7 @@ for (const _ of engine === "chromium" ? [0] : []) await check("touch: a long pre
   await until(async () => (await page.locator("[data-dnd-dragging]").count()) === 0, "the lifted row to settle back");
   await sleep(450); // the release's own click is ignored for a moment so it cannot hit the menu that just opened under the finger
   await page.getByRole("menuitem", { name: "Pin", exact: true }).tap();
-  await until(() => puts.length === 1, "pin saved");
+  await until(() => puts.length === 2, "pin saved");
   await page.locator(".pin-tile").first().waitFor();
   await sleep(600);
   if (shots) await page.screenshot({ path: join(shots, "pinned-390.png") });

@@ -104,7 +104,6 @@
   .workspace .sidebar-collapsed .contact-section > :is(.pin-frame, .sidebar-plain) { width: 100%; display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-dock { display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-frame { padding: 0; border-width: 0; margin-inline: 0; }
-  .workspace .sidebar-collapsed .pin-frame[data-dnd="row"] { border-width: 2px; }
   .workspace .sidebar-collapsed .pin-frame:not([data-empty]) { padding-bottom: 6px; margin-bottom: 6px; }
   .workspace .sidebar-collapsed .pin-frame-hint { display: none; }
 
@@ -144,17 +143,16 @@
   .workspace .contact-section :is([data-dnd-live], [data-dnd-id][data-dnd-dragging][data-dnd-settling]) { transition: none; }
 }
 
-/* Drop zone: the pinned area itself. One frame wraps the pinned rows (empty, one row high, when nothing is pinned), first in the
-   list under the search bar. The border is always there (transparent) so opening it moves no row; a dragged row turns it dashed and
-   shows the hint inside it, which pushes the rows below down (the engine glides them). Nothing sits over it: only the dragged row
-   (--z-drag) is above. */
-.pin-frame { border: 2px dashed transparent; border-radius: var(--radius-md); padding: 0; margin-inline: -2px; transition: border-color var(--m-quick) var(--ease-out), background-color var(--m-quick) var(--ease-out); }
+/* Drop zone: the pinned area itself. Picking a row up changes nothing here (owner 2026-12-07): the frame's border is always there,
+   transparent, and only turns on while the held row is over the pinned rows, so no row ever moves. With nothing pinned, the frame
+   shows as a strip laid over the top of the list while the row is held there. */
+.workspace .contact-section { position: relative; }
+.pin-frame { border: 2px solid transparent; border-radius: var(--radius-md); padding: 0; margin-inline: -2px; transition: border-color var(--m-quick) var(--ease-out), background-color var(--m-quick) var(--ease-out); }
 .pin-frame[data-empty] { display: none; }
 .pin-frame-hint { display: none; justify-items: center; gap: 2px; padding: 4px 0 10px; color: var(--muted); }
-.pin-frame[data-dnd="row"] { margin-bottom: 8px; border-color: var(--line); background: var(--sunk); }
-.pin-frame[data-dnd="row"][data-empty] { display: grid; align-content: center; min-height: 112px; }
-.pin-frame[data-dnd="row"] .pin-frame-hint { display: grid; animation: pin-zone-in var(--m-quick) var(--ease-out) var(--m-quick) backwards; } /* after the rows have glided off its place */
 .pin-frame[data-dnd="row"][data-dnd-over="pin"] { border-color: var(--tomato); background: color-mix(in srgb, var(--tomato) 14%, var(--sunk)); }
+.pin-frame[data-dnd="row"][data-dnd-over="pin"][data-empty] { display: grid; align-content: center; position: absolute; inset: 0 0 auto; z-index: var(--z-drag); min-height: 56px; margin: 0; }
+.pin-frame[data-dnd="row"][data-dnd-over="pin"][data-empty] .pin-frame-hint { display: grid; padding: 6px 0; animation: pin-zone-in var(--m-quick) var(--ease-out) backwards; }
 @keyframes pin-zone-in { from { opacity: 0; transform: translateY(-6px); } }
 .pin-frame-hint strong { font: 600 14px/1.3 var(--font-display); color: var(--ink); }
 .pin-frame-hint small { font: 12px/1.35 var(--font-body); }

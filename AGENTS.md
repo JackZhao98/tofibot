@@ -429,19 +429,20 @@ Index: `messages_fts`, a standalone FTS5 table with the `trigram` tokenizer (cas
 # Sidebar order and pins
 
 Two per-account integers on `conversations` (added by `ensureColumn`): `pin_order` (1-based pinned slot, 0 = not pinned) and `sort_order`
-(1-based manual slot, 0 = never placed by hand). `PUT /api/conversations/order {pinned, order}` (`internal/app/sidebar_order.go`) replaces both
-atomically and rejects duplicates, unknown ids, ids in both lists and archived pins; archiving a Bot or group clears its pin. The list is recency
-until the person reorders; after that their order wins, and a conversation the server has not numbered (new since the last reorder) enters at the
-top, newest first. Exports (`portable*`) deliberately carry neither field. In the UI, `sidebarOrder.ts` is the pure ordering, and the sidebar drag is v0.6.2's
+(1-based manual slot, 0 = never placed by hand), plus `placed_at` (Unix ms of the last hand placement). `PUT /api/conversations/order {pinned, order, placed?}` (`internal/app/sidebar_order.go`) replaces both
+atomically and rejects duplicates, unknown ids, ids in both lists and archived pins; archiving a Bot or group clears its pin; `placed: true` stamps
+`placed_at` (server time) on every id of `order`. Each section (Messages, a folder) is recency until the person drags a row in it; then that order wins,
+and a row with activity newer than its `placed_at` goes back on top, newest first (owner 2026-12-07). Exports (`portable*`) deliberately carry neither field. In the UI, `sidebarOrder.ts` is the pure ordering, and the sidebar drag is v0.6.2's
 own engine: `sidebarDndEngine.ts`, with `useSidebarDnd.ts` (the hook that survives renders). **The sidebar does not use dnd-kit** (owner, 2026-11-30: an explicit exception to the
 use-a-library rule, after two dnd-kit rounds, V3 PR 5.2 and #240, still felt wrong at pickup and drop); `SortableList.tsx` (dnd-kit) is only for the other sortable lists. Do not swap
 it back. The engine is a lazy chunk fetched in idle time; the rows are the same elements before and after. It works on the DOM: rows carry `data-dnd-id` / `data-dnd-zone` ("list" | "dock" | "folder"),
 the dragged row follows the pointer through one transform per frame, neighbours glide through one transform each, every rect is measured at pickup, and React renders once, on the drop.
 Mouse after 4 px (primary button, not Control), touch after a 380 ms long press (a held finger that moves first is a scroll; a long press released without moving opens the row menu;
-the native context menu and the click that ends a drag are swallowed), Escape cancels, Menu / Shift+F10 open the row menu, Alt+Arrow moves a pinned row. A row can only be dragged
-into the pinned area or into another section (order inside a section is recency); a pinned row dragged below the dock is unpinned, onto a folder it is unpinned and moved in. The pinned area is the drop target: `.pin-frame` wraps the pinned group (`.pin-dock`; empty when
-nothing is pinned) as the first block of the list, no sticky or positioned layer over it; a row drag sets `data-dnd` on it (dashed outline and hint, rows move down; a scrolled list keeps its place, the scroll takes up the frame's height and holding the row at the top edge scrolls
-up to it), the lifted row cancels that shift in its transform and the rows glide from where they were seen. `settleSidebarDnd` runs in the commit of the drop (layout effect on `signature`): it
+the native context menu and the click that ends a drag are swallowed), Escape cancels, Menu / Shift+F10 open the row menu, Alt+Arrow moves a pinned row. A row is dragged to a new
+place inside its own section (commit `reorder`, saved with `placed`), into the pinned area, or into another section; a pinned row dragged below the dock is unpinned, onto a folder it is unpinned and moved in. The pinned area is the drop target: `.pin-frame` wraps the pinned group (`.pin-dock`; empty when
+nothing is pinned) as the first block of the list, no sticky or positioned layer over it; a row pickup changes no layout (owner 2026-12-07): the frame's
+2 px border is always reserved and only turns on (`data-dnd-over="pin"`) while the held row is over the pinned rows or above the list; with nothing pinned it is a strip laid over the
+top of the list (`PIN_STRIP`). `settleSidebarDnd` runs in the commit of the drop (layout effect on `signature`): it
 clears the transforms, closes the area, measures the final layout and flies the row in from the lifted pose at full size and opacity (a pinned row and a list row are the same size).
 
 Folders (`projects` table, `conversations.project_id`; the UI says folder / 分组, the API and code say project). The sidebar is one level of sections: Pinned, each
