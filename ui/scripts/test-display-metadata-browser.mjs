@@ -22,11 +22,13 @@ try {
     await rows.first().waitFor(); assert.equal(await rows.count(), 3);
     assert.doesNotMatch(await page.locator("#runs").innerText(), /EXECUTION_PROMPT_SENTINEL/);
     assert.match(await page.locator("#runs").innerText(), /标题 once/);
-    assert.match(await page.locator("#runs").innerText(), /说明 once/);
+    // The conversation line shows the title alone; the description opens with the row.
+    if (native) assert.match(await page.locator("#runs").innerText(), /说明 once/);
     await page.screenshot({ path: `${output}/${name}-runs-collapsed.png`, fullPage: true });
     assert.ok(!(await page.locator("#runs [title]").evaluateAll(nodes => nodes.map(node => node.title))).some(value => value.includes("SENTINEL")), "compact tooltip leaked prompt");
     await rows.first().locator(native ? ":scope > details > summary" : ".tb-sched-row").click();
     assert.doesNotMatch(await rows.first().innerText(), /EXECUTION_PROMPT_SENTINEL/, "expanding status details must still keep prompt in management");
+    assert.match(await page.locator("#runs").innerText(), /说明 once/);
     await rows.first().getByText("管理 · 完整执行指令", { exact: true }).click();
     assert.match(await rows.first().innerText(), /EXECUTION_PROMPT_SENTINEL/);
     await page.getByRole("button", { name: "预览", exact: true }).click();

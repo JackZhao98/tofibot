@@ -32,7 +32,7 @@ export interface ScheduledRunProps {
   defaultExpanded?: boolean;
 }
 
-/** A scheduled run in the conversation: the kit ScheduleCard, its rows placed by layout/scheduled-run.css. */
+/** A scheduled run in the conversation: the kit ScheduleCard as one line (time, title, state); the rest opens under it. */
 export function ScheduledRun({ title, description, content, plannedTime, plannedAt, plannedTimeDescription, metadata, metadataDescription, state, statusLabel, statusAt, statusTime, statusTimeDescription, runningSince, resultPublished = false, quiet = false, resultText, resultSources, failureSummary, error, notes, onRetry, defaultExpanded = false }: ScheduledRunProps) {
   const { t, i18n } = useTranslation("schedules");
   const plannedDay = (() => { const d = plannedAt ? new Date(plannedAt) : null; return d && !Number.isNaN(d.getTime()) ? d.toLocaleDateString(i18n.language, { weekday: "short" }) : ""; })();
@@ -68,9 +68,10 @@ export function ScheduledRun({ title, description, content, plannedTime, planned
     }
   }
 
-  const statusText = (tone === "done" || tone === "quiet") && statusTime ? `${statusLabel} · ${statusTime}` : `${statusLabel}${seconds !== undefined ? ` · ${seconds}s` : ""}`;
+  // The row says the state alone; when it finished and the rule in words open under it.
+  const statusText = `${statusLabel}${seconds !== undefined ? ` · ${seconds}s` : ""}`;
   const cardState = failed ? "error" : state === "running" ? "run" : "done";
-  return <ScheduleCard className={`scheduled-run is-${tone}`} state={cardState} statusLabel={statusText} time={plannedTime} day={plannedDay || undefined} title={title} description={description || undefined} meta={metadata} open={defaultExpanded}
+  return <ScheduleCard variant="line" className={`scheduled-run is-${tone}`} state={cardState} statusLabel={statusText} time={plannedTime} day={plannedDay || undefined} title={title} description={description || undefined} meta={(tone === "done" || tone === "quiet") && statusTime ? `${statusLabel} ${statusTime} · ${metadata}` : metadata} open={defaultExpanded}
     error={failed ? <>{failureSummary || t("row.failure.incomplete")}{retryError && <span role="alert"> {retryError}</span>}</> : undefined}
     onRetry={failed && onRetry ? () => void retry() : undefined} retryBusy={retrying} retryLabel={retrying ? t("run.retrying") : t("run.retry")}>
     {hasResult && <section className="scheduled-run-result" aria-label={t("row.result.heading")}>

@@ -11,6 +11,8 @@ try {
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   await page.goto(`${origin}/fixtures/task-retry-feedback.html`);
+  // Retry sits under the card's Details.
+  await page.locator(".task-issue-line").first().click();
   const retry = page.locator("[data-issue-retry]");
   await retry.waitFor();
   assert.equal(await retry.innerText(), "Retry");

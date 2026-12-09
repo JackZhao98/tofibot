@@ -441,6 +441,8 @@ try {
       assert.ok(seen.issue >= 1, "the failed run's issue card is visible");
       assert.equal(seen.rows, 0, "no Activity row beside the cards");
       // The issue card's own "View activity" opens the run's work in the Activity sidebar view (V3 4.3).
+      // The actions sit under Details: open it, then ask for the run record.
+      await page.locator('.task-issue-card[data-issue-kind] .task-issue-line').first().click();
       await page.locator('.task-issue-card[data-issue-kind] button:has-text("查看执行记录")').first().click();
       await page.waitForSelector(".sidebar-pane .is-activity-view .task-step");
       assert.ok(await page.locator(".sidebar-pane .is-activity-view .task-step").count() >= 1, "the failed run's steps are listed");

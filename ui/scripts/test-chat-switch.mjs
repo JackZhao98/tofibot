@@ -376,7 +376,8 @@ await check("scheduled card renders no placeholder before its data arrives", asy
   const final = cards.at(-1).card;
 
   assert.match(final.text, /Synthetic nightly digest/);
-  assert.match(final.text, /18:40/);
+  // The line shows the run's time; the rule in words (18:40 daily) opens under it.
+  assert.match(final.text, /\d{2}:\d{2}/);
   const heights = cards.map(frame => frame.card.height);
   assert.ok(Math.max(...heights) - Math.min(...heights) <= 24, `card height jumped by ${Math.max(...heights) - Math.min(...heights)}px`);
   await context.close();

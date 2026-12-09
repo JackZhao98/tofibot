@@ -32,11 +32,30 @@ export type ScheduleCardProps = {
   /** The retry is in flight: the link is disabled. */
   retryBusy?: boolean;
   className?: string;
+  /** "line": one short row (dot, time, title, state); the description, rule, error and body open under it. For the conversation. */
+  variant?: "page" | "line";
 };
 
 /** A scheduled run, drawn as a page torn from a desk calendar. Say the rule in words. A schedule's tool calls live in the work log, not here. */
-export function ScheduleCard({ state = "done", statusLabel, time, day, title, meta, description, children, open, bodyLabel, error, onRetry, retryLabel, retryBusy, className }: ScheduleCardProps) {
+export function ScheduleCard({ state = "done", statusLabel, time, day, title, meta, description, children, open, bodyLabel, error, onRetry, retryLabel, retryBusy, className, variant = "page" }: ScheduleCardProps) {
   const { t } = useTranslation();
+  if (variant === "line") return <Collapsible.Root asChild defaultOpen={!!open}>
+    <section className={cx("tb-sched-line", `is-${state}`, className)} aria-label={typeof title === "string" ? title : undefined}>
+      <Collapsible.Trigger className="tb-sched-row">
+        <i className="tb-sched-dot" aria-hidden="true" />
+        <span className="tb-sched-time">{time}</span>
+        <span className="tb-sched-title">{title}</span>
+        <span className={cx("tb-sched-st", `is-${state}`)}>{statusLabel}</span>
+        <Icon name="chevron-right" size={14} className="tb-sched-chev" />
+      </Collapsible.Trigger>
+      <Collapsible.Content asChild><div className="tb-fold"><div className="tb-sched-more">
+        {description ? <p className="tb-sched-desc">{description}</p> : null}
+        {meta ? <p className="tb-sched-meta">{meta}</p> : null}
+        {error ? <div className="tb-sched-err"><span>{error}</span>{onRetry ? <button type="button" disabled={retryBusy} onClick={onRetry}>{retryLabel ?? t("ds.schedule.retry")}</button> : null}</div> : null}
+        {children ? <div className="tb-sched-body">{bodyLabel ? <small>{bodyLabel}</small> : null}{children}</div> : null}
+      </div></div></Collapsible.Content>
+    </section>
+  </Collapsible.Root>;
   const status = <span className={cx("tb-sched-st", `is-${state}`)}><i>{state === "error" ? "!" : null}</i>{statusLabel}</span>;
   const row = (chevron: boolean) => <>
     <span className="tb-sched-title">{title}</span>{status}

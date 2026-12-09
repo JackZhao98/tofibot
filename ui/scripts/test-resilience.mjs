@@ -237,6 +237,8 @@ await check("a failed run offers Retry and sends it again", async () => {
   await page.goto(origin + "/");
   await page.locator(".conversation-row").first().waitFor();
   await rowFor(page, "Ledger Cat").click();
+  // Retry sits under the card's Details.
+  await page.locator(".task-issue-line").first().click({ timeout: 8000 });
   const retry = page.locator('[data-issue-retry="true"]');
   await retry.waitFor({ timeout: 8000 });
   await retry.click();
