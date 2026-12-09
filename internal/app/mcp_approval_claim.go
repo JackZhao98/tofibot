@@ -54,10 +54,9 @@ func (s *Server) claimMCPApproval(ctx context.Context, c Conversation, r Run, ca
 	if q.Status == questionPending {
 		return nil, errAutoReviewInvalidated
 	}
-	if q.AnsweredBy == rememberedApprovalActor && !s.rememberedClaimValid(tx, c, r, call, q) {
-		// The grant was revoked, expired or outlived its binding (config, tier,
-		// target) between the decision and this claim. The card goes back to
-		// a person; nothing executes on a withdrawn memory.
+	if q.AnsweredBy == rememberedApprovalActor {
+		// Remembered approvals are retired: a card one answered before the
+		// upgrade goes back to a person; nothing executes on it.
 		if err = withdrawRememberedAnswer(tx, c, q); err != nil {
 			return nil, err
 		}

@@ -280,7 +280,7 @@ export function workspace(options: AppOptions): Synthetic {
       if (what === "runs") return json({ runs: runsFor(id, list, options), has_more: false });
       if (what === "memories") return json({ memories: [] });
       if (what === "tools") return json({ activities: options.timeline && id === "dm_mochi" ? timelineTools(options) : [], summaries: options.runs === "tools" && id === "dm_mochi" ? [{ run_id: "run_dm_mochi_11", bot_id: "bot_mochi", tool_count: 2, completed_count: 2, failed_count: 0, interrupted_count: 0, pending_count: 0, started_at: at(62), updated_at: at(62.2) }] : [], tool_count: 0, has_more: false });
-      if (what === "schedules" || what === "schedule-occurrences" || what === "work-items" || what === "remembered-approvals") return json({ schedules: [], occurrences: [], work_items: [], grants: [] });
+      if (what === "schedules" || what === "schedule-occurrences" || what === "work-items") return json({ schedules: [], occurrences: [], work_items: [], grants: [] });
       if (what === "task-cards") return json({ tasks: options.tasks && id === "grp_launch" ? TASKS : [] });
       if (what === "read") return json({ read_seq: 99 });
       // Edit and regenerate are offered on the newest exchange of a direct chat (contracts/message-revise.md).

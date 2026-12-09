@@ -28,7 +28,6 @@
       "sections": [
         "mode",
         "standing",
-        "remembered",
         "advanced"
       ]
     },
@@ -130,7 +129,7 @@
     "advanced#debug": "advanced#diagnostics",
     "allowances": "permissions",
     "allowances#how": "permissions",
-    "allowances#remembered": "permissions#remembered",
+    "allowances#remembered": "permissions#standing",
     "allowances#reviewer": "permissions#advanced",
     "allowances#standing": "permissions#standing",
     "approvals": "permissions",
@@ -790,20 +789,6 @@
       "link": "/settings/permissions#advanced",
       "manual": "settings/advanced",
       "label_key": "settings:automation.item.mac_folder_review.name",
-      "audit": true
-    },
-    {
-      "key": "automation.remembered_approval_hours",
-      "scope": "account",
-      "kind": "int",
-      "min": 1,
-      "max": 720,
-      "risk": {
-        "self": "confirm"
-      },
-      "link": "/settings/permissions#remembered",
-      "manual": "settings/advanced",
-      "label_key": "settings:automation.item.remembered_approval_hours.name",
       "audit": true
     },
     {

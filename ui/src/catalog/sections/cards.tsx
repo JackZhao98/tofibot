@@ -73,7 +73,6 @@ export const approvals: CatalogSection = {
   states: [
     approval("pending", "Waiting", {}),
     approval("verified", "With server-checked facts", { verified: [{ label: "Server", value: "calendar" }, { label: "Tool", value: "create_event" }], verifiedTitle: "Checked by Tofi", factsCaption: "Written by the Bot" }),
-    approval("remember", "With \"Approve and remember\"", { onRemember: noop, rememberHint: "Later calls to the same address in this chat go ahead without asking." }),
     approval("always", "With \"Always allow\"", { onAlwaysAllow: noop, alwaysAllowHint: "Mochi may use calendar.create_event without asking, also when nobody is watching." }),
     approval("standing-manage", "With \"Always allow\" and the Manage link to the tool's row in Connections", { onAlwaysAllow: noop, alwaysAllowHint: "Always allow lets Mochi use create_event on calendar without asking, also when it works on its own, until you revoke it in Settings.", manage: { label: "Manage create_event on calendar in Settings", onClick: noop } }),
     approval("standing-decided", "Decided by a standing allowance, with Manage to Permissions", { resolution: { label: "Approved by a standing allowance", accepted: true }, manage: { label: "Manage allowances in Settings", onClick: noop } }),
@@ -159,16 +158,15 @@ const LISTING = {
     { id: "sa3", bot_id: "bot_nori", bot_name: "Nori", server: "sheets", tool: "write_row", state: "tool_changed", created_at: at(-5000), use_count: 0 },
     { id: "sa4", bot_id: "bot_mochi", bot_name: "Mochi", server: "mail", tool: "send", state: "tier_changed", created_at: at(-6000), use_count: 1 },
   ],
-  remembered: [{ id: "rm1", conversation_id: "dm_mochi", bot_id: "bot_mochi", bot_name: "Mochi", conversation_name: "Mochi", server: "mail", tool: "send", target_kind: "identifier", target_summary: "launch@example.test", expires_at: at(600), use_count: 2 }],
 };
 
 export const standing: CatalogSection = {
   id: "standing", number: "16", title: "\"Always allow\" (standing allowances)", context: ["settings-page-body"],
   server: isolated({ "/api/standing-allowances": LISTING, "/api/auto-review-settings": { mode: "auto", review_scope: "all_external_tools" } }),
   states: [
-    { id: "permissions-page", kind: "inline", label: "Settings › Permissions: approval mode, Always allowed, Remembered in chats, Advanced", note: "every allowance and the remembered approvals; Revoke on each row", render: () => <PermissionsPage /> },
-    { id: "list", kind: "inline", label: "Permissions list: active and voided grants, remembered approvals", render: () => <StandingAllowances /> },
-    { id: "empty", kind: "overlay", label: "Permissions list, empty", height: 360, server: isolated({ "/api/standing-allowances": { allowances: [], remembered: [] } }), render: () => <StandingAllowances /> },
+    { id: "permissions-page", kind: "inline", label: "Settings › Permissions: approval mode, Always allowed, Advanced", note: "every allowance; Revoke on each row", render: () => <PermissionsPage /> },
+    { id: "list", kind: "inline", label: "Permissions list: active and voided grants", render: () => <StandingAllowances /> },
+    { id: "empty", kind: "overlay", label: "Permissions list, empty", height: 360, server: isolated({ "/api/standing-allowances": { allowances: [] } }), render: () => <StandingAllowances /> },
     { id: "load-error", kind: "overlay", label: "Permissions list, could not load", height: 360, server: (url, init) => url.pathname === "/api/standing-allowances" ? json({ error: { code: "unavailable", message: "Synthetic: the server is busy" } }, 503) : isolated()(url, init), render: () => <StandingAllowances /> },
     card("offer", "Card offering \"Always allow\"", pendingApproval("dm_mochi", { question_id: "q_offer", question: "Create the calendar event?", approval: { action: "Create a calendar event", target: "calendar.create_event", impact: "Adds one event", standing: { server: "calendar", tool: "create_event" } } }), { context: ["catalog-column"] }),
     card("decided", "Card decided by \"Always allow\"", pendingApproval("dm_mochi", { question_id: "q_decided", ...answered(true, STANDING_ALLOWANCE_ACTOR), approval: { action: "Create a calendar event", target: "calendar.create_event", impact: "Adds one event", standing: { server: "calendar", tool: "create_event" } } }), { context: ["catalog-column"] }),

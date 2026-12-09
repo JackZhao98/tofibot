@@ -20,7 +20,6 @@ const loaders = {
   archive: () => import("./ArchivePanel"),
   artifacts: () => import("./ArtifactsPanel"),
   viewOnly: () => import("./ViewOnlyChat"),
-  remembered: () => import("./RememberedApprovals"),
   deleteDialog: () => import("./DeleteConversationDialog"),
   searchPalette: () => import("./SearchPalette"),
   reassignPrimary: () => import("./ReassignPrimaryDialog"),
@@ -96,7 +95,6 @@ export const ArchivePanel = chunk("archive", module => module.ArchivePanel);
 export const ArtifactsPanel = chunk("artifacts", module => module.ArtifactsPanel);
 export const ArtifactsWidget = chunk("artifacts", module => module.ArtifactsWidget);
 export const ViewOnlyChat = chunk("viewOnly", module => module.ViewOnlyChat);
-export const RememberedApprovalsSheet = chunk("remembered", module => module.RememberedApprovalsSheet);
 export const DeleteConversationDialog = chunk("deleteDialog", module => module.DeleteConversationDialog);
 export const SearchPalette = chunk("searchPalette", module => module.SearchPalette);
 export const ReassignPrimaryDialog = chunk("reassignPrimary", module => module.ReassignPrimaryDialog);
@@ -179,7 +177,7 @@ const entryPoints: Array<[selector: string, chunk: PanelChunk]> = [
 const WARM_START_MS = 500;
 const WARM_STEP_MS = 200;
 export function warmPanelsWhenIdle(): () => void {
-  const order: PanelChunk[] = ["settings", "taskActivity", "toolSteps", "desktop", "contextCard", "sidebarShell", "coverShell", "surfaceViews", "botSettings", "artifacts", "work", "memory", "archive", "viewOnly", "remembered", "deleteDialog", "reassignPrimary", "permissionCoach", "updateBanner", "questionCard", "stopMenu", "searchPalette"];
+  const order: PanelChunk[] = ["settings", "taskActivity", "toolSteps", "desktop", "contextCard", "sidebarShell", "coverShell", "surfaceViews", "botSettings", "artifacts", "work", "memory", "archive", "viewOnly", "deleteDialog", "reassignPrimary", "permissionCoach", "updateBanner", "questionCard", "stopMenu", "searchPalette"];
   let timer = window.setTimeout(function step() {
     const next = order.shift();
     if (!next) return;

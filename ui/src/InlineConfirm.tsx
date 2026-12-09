@@ -7,7 +7,7 @@ export interface InlineConfirmProps {
   /** One plain sentence saying what will happen. The reviewer wrote it; it is shown as that reading, not as verified fact. */
   summary: ReactNode;
   onAnswer: (accepted: boolean) => void;
-  busy?: "accept" | "decline" | "cancel" | "remember" | "always";
+  busy?: "accept" | "decline" | "cancel" | "always";
   disabled?: boolean;
   error?: string;
 }

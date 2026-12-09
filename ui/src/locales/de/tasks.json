@@ -297,7 +297,6 @@
         "model": "Das Modell oder sein Denkaufwand ändert sich ab der nächsten Nachricht. Das ändert Kosten und Qualität.",
         "primary": "Dieser Bot übernimmt deine allgemeinen Aufgaben zuerst.",
         "bot_identity": "Name oder Anweisungen eines anderen Bots ändern sich.",
-        "remembered_hours": "Freigaben, die du in einem Chat merkst, gelten unterschiedlich lange.",
         "revert": "Der Wert von vor der früheren Änderung kommt zurück.",
         "change": "Die Einstellung ändert sich.",
         "bot_skills": "Die Skills eines anderen Bots ändern sich.",
@@ -352,11 +351,6 @@
     "submitting": "Wird gesendet…",
     "retry_submit": "Erneut versuchen",
     "submit_answer": "Antwort senden",
-    "remember": {
-      "hint_identifier": "Spätere Aufrufe dieses Tools für {{target}} in diesem Chat laufen ohne Rückfrage. Jederzeit im Konversationsmenü widerrufbar.",
-      "hint_exact": "Spätere Aufrufe dieses Tools mit genau diesen Argumenten in diesem Chat laufen ohne Rückfrage. Jederzeit im Konversationsmenü widerrufbar.",
-      "stale": "Genehmigt, aber nicht gemerkt: Das Tool oder seine Einstellungen haben sich geändert."
-    },
     "always_allow": {
       "hint": "Mit „Immer erlauben“ darf {{bot}} {{tool}} auf {{server}} ohne Rückfrage nutzen, auch wenn der Bot selbstständig arbeitet (zum Beispiel nach Zeitplan, ohne dass jemand dabei ist), bis du die Freigabe in den Einstellungen widerrufst.",
       "stale": "Genehmigt, aber nicht als „Immer erlauben“ gespeichert: Das Tool oder sein Server hat sich geändert."
@@ -581,27 +575,10 @@
     "decline": "Jetzt nicht",
     "payload_label": "Alle Tool-Argumente als Klartext",
     "submitting": "Wird gesendet…",
-    "remember": "Genehmigen und in diesem Chat merken",
     "always_allow": "Immer erlauben",
     "manage": "Verwalten",
     "manage_connection": "{{tool}} auf {{server}} in den Einstellungen verwalten",
     "manage_allowances": "Freigaben in den Einstellungen verwalten"
-  },
-  "remembered": {
-    "title": "Gemerkte Genehmigungen",
-    "lead": "Tool-Aufrufe, die du mit „in diesem Chat merken“ genehmigt hast. Sie gelten nur für diese Konversation, dasselbe Tool und dasselbe Ziel und enden von selbst nach 24 Stunden oder wenn sich das Tool ändert.",
-    "loading": "Wird geladen…",
-    "empty": "In diesem Chat ist nichts gemerkt.",
-    "target_identifier": "Ziel: {{target}}",
-    "target_exact": "Genau die genehmigten Argumente",
-    "expires": "Endet {{time}}",
-    "used_one": "{{count}}-mal verwendet",
-    "used_other": "{{count}}-mal verwendet",
-    "revoke": "Widerrufen",
-    "revoking": "Wird widerrufen…",
-    "revoke_failed": "Widerruf fehlgeschlagen. Erneut versuchen.",
-    "load_failed": "Gemerkte Genehmigungen konnten nicht geladen werden.",
-    "close": "Schließen"
   },
   "reason": {
     "step": {

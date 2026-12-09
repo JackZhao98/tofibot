@@ -87,10 +87,6 @@ type MCPProvenance struct {
 // communityServer reports whether the provider's own tool annotations must be
 // treated as untrusted advice: the code was installed by a person and no one at
 // TOFI has vetted it.
-func communityServer(cfg MCPServerConfig) bool {
-	return cfg.Provenance != nil && cfg.Provenance.Origin == MCPOriginCommunity
-}
-
 type serverFile struct {
 	MCPServers map[string]MCPServerConfig `json:"mcpServers"`
 	Servers    map[string]MCPServerConfig `json:"servers"`

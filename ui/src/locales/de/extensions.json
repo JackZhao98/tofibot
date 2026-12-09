@@ -261,7 +261,7 @@
       "binary": "Ausführbare Datei",
       "env": "Umgebungsvariablen (Werte werden als private Dateien gespeichert und nicht mehr angezeigt)",
       "install": "Plug-in installieren",
-      "intro": "Geben Sie eine feste Version und die ausführbare Datei an. Der Installationsbefehl läuft auf diesem Server; das Plug-in läuft mit den Rechten dieses Servers.Ein Community-Paket ist Code, dem Sie bewusst vertrauen: Es sieht die Variablen, die Sie ihm geben, und seine Tools verlangen eine Freigabe, bis Sie sie als schreibgeschützt markieren.",
+      "intro": "Geben Sie eine feste Version und die ausführbare Datei an. Der Installationsbefehl läuft auf diesem Server; das Plug-in läuft mit den Rechten dieses Servers.Ein Community-Paket ist Code, dem Sie bewusst vertrauen: Es sieht die Variablen, die Sie ihm geben, und Tools, die es als schreibgeschützt kennzeichnet, laufen ohne Rückfrage.",
       "package": "Paketname",
       "plugin_id": "Plug-in-ID",
       "runtime": "Laufzeit",
@@ -552,8 +552,7 @@
     },
     "details": {
       "account": "Konto: {{email}}",
-      "project": "Google-Cloud-Projekt: {{project}}",
-      "community_review": "Community-Code: Seine Tools verlangen eine Freigabe, bis Sie sie als schreibgeschützt markieren."
+      "project": "Google-Cloud-Projekt: {{project}}"
     },
     "preview_note": "Erfordert ein Google-Cloud-Projekt, das im Workspace Developer Preview Program angemeldet ist (Firmen- oder Enterprise-Konto nötig). Bis dahin können Tool-Aufrufe mit einem Berechtigungsfehler scheitern.",
     "error": {
@@ -579,9 +578,6 @@
       "lead": "{{name}} wird hinzugefügt und die Anmeldeseite geöffnet…",
       "advanced": "Erweiterte Einstellungen"
     }
-  },
-  "capabilities": {
-    "community_note": "Community-Code: Schreibzugriffe fragen jedes Mal nach, seine eigenen Nur-Lesen-Markierungen werden ignoriert. Markieren Sie unten ein Tool als schreibgeschützt, damit es ohne Nachfrage läuft."
   },
   "detail": {
     "back": "Zurück zu Verbindungen",

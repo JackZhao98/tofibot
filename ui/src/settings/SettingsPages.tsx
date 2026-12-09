@@ -138,7 +138,7 @@ function ModelsPage({slots}:SettingsPagesProps){
  </div>;
 }
 
-/** Permissions: the approval mode, what is allowed for good, what is remembered; Advanced (a subpage) holds the reviewer and Observe. */
+/** Permissions: the approval mode, what is allowed for good; Advanced (a subpage) holds the reviewer and Observe. */
 const permissionsSubpages={advanced:"advanced"} as const;
 export function PermissionsPage(){
  const {t}=useTranslation("settings");
@@ -146,7 +146,7 @@ export function PermissionsPage(){
  return <>
   <Hidden when={sub!==null}><div className="settings-stack permissions-page">
    <SectionAnchor id="mode"><ApprovalModeSetting/></SectionAnchor>
-   <StandingAllowances rememberedExtra={<AutomationRows groups={["remembered"]}/>}/>
+   <StandingAllowances/>
    <SettingsCard><SettingsRow label={t("permissionsPage.advanced.title")} link={{label:t("permissionsPage.advanced.title"),onOpen:()=>setSub("advanced")}}/></SettingsCard>
   </div></Hidden>
   {sub==="advanced"&&<SettingsSubpage title={t("permissionsPage.advanced.title")} onBack={()=>setSub(null)}><div className="settings-stack permissions-page"><SectionAnchor id="advanced">

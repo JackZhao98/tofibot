@@ -128,7 +128,7 @@ var settingsTabPages = []settingsPage{
 	{"general", "settings:shell.page.general.name", []string{"account", "appearance", "region", "chats"}},
 	{"connections", "settings:shell.page.connections.name", []string{"list", "web"}},
 	{"skills", "settings:shell.page.skills.name", []string{"library"}},
-	{"permissions", "settings:shell.page.permissions.name", []string{"mode", "standing", "remembered", "advanced"}},
+	{"permissions", "settings:shell.page.permissions.name", []string{"mode", "standing", "advanced"}},
 	{"models", "settings:shell.page.models.name", []string{"providers", "defaults", "more"}},
 	{"computer", "settings:shell.page.computer.name", []string{"resources", "environment", "keys"}},
 	{"usage", "settings:shell.page.usage.name", []string{"spend", "usage", "storage"}},
@@ -153,7 +153,7 @@ var settingsLegacyLinks = map[string]string{
 	"allowances":             "permissions",
 	"allowances#how":         "permissions",
 	"allowances#standing":    "permissions#standing",
-	"allowances#remembered":  "permissions#remembered",
+	"allowances#remembered":  "permissions#standing",
 	"allowances#reviewer":    "permissions#advanced",
 	"followups":              "advanced#followups",
 	"tools":                  "connections#web",
@@ -415,7 +415,7 @@ func automationRisk(item automationItem) RiskSpec {
 	}
 	// A shorter list of private origins would keep pictures of pages the person marked private.
 	// A shorter upload retention deletes files the person still has.
-	if item.Key == autoRememberedApprovalHrs || item.Key == autoTracePrivateOrigins || item.Key == autoUploadRetentionDays || item.Kind == autoKindModel {
+	if item.Key == autoTracePrivateOrigins || item.Key == autoUploadRetentionDays || item.Kind == autoKindModel {
 		return riskConfirm
 	}
 	if item.Kind == autoKindReadOnly {
@@ -425,12 +425,12 @@ func automationRisk(item automationItem) RiskSpec {
 }
 
 // automationGroupLinks says where each automation group is shown. Most live in System > Behavior; the groups named for
-// another page ("models", "remembered", ...) sit beside the setting they belong with (settings-simplify section 3).
+// another page ("models", "permissions", ...) sit beside the setting they belong with (settings-simplify section 3).
 var automationGroupLinks = map[string]string{
 	"common": "/settings/advanced#behavior", "groups": "/settings/advanced#groups", "replies": "/settings/advanced#replies",
 	"reviews": "/settings/advanced#reviews", "tasks": "/settings/advanced#tasks", "computer": "/settings/advanced#computer",
 	"defaults": "/settings/models#defaults", "models": "/settings/models#more",
-	"remembered": "/settings/permissions#remembered", "permissions": "/settings/permissions#advanced",
+	"permissions": "/settings/permissions#advanced",
 	"environment": "/settings/computer#environment", "changes": "/settings/advanced#data", "usage": "/settings/usage#spend",
 }
 

@@ -261,7 +261,7 @@
       "binary": "Executable",
       "env": "Environment variables (values are saved as private files and never shown again)",
       "install": "Install plugin",
-      "intro": "Specify a pinned version and executable. The install command runs on this server, and the plugin runs with this server’s permissions. A community package is code you chose to trust: it sees the variables you give it, and its tools ask for approval until you mark them read-only.",
+      "intro": "Specify a pinned version and executable. The install command runs on this server, and the plugin runs with this server’s permissions. A community package is code you chose to trust: it sees the variables you give it, and the tools it marks read-only run without asking.",
       "package": "Package name",
       "plugin_id": "Plugin ID",
       "runtime": "Runtime",
@@ -552,8 +552,7 @@
     },
     "details": {
       "account": "Account: {{email}}",
-      "project": "Google Cloud project: {{project}}",
-      "community_review": "Community code: its tools ask for approval until you mark them read-only."
+      "project": "Google Cloud project: {{project}}"
     },
     "preview_note": "Needs a Google Cloud project enrolled in the Workspace Developer Preview Program, which requires a company or enterprise account. Until then, tool calls can fail with a permission error.",
     "error": {
@@ -579,9 +578,6 @@
       "lead": "Adding {{name}} and opening its sign-in page…",
       "advanced": "Advanced settings"
     }
-  },
-  "capabilities": {
-    "community_note": "Community code: writes ask every time, and its own read-only marks are ignored. Mark a tool read only below to let it run without asking."
   },
   "detail": {
     "back": "Back to Connections",

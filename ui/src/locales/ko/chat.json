@@ -338,7 +338,6 @@
     "computer_on": "Bot 컴퓨터, 켜짐",
     "computer_off": "Bot 컴퓨터, 꺼짐",
     "computer_driving": "Bot 컴퓨터, 켜짐. {{name}}이(가) 작업 중",
-    "remembered_approvals": "이 채팅의 승인",
     "open_artifacts": "산출물 열기",
     "tasks": "작업",
     "group_settings": "그룹 설정",

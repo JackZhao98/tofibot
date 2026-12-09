@@ -406,7 +406,7 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
     headers: server.headers ? Object.keys(server.headers) : undefined, allow: server.tool_allowlist, deny: server.tool_denylist, scopes: server.oauth?.scopes, redirect: server.oauth?.redirect_policy,
     pkg: server.provenance?.origin === "community" && server.provenance.package ? `${server.provenance.package} ${server.provenance.version ?? ""}`.trim() : undefined,
     project: isGog && google?.client.configured ? google.client.project_id || google.client.project_number : undefined,
-    previewNote: Boolean(preset?.googleAPIs), communityNote: server.provenance?.origin === "community",
+    previewNote: Boolean(preset?.googleAPIs),
   };
   const help = (kind === "error" || kind === "api_disabled") && preset?.googleAPIs ? <div className="mcp-service-setup"><Disclosure title={t("google.help")} defaultOpen><GoogleSetupLinks preset={preset} docs /></Disclosure></div> : undefined;
   const leave = () => { onBack(); window.requestAnimationFrame(() => openButton.current?.focus()); };
@@ -416,7 +416,7 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
       {loginNote && <div className="mcp-login-note"><p role="status">{loginNote}</p></div>}
     </ConnectionRowView>
     {selected && detailSlot && createPortal(<Suspense fallback={null}><ConnectionDetailView name={display} mark={isGog ? "Gmail" : display} source={source} serverName={server.name} kind={kind} statusText={statusText} detail={detail} checkedText={checked}
-      error={rowError} note={paused ? t("detail.paused_note") : loginNote || undefined} focusTool={focusTool} bots={connectionBots.value} onBotsAll={() => void connectionBots.setAll()} onBotsChosen={ids => void connectionBots.setChosen(ids)} allowances={allowances.allowances} onRevoke={allowances.revoke} onDropAllowance={allowances.drop} primary={primary} menu={menu} busy={busy} facts={facts} tiers={tiers} onTiers={setTiers} community={server.provenance?.origin === "community"} toolsError={toolsError} advanced={advanced} help={help}
+      error={rowError} note={paused ? t("detail.paused_note") : loginNote || undefined} focusTool={focusTool} bots={connectionBots.value} onBotsAll={() => void connectionBots.setAll()} onBotsChosen={ids => void connectionBots.setChosen(ids)} allowances={allowances.allowances} onRevoke={allowances.revoke} onDropAllowance={allowances.drop} primary={primary} menu={menu} busy={busy} facts={facts} tiers={tiers} onTiers={setTiers} toolsError={toolsError} advanced={advanced} help={help}
       danger={danger} confirm={confirm ? { text: confirmText, submit: confirm === "remove" ? t("mcp.confirm.remove_submit") : t("mcp.confirm.disconnect_submit"), onCancel: () => setConfirm(null), onConfirm: () => void confirmAction() } : null}
       onBack={leave} onRefresh={() => void refreshTools()} refreshing={refreshing} toolsUnavailable={noLiveAccount} /></Suspense>, detailSlot)}
     {dialogSlot && createPortal(<>

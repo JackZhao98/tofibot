@@ -85,8 +85,6 @@
   "settings:automation.item.personal_input_review.what": "Le relecteur vérifie les saisies qu’un Bot envoie à votre propre Mac jumelé avant leur exécution. Choisissez la part qu’il examine.",
   "settings:automation.item.provider_retries.name": "Nouvelles tentatives automatiques",
   "settings:automation.item.provider_retries.what": "Les erreurs passagères du modèle, comme une surcharge ou une connexion coupée, sont retentées ce nombre de fois avant l’échec. 0 désactive les nouvelles tentatives.",
-  "settings:automation.item.remembered_approval_hours.name": "Durée des approbations mémorisées",
-  "settings:automation.item.remembered_approval_hours.what": "Si vous choisissez Mémoriser lors d’une approbation, le même appel est autorisé dans cette discussion pendant cette durée.",
   "settings:automation.item.schedule_receipt_review.name": "Vérifier les exécutions planifiées avant la fin",
   "settings:automation.item.schedule_receipt_review.what": "Une exécution planifiée qui se termine sans compte rendu d’achèvement a une chance de finir le travail avant d’être marquée comme terminée.",
   "settings:automation.item.settings_change_limit.name": "Modifications de réglages par exécution",

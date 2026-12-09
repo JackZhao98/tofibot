@@ -30,15 +30,16 @@ import (
 // next run without a restart.
 
 const (
-	autoConversationModel     = "conversation_model"
-	autoBackgroundModel       = "background_model"
-	autoStructuredOutput      = "structured_output"
-	autoWebSearch             = "web_search"
-	autoGroupExchangeGists    = "group_exchange_gists"
-	autoOwnRepliesVerbatim    = "own_replies_verbatim"
-	autoCompletionReview      = "completion_review"
-	autoAnswerGate            = "answer_gate"
-	autoMCPReview             = "mcp_auto_review"
+	autoConversationModel  = "conversation_model"
+	autoBackgroundModel    = "background_model"
+	autoStructuredOutput   = "structured_output"
+	autoWebSearch          = "web_search"
+	autoGroupExchangeGists = "group_exchange_gists"
+	autoOwnRepliesVerbatim = "own_replies_verbatim"
+	autoCompletionReview   = "completion_review"
+	autoAnswerGate         = "answer_gate"
+	autoMCPReview          = "mcp_auto_review"
+	// autoRememberedApprovalHrs is the retired remembered-approval window; its stored value is deleted.
 	autoRememberedApprovalHrs = "remembered_approval_hours"
 	autoProviderRetries       = "provider_retries"
 	autoScheduleReceiptReview = "schedule_receipt_review"
@@ -128,7 +129,6 @@ var automationItems = []automationItem{
 	{Key: autoMCPReview, Group: "permissions", Kind: autoKindEnum, Default: "off", Options: []string{"off", "shadow", "auto"}},
 	{Key: autoPersonalInputReview, Group: "permissions", Kind: autoKindEnum, Default: personalReviewCommands, Options: []string{personalReviewDeclared, personalReviewCommands, personalReviewAll}},
 	{Key: autoMacFolderReview, Group: "permissions", Kind: autoKindEnum, Default: macFolderReviewCommands, Options: []string{macFolderReviewCommands, macFolderReviewChanges}},
-	{Key: autoRememberedApprovalHrs, Group: "remembered", Kind: autoKindInt, Default: strconv.Itoa(int(rememberedApprovalValidity / time.Hour)), Min: 1, Max: 720, Unit: "hours"},
 	{Key: autoProviderRetries, Group: "common", Kind: autoKindInt, Default: strconv.Itoa(defaultProviderRetries), Min: 0, Max: 10, Env: "TOFI_PROVIDER_RETRIES"},
 	{Key: autoScheduleReceiptReview, Group: "reviews", Kind: autoKindBool, Default: "true"},
 	{Key: autoDesktopIdle, Group: "environment", Kind: autoKindReadOnly, Unit: "seconds"},
@@ -188,7 +188,10 @@ updated_at TEXT NOT NULL)`)
 	if _, err = db.Exec(`INSERT OR IGNORE INTO automation_settings(key,value,updated_at) SELECT ?,value,updated_at FROM automation_settings WHERE key=?`, autoTaskTreeIdleLimit, autoTaskTreeOldLimit); err != nil {
 		return err
 	}
-	_, err = db.Exec(`DELETE FROM automation_settings WHERE key=?`, autoTaskTreeOldLimit)
+	if _, err = db.Exec(`DELETE FROM automation_settings WHERE key=?`, autoTaskTreeOldLimit); err != nil {
+		return err
+	}
+	_, err = db.Exec(`DELETE FROM automation_settings WHERE key=?`, autoRememberedApprovalHrs)
 	return err
 }
 
@@ -416,9 +419,6 @@ func (s *Server) scheduleReceiptReviewEnabled() bool {
 	return s.autoBool(autoScheduleReceiptReview)
 }
 func (s *Server) providerRetries() int { return s.autoInt(autoProviderRetries) }
-func (s *Server) rememberedApprovalWindow() time.Duration {
-	return time.Duration(s.autoInt(autoRememberedApprovalHrs)) * time.Hour
-}
 
 // backgroundDefaultModel is what background work runs on when no background
 // model is chosen: Haiku beside an Anthropic conversation default, Luna beside a

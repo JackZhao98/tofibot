@@ -193,7 +193,7 @@ for (const spec of MENUS) {
 // A mouse click on a More-menu item that opens a cover or sheet (a modal Dialog) must leave it open: the menu is still mounted
 // when the modal opens, and neither the menu's focus return nor its outside-press handling may dismiss it. Pressed fast
 // (a click) and held, as a hand does (pointer down, a pause, pointer up).
-for (const [label, selector] of [["Bot settings", '[data-cover="bot-settings"]'], ["Approvals in this chat", ".remembered-sheet"]]) {
+for (const [label, selector] of [["Bot settings", '[data-cover="bot-settings"]']]) {
   for (const held of [false, true]) await check(`More menu: a mouse click${held ? " held 120 ms" : ""} on "${label}" opens it and it stays open`, async () => {
     const { page, context } = await fx.open({ reduced: true });
     await page.locator(".header-more > button").click();

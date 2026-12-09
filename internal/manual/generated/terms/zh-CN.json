@@ -85,8 +85,6 @@
   "settings:automation.item.personal_input_review.what": "Bot 在你自己已配对的 Mac 上的输入，执行前会先经过审核。这里选择哪些输入需要审核。",
   "settings:automation.item.provider_retries.name": "自动重试次数",
   "settings:automation.item.provider_retries.what": "模型服务出现过载、断线等临时错误时，最多重试这么多次才判定失败。设为 0 即不重试。",
-  "settings:automation.item.remembered_approval_hours.name": "记住的审批有效期",
-  "settings:automation.item.remembered_approval_hours.what": "审批时选择“记住”后，同一调用在该对话里这么长时间内无需再次确认。",
   "settings:automation.item.schedule_receipt_review.name": "定时运行收尾前把关",
   "settings:automation.item.schedule_receipt_review.what": "定时运行如果结束时没有完成记录，会先获得一次补完的机会，再标记结束。",
   "settings:automation.item.settings_change_limit.name": "每次运行的设置更改上限",

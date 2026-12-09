@@ -85,8 +85,6 @@
   "settings:automation.item.personal_input_review.what": "The reviewer checks input a Bot sends to your own paired Mac before it runs. Choose how much of that input it sees.",
   "settings:automation.item.provider_retries.name": "Automatic retries",
   "settings:automation.item.provider_retries.what": "Temporary model errors, such as overload or a dropped connection, are retried this many times before a run fails. 0 turns retries off.",
-  "settings:automation.item.remembered_approval_hours.name": "Remembered approvals last",
-  "settings:automation.item.remembered_approval_hours.what": "When you choose Remember on an approval, the same call is allowed in that chat for this long.",
   "settings:automation.item.schedule_receipt_review.name": "Check scheduled runs before they finish",
   "settings:automation.item.schedule_receipt_review.what": "A scheduled run that ends without a completion record gets one chance to finish the job before it is marked done.",
   "settings:automation.item.settings_change_limit.name": "Settings changes per run",

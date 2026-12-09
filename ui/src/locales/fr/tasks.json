@@ -299,7 +299,6 @@
         "model": "Le modèle ou son effort de raisonnement change dès le prochain message. Le coût et la qualité changent.",
         "primary": "Ce Bot prend vos tâches générales en premier.",
         "bot_identity": "Le nom ou les instructions d'un autre Bot changent.",
-        "remembered_hours": "Les approbations que vous mémorisez dans une discussion durent un temps différent.",
         "revert": "La valeur d'avant la modification précédente revient.",
         "change": "Le réglage change.",
         "bot_skills": "Les compétences d'un autre Bot changent.",
@@ -355,11 +354,6 @@
     "submitting": "Envoi…",
     "retry_submit": "Réessayer",
     "submit_answer": "Envoyer la réponse",
-    "remember": {
-      "hint_identifier": "Les prochains appels de cet outil sur {{target}} dans cette discussion s'exécuteront sans demander. Révocable à tout moment depuis le menu de la conversation.",
-      "hint_exact": "Les prochains appels de cet outil avec exactement ces arguments dans cette discussion s'exécuteront sans demander. Révocable à tout moment depuis le menu de la conversation.",
-      "stale": "Approuvé, mais non mémorisé : l'outil ou ses réglages ont changé."
-    },
     "always_allow": {
       "hint": "« Toujours autoriser » permet à {{bot}} d'utiliser {{tool}} sur {{server}} sans demander, y compris lorsqu'il travaille seul (par exemple selon un planning, sans personne présent), jusqu'à ce que vous le révoquiez dans les réglages.",
       "stale": "Approuvé, mais non enregistré comme toujours autorisé : l'outil ou son serveur a changé."
@@ -587,28 +581,10 @@
     "decline": "Pas maintenant",
     "payload_label": "Arguments complets de l’outil, en texte brut",
     "submitting": "Envoi…",
-    "remember": "Approuver et mémoriser dans cette discussion",
     "always_allow": "Toujours autoriser",
     "manage": "Gérer",
     "manage_connection": "Gérer {{tool}} sur {{server}} dans les réglages",
     "manage_allowances": "Gérer les autorisations dans les réglages"
-  },
-  "remembered": {
-    "title": "Approbations mémorisées",
-    "lead": "Appels d'outils que vous avez approuvés avec « mémoriser dans cette discussion ». Ils ne s'appliquent qu'à cette conversation, au même outil et à la même cible, et prennent fin d'eux-mêmes après 24 heures ou quand l'outil change.",
-    "loading": "Chargement…",
-    "empty": "Rien n'est mémorisé dans cette discussion.",
-    "target_identifier": "Cible : {{target}}",
-    "target_exact": "Exactement les arguments approuvés",
-    "expires": "Prend fin {{time}}",
-    "used_one": "utilisée {{count}} fois",
-    "used_many": "utilisée {{count}} fois",
-    "used_other": "utilisée {{count}} fois",
-    "revoke": "Révoquer",
-    "revoking": "Révocation…",
-    "revoke_failed": "Révocation impossible. Réessayez.",
-    "load_failed": "Impossible de charger les approbations mémorisées.",
-    "close": "Fermer"
   },
   "reason": {
     "step": {

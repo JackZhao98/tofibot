@@ -343,7 +343,6 @@
     "computer_on": "Bot computer, on",
     "computer_off": "Bot computer, off",
     "computer_driving": "Bot computer, on. {{name}} is working in it",
-    "remembered_approvals": "Approvals in this chat",
     "open_artifacts": "Open artifacts",
     "tasks": "Tasks",
     "group_settings": "Group settings",

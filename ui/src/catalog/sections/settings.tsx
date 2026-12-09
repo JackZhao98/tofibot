@@ -91,7 +91,7 @@ const NOTION_TOOLS: ToolTierList = { read_only: 3, write: 2, high_risk: 1, check
 ] };
 const detailBase: ConnectionDetailViewProps = {
   name: "Notion", mark: "Notion", source: "Official · mcp.notion.com", serverName: "notion", kind: "ready", statusText: "Connected", detail: "6 tools", checkedText: "Checked 2 minutes ago",
-  primary: null, menu: [{ key: "edit", label: "Edit settings", onSelect: noop }], busy: false, facts: [], tiers: NOTION_TOOLS, onTiers: noop, community: false,
+  primary: null, menu: [{ key: "edit", label: "Edit settings", onSelect: noop }], busy: false, facts: [], tiers: NOTION_TOOLS, onTiers: noop,
   advanced: { source: "Official · mcp.notion.com", repo: { name: "makenotion/notion-mcp-server", stars: 4673 }, address: "https://mcp.notion.com/mcp", transport: "streamable_http", scopes: ["read", "write"] },
   danger: [{ key: "pause", label: "Pause connection", onSelect: noop }, { key: "disconnect", label: "Disconnect", onSelect: noop }, { key: "remove", label: "Remove service", remove: true, onSelect: noop }], confirm: null, bots: { state: "ready", all: true, saving: false, error: "", bots: [{ bot_id: "bot_mochi", bot_name: "Mochi", enabled: true }, { bot_id: "bot_taro", bot_name: "Taro", enabled: true }, { bot_id: "bot_miso", bot_name: "Miso", enabled: true }] }, onBotsAll: noop, onBotsChosen: noop, allowances: [], onRevoke: async () => {}, onDropAllowance: noop, onBack: noop, onRefresh: noop, refreshing: false,
 };
@@ -370,10 +370,10 @@ export const settings: CatalogSection = {
     connectionDetail("error", "Connection page: can't connect, with the named reason and Google setup help", { name: "Google Gmail", mark: "Gmail", serverName: "google-gmail", source: "Official · gmailmcp.googleapis.com", kind: "api_disabled", statusText: "Setup needed", detail: undefined, checkedText: undefined,
       primary: { label: "Enable Google Gmail API", href: "https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=tofi-sample-123456" }, error: "The Google Gmail API isn’t enabled in your Google Cloud project. Enable it, then refresh.", tiers: { tools: [], read_only: 0, write: 0, high_risk: 0 },
       help: <div className="mcp-service-setup"><p className="conn-lead">Enable the product API and its MCP service in the same Google Cloud project as the OAuth client.</p></div>, advanced: { source: "Official · gmailmcp.googleapis.com", address: "https://gmailmcp.googleapis.com/mcp/v1", transport: "streamable_http", previewNote: true } }),
-    connectionDetail("community", "Connection page: community package", { name: "acme_pkg", serverName: "local_acme_pkg", source: "Community · acme-mcp 1.0.0", community: true,
+    connectionDetail("community", "Connection page: community package", { name: "acme_pkg", serverName: "local_acme_pkg", source: "Community · acme-mcp 1.0.0",
       tiers: { read_only: 1, write: 2, high_risk: 0, tools: [{ name: "get_thing", description: "Marked by the owner", tier: "read_only", source: "owner", override: "read_only" }, { name: "list_things", description: "The package says read only; ignored", tier: "write", source: "default", read_only_hint: true }, { name: "send_thing", description: "Writes", tier: "write", source: "default" }] },
-      advanced: { source: "Community · acme-mcp 1.0.0", pkg: "acme-mcp 1.0.0", communityNote: true } }),
-    connectionDetail("paused", "Connection page: paused, Resume leads, allowances kept", { name: "Discord", mark: "Discord", serverName: "discord", source: "Community · @discord-mcp/cli 0.32.1", kind: "paused", statusText: "Paused", detail: undefined, checkedText: undefined, community: true,
+      advanced: { source: "Community · acme-mcp 1.0.0", pkg: "acme-mcp 1.0.0" } }),
+    connectionDetail("paused", "Connection page: paused, Resume leads, allowances kept", { name: "Discord", mark: "Discord", serverName: "discord", source: "Community · @discord-mcp/cli 0.32.1", kind: "paused", statusText: "Paused", detail: undefined, checkedText: undefined,
       note: "Paused. Bots can't use this connection. Its sign-in, tool settings and allowances are kept.", primary: { label: "Resume", onClick: noop },
       danger: [{ key: "pause", label: "Resume connection", onSelect: noop }, { key: "remove", label: "Remove service", remove: true, onSelect: noop }] }),
     connectionDetail("allowances", "Connection page: Always allowed chips under a tool (one active, one voided)", { allowances: [

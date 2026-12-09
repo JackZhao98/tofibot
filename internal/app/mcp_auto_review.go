@@ -980,10 +980,6 @@ func (s *Server) finishMCPReview(ctx context.Context, c Conversation, r Run, cal
 		display.DecisionSource, display.GrantID = mcpDecisionSourceStanding, standingGrant
 		display.Source, display.Status = mcpDecisionSourceStanding, "human_decided"
 	}
-	// A remembered approval is never consulted here: in auto mode the
-	// reviewer's needs_human (or a missing host-verified request) means the
-	// user's request does not cover this call, and that is exactly the
-	// decision a memory must not take (mcp-tool-tiers.md §8.2).
 	q.Approval.Review = display
 	raw, _ := json.Marshal(q.Approval)
 	if _, err = tx.Exec(`UPDATE mcp_auto_reviews SET status=?,decision=?,reason=?,risk_level=?,confirmation_required=?,expires_at=?,failure_category=?,failure_detail=? WHERE question_id=?`, status, storedDecision, result.Reason, result.RiskLevel, boolInt(storedConfirm), q.ExpiresAt, failureCategory, failureDetail, id); err != nil {

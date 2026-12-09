@@ -77,7 +77,7 @@ func TestSettingsConfirmClassNeedsTheCardAndRunsOnce(t *testing.T) {
 	if s.Key != "permissions.approval_mode" || s.Old != "ask" || s.New != "auto" || s.EffectCode != "approval_mode_auto" || s.Effect == "" || s.Link != "/settings/permissions#mode" || !s.Loosens || s.LabelKey != "settings:approval.label" {
 		t.Fatalf("setting facts: %+v", s)
 	}
-	if card.Approval.Remember != nil || card.Approval.Standing != nil || card.Approval.Review != nil {
+	if card.Approval.Standing != nil || card.Approval.Review != nil {
 		t.Fatalf("a settings card offers no memory, standing allowance or reviewer: %+v", card.Approval)
 	}
 	out := e.mustCall(`{"action":"set","key":"permissions.approval_mode","value":"auto"}`)
@@ -248,10 +248,6 @@ func TestSettingsConfirmKeysWriteThroughTheirStoreMethodsAfterApproval(t *testin
 		t.Fatal("Bot not deleted")
 	}
 	approved(`{"action":"set","key":"connection.disconnect","connection":"notion"}`)
-	approved(`{"action":"set","key":"automation.remembered_approval_hours","value":48}`)
-	if e.s.autoInt(autoRememberedApprovalHrs) != 48 {
-		t.Fatal("approval window not set")
-	}
 	for _, row := range e.changes() {
 		if row.Risk != "confirm" || row.ApprovalQuestionID == "" {
 			t.Fatalf("every confirm-class change records its card: %+v", row)

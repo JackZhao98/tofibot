@@ -18,14 +18,14 @@ import { Note } from "./ds/Notice/Notice";
 export type AutomationKey =
   | "conversation_model" | "background_model" | "structured_output" | "web_search" | "web_fetch_limit"
   | "group_exchange_gists" | "own_replies_verbatim" | "completion_review" | "answer_gate" | "mcp_auto_review"
-  | "remembered_approval_hours" | "provider_retries" | "schedule_receipt_review" | "desktop_idle_seconds"
+  | "provider_retries" | "schedule_receipt_review" | "desktop_idle_seconds"
   | "group_triage" | "group_triage_model" | "group_followup_to_working" | "task_retention_days" | "upload_retention_days" | "bots_can_keep_files" | "command_check_minutes" | "computer_idle_off_minutes" | "task_stall_rounds" | "task_tree_idle_message_limit"
   | "task_fanout_width" | "task_fanout_depth" | "task_part_deadline_minutes" | "task_part_deadline_scheduled_minutes"
   | "widget_artifacts_auto" | "widget_computer_auto" | "browser_engine" | "desktop_engine" | "personal_input_review" | "mac_folder_review"
   | "environment_order_web" | "environment_order_app" | "environment_failover"
   | "work_trace" | "work_plan" | "trace_retention_days" | "trace_private_origins" | "monthly_spend_limit_usd";
 /** Where a row is shown (the server's `group`): the Behavior page's own groups, or beside the setting it belongs with. */
-export type AutomationGroup = "common" | "groups" | "replies" | "reviews" | "tasks" | "computer" | "defaults" | "models" | "remembered" | "permissions" | "environment" | "changes" | "usage";
+export type AutomationGroup = "common" | "groups" | "replies" | "reviews" | "tasks" | "computer" | "defaults" | "models" | "permissions" | "environment" | "changes" | "usage";
 /** Behavior's folded groups, in order; `common` is always shown. */
 const foldedGroups = ["groups", "replies", "reviews", "tasks", "computer"] as const;
 /** The common rows, in order. */

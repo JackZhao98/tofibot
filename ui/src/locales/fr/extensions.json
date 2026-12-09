@@ -261,7 +261,7 @@
       "binary": "Exécutable",
       "env": "Variables d’environnement (les valeurs sont enregistrées dans des fichiers privés et ne sont plus affichées)",
       "install": "Installer le plugin",
-      "intro": "Indiquez une version figée et l’exécutable. La commande d’installation s’exécute sur ce serveur, et le plugin tourne avec les droits de ce serveur.Un paquet communautaire est du code auquel vous choisissez de faire confiance : il voit les variables que vous lui donnez, et ses outils demandent une approbation tant que vous ne les marquez pas en lecture seule.",
+      "intro": "Indiquez une version figée et l’exécutable. La commande d’installation s’exécute sur ce serveur, et le plugin tourne avec les droits de ce serveur.Un paquet communautaire est du code auquel vous choisissez de faire confiance : il voit les variables que vous lui donnez, et les outils qu’il marque en lecture seule s’exécutent sans demander.",
       "package": "Nom du paquet",
       "plugin_id": "ID du plugin",
       "runtime": "Environnement d’exécution",
@@ -558,8 +558,7 @@
     },
     "details": {
       "account": "Compte : {{email}}",
-      "project": "Projet Google Cloud : {{project}}",
-      "community_review": "Code communautaire : ses outils demandent une approbation tant que vous ne les marquez pas en lecture seule."
+      "project": "Projet Google Cloud : {{project}}"
     },
     "preview_note": "Nécessite un projet Google Cloud inscrit au Workspace Developer Preview Program, réservé aux comptes professionnels ou d’entreprise. Tant qu’il ne l’est pas, les appels d’outils peuvent échouer avec une erreur d’autorisation.",
     "error": {
@@ -586,9 +585,6 @@
       "lead": "Ajout de {{name}} et ouverture de sa page de connexion…",
       "advanced": "Réglages avancés"
     }
-  },
-  "capabilities": {
-    "community_note": "Code communautaire : les écritures demandent toujours confirmation, et ses propres marques de lecture seule sont ignorées. Marquez un outil en lecture seule ci-dessous pour qu'il s'exécute sans demander."
   },
   "detail": {
     "back": "Retour aux connexions",

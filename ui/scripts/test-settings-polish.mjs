@@ -376,7 +376,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       {name: "beta-tool", description: "Second tool of the kit", bundle_id: "office-kit", installed_by: {kind: "owner"}, installed_at: "2026-10-19T10:00:00Z", version: 1, enabled_bots: 0, bots_total: 2},
       {name: "spreadsheet", description: "Build and reconcile XLSX workbooks", builtin: true, enabled_bots: 2, bots_total: 2},
     ], bundles: [{id: "office-kit", description: "Office helpers", version: "1.0.0", installed_by: {kind: "owner"}, installed_at: "2026-10-19T10:00:00Z", skills: ["alpha-tool", "beta-tool"]}]};
-    if (path === "/api/standing-allowances") return {allowances: [], remembered: []};
+    if (path === "/api/standing-allowances") return {allowances: []};
     if (path === "/api/automation-settings") return {items: [
       {key: "conversation_model", group: "models", kind: "model", default: "codex-gpt-6-sol", value: "codex-gpt-6-sol", source: "default"},
       {key: "background_model", group: "models", kind: "model", default: "codex-gpt-6-sol", value: "", source: "default"},
@@ -384,7 +384,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       {key: "web_search", group: "replies", kind: "bool", default: true, value: false, source: "env", env: "TOFI_WEB_SEARCH", locked: true},
       {key: "own_replies_verbatim", group: "history", kind: "int", default: 3, value: 5, source: "stored", min: 1, max: 20},
       {key: "mcp_auto_review", group: "checks", kind: "enum", default: "off", value: "shadow", source: "stored", options: ["off", "shadow", "auto"]},
-      {key: "remembered_approval_hours", group: "checks", kind: "int", default: 24, value: 24, source: "default", min: 1, max: 720, unit: "hours"},
       {key: "desktop_idle_seconds", group: "computer", kind: "readonly", default: null, value: 300, source: "default", read_only: true, unit: "seconds"}]};
     if (path === "/api/auto-review-settings") return {mode: "shadow", revision: 1, review_scope: "all_external_tools"};
     if (path === "/api/providers") return {providers};

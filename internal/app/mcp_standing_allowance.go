@@ -2,9 +2,9 @@ package app
 
 // Standing allowances ("Always allow"). A person who approves a write-tier MCP
 // call can also allow this Bot to use this tool from now on, until they revoke
-// it in Settings. Unlike a remembered approval (mcp_remembered_approval.go) it
-// is scoped to (account, Bot, MCP server, tool), not to a chat or an argument
-// payload, has no expiry, and also decides calls in scheduled runs. It binds
+// it in Settings. It is the one standing permission (chat-scoped remembered
+// approvals were retired 2026-12-08). It is scoped to (account, Bot, MCP
+// server, tool), not to a chat or an argument payload, has no expiry, and also decides calls in scheduled runs. It binds
 // to the server's identity (config fingerprint: name, address, transport,
 // headers, plus a digest of the credential target) and to the tool's
 // definition digest (name, description, input schema, annotations): any
@@ -68,6 +68,7 @@ type ToolAllowance struct {
 }
 
 var errStandingNotAvailable = errors.New("this approval cannot be turned into a standing allowance")
+var errStandingStale = errors.New("the tool or its configuration changed; the tool was not allowed")
 
 func migrateStandingAllowances(db *sql.DB) error {
 	// The first draft of the uses table keyed on (run_id, call_id) with a
@@ -339,11 +340,11 @@ func (s *Server) grantStandingAllowance(q Question, actor string) (MCPStandingAl
 	}
 	probe := extensions.MCPCallApproval{BotID: q.BotID, Server: server, Tool: tool, ConfigVersion: config, TierBinding: tierBinding}
 	if !s.standingTierOK(probe) {
-		return MCPStandingAllowance{}, errRememberStale
+		return MCPStandingAllowance{}, errStandingStale
 	}
 	credential, toolDigest, ok := s.standingIdentity(probe)
 	if !ok {
-		return MCPStandingAllowance{}, errRememberStale
+		return MCPStandingAllowance{}, errStandingStale
 	}
 	t := now()
 	tx, err := s.store.db.Begin()
@@ -382,12 +383,6 @@ func (s *Server) grantStandingAllowance(q Question, actor string) (MCPStandingAl
 }
 
 // ------------------------------------------------------------ list / revoke / removal
-
-type settingsRememberedApproval struct {
-	MCPRememberedApproval
-	BotName          string `json:"bot_name"`
-	ConversationName string `json:"conversation_name"`
-}
 
 func (s *Server) listStandingAllowances() ([]MCPStandingAllowance, error) {
 	rows, err := s.store.db.Query(`SELECT a.id,a.bot_id,b.name,a.server,a.tool,a.config_fingerprint,a.credential_target,a.tool_digest,a.server_changed_at,a.created_at,a.use_count,a.last_used_at FROM mcp_standing_allowances a JOIN bots b ON b.id=a.bot_id WHERE a.account_id=? AND a.revoked_at='' ORDER BY a.created_at DESC,a.id DESC LIMIT 500`, s.reviewAccountID())
@@ -469,23 +464,6 @@ func (s *Server) voidChangedStandingAllowances(server string) {
 	_, _ = s.store.db.Exec(`UPDATE mcp_standing_allowances SET server_changed_at=? WHERE server=? AND revoked_at='' AND server_changed_at=''`, now(), server)
 }
 
-func (s *Server) listAllRememberedApprovals() ([]settingsRememberedApproval, error) {
-	rows, err := s.store.db.Query(`SELECT g.id,g.conversation_id,g.bot_id,g.server,g.tool,g.target_kind,g.target_summary,g.source_question_id,g.created_at,g.expires_at,g.use_count,g.last_used_at,COALESCE(b.name,''),COALESCE(c.name,'') FROM mcp_remembered_approvals g LEFT JOIN bots b ON b.id=g.bot_id LEFT JOIN conversations c ON c.id=g.conversation_id WHERE g.account_id=? AND g.revoked_at='' AND julianday(g.expires_at)>julianday(?) ORDER BY g.created_at DESC,g.id DESC LIMIT 200`, s.reviewAccountID(), now())
-	if err != nil {
-		return nil, err
-	}
-	defer rows.Close()
-	out := []settingsRememberedApproval{}
-	for rows.Next() {
-		var g settingsRememberedApproval
-		if err := rows.Scan(&g.ID, &g.ConversationID, &g.BotID, &g.Server, &g.Tool, &g.TargetKind, &g.TargetSummary, &g.SourceQuestionID, &g.CreatedAt, &g.ExpiresAt, &g.UseCount, &g.LastUsedAt, &g.BotName, &g.ConversationName); err != nil {
-			return nil, err
-		}
-		out = append(out, g)
-	}
-	return out, rows.Err()
-}
-
 func (s *Store) revokeStandingAllowance(account, id, actor string) (bool, error) {
 	res, err := s.db.Exec(`UPDATE mcp_standing_allowances SET revoked_at=?,revoked_by=? WHERE id=? AND account_id=? AND revoked_at=''`, now(), actor, id, account)
 	if err != nil {
@@ -534,8 +512,7 @@ func (s *Server) deleteMCPServer(name string) error {
 }
 
 // routeStandingAllowances serves Settings: GET /api/standing-allowances lists
-// the standing allowances and the chat-scoped remembered approvals (every
-// place the system acts without asking); DELETE /api/standing-allowances/{id}
+// the standing allowances (every place the system acts without asking); DELETE /api/standing-allowances/{id}
 // revokes one. Owner authentication and CSRF apply like every /api route.
 func (s *Server) routeStandingAllowances(w http.ResponseWriter, r *http.Request, p string) bool {
 	parts := strings.Split(strings.Trim(p, "/"), "/")
@@ -549,17 +526,11 @@ func (s *Server) routeStandingAllowances(w http.ResponseWriter, r *http.Request,
 			writeErr(w, http.StatusInternalServerError, "storage", err.Error())
 			return true
 		}
-		remembered, err := s.listAllRememberedApprovals()
-		if err != nil {
-			writeErr(w, http.StatusInternalServerError, "storage", err.Error())
-			return true
-		}
 		// ?bot={id} narrows both lists to one Bot (the Bot's Tools page).
 		if botID := r.URL.Query().Get("bot"); botID != "" {
 			allowances = slices.DeleteFunc(allowances, func(a MCPStandingAllowance) bool { return a.BotID != botID })
-			remembered = slices.DeleteFunc(remembered, func(m settingsRememberedApproval) bool { return m.BotID != botID })
 		}
-		writeJSON(w, http.StatusOK, map[string]any{"allowances": allowances, "remembered": remembered})
+		writeJSON(w, http.StatusOK, map[string]any{"allowances": allowances})
 	case len(parts) == 2 && r.Method == http.MethodDelete:
 		id, _ := url.PathUnescape(parts[1])
 		ok, err := s.store.revokeStandingAllowance(s.reviewAccountID(), id, "human")

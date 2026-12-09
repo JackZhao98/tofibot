@@ -68,7 +68,7 @@ export function ChatHeader({ chatHeaderRef, setMobileList, t, active, columnMode
       <IconButton ref={headerMenuTriggerRef} icon="more" label={t("header.more")} aria-haspopup="menu" aria-expanded={headerMenuOpen} aria-controls={headerMenuOpen ? "conversation-more-menu" : undefined} {...pressToggle(() => setHeaderMenuOpen(open => !open))} onKeyDown={arrowOpens(setHeaderMenuOpen)} />
       {headerMenuOpen && menus && <menus.MoreMenu t={t} active={active} trigger={headerMenuTriggerRef} setOpen={setHeaderMenuOpen} columnMode={columnMode} hasComputer={!!desktopBot}
         tasks={() => toggleSidebarId("tasks")} members={() => openCoverPanel("group-settings")} terminal={openTerminalSurface}
-        memory={() => openSidebarId("memory")} usage={openUsageSettings} approvals={() => openCoverPanel("approvals")}
+        memory={() => openSidebarId("memory")} usage={openUsageSettings}
         copyLink={() => void copyConversationLink(active)} settings={() => openCoverPanel(active.kind === "dm" ? "bot-settings" : "group-settings")} remove={() => confirmDelete(active)} />}
     </div>
   </>;

@@ -29,13 +29,12 @@ export interface MoreMenuProps {
   terminal: () => void;
   memory: () => void;
   usage: () => void;
-  approvals: () => void;
   copyLink: () => void;
   settings: () => void;
   remove: () => void;
 }
 
-export function MoreMenu({ t, active, trigger, setOpen, hasComputer, tasks, members, terminal, memory, usage, approvals, copyLink, settings, remove }: MoreMenuProps) {
+export function MoreMenu({ t, active, trigger, setOpen, hasComputer, tasks, members, terminal, memory, usage, copyLink, settings, remove }: MoreMenuProps) {
   const pick = (action: () => void) => () => { trigger.current?.focus(); setOpen(false); action(); };
   const group = active.kind === "group";
   return <OverlayMenu open onOpenChange={setOpen} id="conversation-more-menu" className="more-menu" label={t("header.more")} trigger={trigger} align="end" sideOffset={6}>
@@ -44,7 +43,6 @@ export function MoreMenu({ t, active, trigger, setOpen, hasComputer, tasks, memb
     {hasComputer && <button onClick={pick(terminal)}>{t("header.terminal")}</button>}
     <button onClick={pick(memory)}>{group ? t("header.group_memory") : t("header.bot_memory")}</button>
     <button onClick={pick(usage)}>{t("header.usage")}</button>
-    <button onClick={pick(approvals)}>{t("header.remembered_approvals")}</button>
     <button onClick={pick(copyLink)}>{t("header.copy_link")}</button>
     <button data-action="share" onClick={pick(() => void sharePublicly(active))}>{t("header.share_public")}</button>
     <button onClick={() => { trigger.current?.focus(); settings(); setOpen(false); }}>{group ? t("header.group_settings") : t("header.bot_settings")}</button>

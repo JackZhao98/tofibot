@@ -64,7 +64,6 @@ var settingEffects = map[string]string{
 	"model":               "The model or its reasoning effort changes from the next message. This changes cost and quality.",
 	"primary":             "This Bot takes your general chores first.",
 	"bot_identity":        "Another Bot's name, instructions or skills change.",
-	"remembered_hours":    "Approvals you remember in a chat last for a different time.",
 	"revert":              "The value from before the earlier change comes back.",
 	"change":              "The setting changes.",
 	"bot_skills":          "Another Bot's skills change.",
@@ -105,8 +104,6 @@ func settingEffectCode(d SettingDef, t Target, oldText, newText string, revert b
 		return "model"
 	case d.Key == "account.primary_bot":
 		return "primary"
-	case d.Key == "automation.remembered_approval_hours":
-		return "remembered_hours"
 	case d.Key == "bot.skills" && !self:
 		return "bot_skills"
 	case d.Key == "bot.avatar" && !self:

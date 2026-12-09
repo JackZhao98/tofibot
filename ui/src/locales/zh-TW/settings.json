@@ -1440,10 +1440,6 @@
         "name": "工具呼叫自動複核",
         "what": "由背景複核員審查對外部工具的呼叫。「觀察」只記錄建議；「自動」允許低風險呼叫依其判斷放行。"
       },
-      "remembered_approval_hours": {
-        "name": "記住的核准有效期",
-        "what": "核准時選擇「記住」後，同一呼叫在該對話裡這段時間內不必再次確認。"
-      },
       "provider_retries": {
         "name": "自動重試次數",
         "what": "模型服務出現過載、斷線等暫時性錯誤時，最多重試這麼多次才判定失敗。設為 0 即不重試。"
@@ -1733,17 +1729,7 @@
       "server_changed": "伺服器已變更，將重新詢問。",
       "tool_changed": "伺服器重新定義了該工具，將重新詢問。",
       "tier_changed": "該工具的設定已變更，將重新詢問。",
-      "used_other": "已使用 {{count}} 次",
-      "remembered": {
-        "title": "在對話中記住的核准",
-        "description": "你在某個對話中選擇記住的核准，只在該對話內有效，到期自動結束。",
-        "empty": "沒有任何對話記住了核准。",
-        "target_identifier": "目標：{{target}}",
-        "target_exact": "僅限已核准的完整參數",
-        "ends": "{{time}} 結束",
-        "chat": "對話：{{name}}",
-        "unknown_chat": "某個對話"
-      }
+      "used_other": "已使用 {{count}} 次"
     },
     "how": {
       "title": "工具如何詢問",

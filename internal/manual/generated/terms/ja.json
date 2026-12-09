@@ -85,8 +85,6 @@
   "settings:automation.item.personal_input_review.what": "Bot があなたのペアリング済み Mac に送る入力は、実行前にレビュアーが確認します。レビュアーに見せる入力の範囲を選べます。",
   "settings:automation.item.provider_retries.name": "自動リトライ",
   "settings:automation.item.provider_retries.what": "過負荷や接続断などの一時的なモデルエラーを、実行が失敗となる前にこの回数まで再試行します。0 でリトライなしです。",
-  "settings:automation.item.remembered_approval_hours.name": "記憶した承認の有効期間",
-  "settings:automation.item.remembered_approval_hours.what": "承認で「記憶する」を選ぶと、同じ呼び出しはその会話でこの間、確認なしで許可されます。",
   "settings:automation.item.schedule_receipt_review.name": "終了前にスケジュール実行を確認",
   "settings:automation.item.schedule_receipt_review.what": "完了記録のないままスケジュール実行が終わりそうなとき、完了扱いにする前に一度だけ仕上げる機会を与えます。",
   "settings:automation.item.settings_change_limit.name": "1回の実行での設定変更の上限",

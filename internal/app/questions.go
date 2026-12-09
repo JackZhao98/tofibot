@@ -78,10 +78,6 @@ type ApprovalDetails struct {
 	ApproveLabel string `json:"approve_label,omitempty"`
 	DenyLabel    string `json:"deny_label,omitempty"`
 	DraftID      string `json:"draft_id,omitempty"`
-	// Remember is set by the internal MCP gate when "Approve and remember in
-	// this chat" is available for this proposal; it says what the grant
-	// would bind to. The model-visible request_approval tool cannot set it.
-	Remember *MCPRememberOffer `json:"remember,omitempty"`
 	// Standing is set by the internal MCP gate when "Always allow" is
 	// available (write-tier call in a conversation a person can see). The
 	// model-visible request_approval tool cannot set it.
@@ -292,7 +288,7 @@ func normalizeQuestionInput(x askQuestionInput) (askQuestionInput, error) {
 		if x.Approval == nil {
 			return x, errors.New("approval details are required")
 		}
-		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Remember != nil || x.Approval.Standing != nil || x.Approval.Facts != nil {
+		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Standing != nil || x.Approval.Facts != nil {
 			return x, errors.New("AutoReview metadata is reserved for the internal MCP gate")
 		}
 		for _, field := range []*string{&x.Approval.Action, &x.Approval.Target, &x.Approval.Impact} {
@@ -853,9 +849,8 @@ func (s *Server) routeQuestions(w http.ResponseWriter, r *http.Request, p string
 			SaveAs    string          `json:"save_as"`
 			Result    string          `json:"result"`
 			OtherText json.RawMessage `json:"other_text"`
-			// Remember: "Approve and remember in this chat" for an eligible MCP
-			// proposal. The grant binds to what the gate recorded on the card,
-			// never to anything in this body.
+			// Remember: the retired "Approve and remember in this chat". Still
+			// decoded so an old client is refused, not silently approved.
 			Remember bool `json:"remember"`
 			// AlwaysAllow: "Always allow" for an eligible write-tier MCP
 			// proposal; binds to what the gate recorded, never to this body.
@@ -913,18 +908,11 @@ func (s *Server) routeQuestions(w http.ResponseWriter, r *http.Request, p string
 		// sender identity: it could manufacture a Bot answerer.
 		actor := "human"
 		if body.Remember {
-			// Refused before the answer lands: a card that cannot be remembered
-			// (not an MCP proposal, "Always ask me", unattended) stays pending.
-			if value, ok := answer.(bool); !ok || !value || !s.rememberOfferedFor(q) {
-				writeErr(w, 400, "remember_not_available", errRememberNotAvailable.Error())
-				return true
-			}
+			// Refused before the answer lands; the card stays pending.
+			writeErr(w, 400, "remember_not_available", "approvals are no longer remembered per chat; use always allow")
+			return true
 		}
 		if body.AlwaysAllow {
-			if body.Remember {
-				writeErr(w, 400, "invalid_answer", "choose either remember or always allow")
-				return true
-			}
 			if value, ok := answer.(bool); !ok || !value || !s.standingOfferedFor(q) {
 				writeErr(w, 400, "always_allow_not_available", errStandingNotAvailable.Error())
 				return true
@@ -953,16 +941,6 @@ func (s *Server) routeQuestions(w http.ResponseWriter, r *http.Request, p string
 			return true
 		}
 		out := map[string]any{"question": q.Card()}
-		if body.Remember && !existing {
-			grant, rememberErr := s.rememberMCPApproval(q, actor)
-			if rememberErr != nil {
-				// The approval stands; only the memory was refused (the tool
-				// moved between the card and the answer).
-				out["remember_error"] = "remember_stale"
-			} else {
-				out["remembered"] = grant
-			}
-		}
 		if body.AlwaysAllow && !existing {
 			allowance, allowErr := s.grantStandingAllowance(q, actor)
 			if allowErr != nil {

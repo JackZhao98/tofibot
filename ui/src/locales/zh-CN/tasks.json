@@ -295,7 +295,6 @@
         "model": "从下一条消息起，模型或其推理强度会改变，成本和质量也会随之变化。",
         "primary": "该 Bot 将优先处理你的日常事务。",
         "bot_identity": "另一个 Bot 的名称或指令会改变。",
-        "remembered_hours": "你在聊天中记住的批准，有效时长会不同。",
         "revert": "更早那次更改之前的值会恢复。",
         "change": "该设置会改变。",
         "bot_skills": "另一个 Bot 的技能会改变。",
@@ -349,11 +348,6 @@
     "submitting": "提交中…",
     "retry_submit": "重试提交",
     "submit_answer": "提交回答",
-    "remember": {
-      "hint_identifier": "本对话中以后对 {{target}} 调用此工具将不再询问。可随时在对话菜单中撤销。",
-      "hint_exact": "本对话中以后用完全相同的参数调用此工具将不再询问。可随时在对话菜单中撤销。",
-      "stale": "已批准，但未记住：工具或其设置已变更。"
-    },
     "always_allow": {
       "hint": "“始终允许”后，{{bot}} 可以直接使用 {{server}} 上的 {{tool}}，Bot 自行工作时（例如按计划运行、没有人在场）也一样，直到你在设置中撤销。",
       "stale": "已批准，但未保存为始终允许：该工具或其服务器已发生变化。"
@@ -575,26 +569,10 @@
     "decline": "暂不批准",
     "payload_label": "完整工具参数，纯文本",
     "submitting": "提交中…",
-    "remember": "批准并在本对话中记住",
     "always_allow": "始终允许",
     "manage": "管理",
     "manage_connection": "在设置里管理 {{server}} 的 {{tool}}",
     "manage_allowances": "在设置里管理放行"
-  },
-  "remembered": {
-    "title": "记住的批准",
-    "lead": "你以“在本对话中记住”批准过的工具调用。只对本对话、同一工具和同一目标生效，24 小时后或工具变更时自动失效。",
-    "loading": "加载中…",
-    "empty": "本对话中没有记住的批准。",
-    "target_identifier": "目标：{{target}}",
-    "target_exact": "与已批准完全相同的参数",
-    "expires": "{{time}} 失效",
-    "used_other": "已使用 {{count}} 次",
-    "revoke": "撤销",
-    "revoking": "正在撤销…",
-    "revoke_failed": "撤销失败，请重试。",
-    "load_failed": "无法加载记住的批准。",
-    "close": "关闭"
   },
   "reason": {
     "step": {

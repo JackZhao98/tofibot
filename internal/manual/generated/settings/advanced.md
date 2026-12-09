@@ -29,7 +29,6 @@ Open this page: [{{ui:settings:shell.page.advanced.name}}](/settings/advanced)
 | {{ui:settings:automation.item.own_replies_verbatim.name}} | `automation.own_replies_verbatim` | whole number 1 to 20 | 3 | direct | `/settings/advanced#replies` |
 | {{ui:settings:automation.item.personal_input_review.name}} | `automation.personal_input_review` | declared, commands, all | commands | direct | `/settings/permissions#advanced` |
 | {{ui:settings:automation.item.provider_retries.name}} | `automation.provider_retries` | whole number 0 to 10 | 8 | direct | `/settings/advanced#behavior` |
-| {{ui:settings:automation.item.remembered_approval_hours.name}} | `automation.remembered_approval_hours` | whole number 1 to 720 | 24 hours | confirm | `/settings/permissions#remembered` |
 | {{ui:settings:automation.item.schedule_receipt_review.name}} | `automation.schedule_receipt_review` | on or off | true | direct | `/settings/advanced#reviews` |
 | {{ui:settings:automation.item.settings_change_limit.name}} | `automation.settings_change_limit` | read only | 8 | forbidden: the person changes it on the page | `/settings/advanced#data` |
 | {{ui:settings:automation.item.structured_output.name}} | `automation.structured_output` | on or off | true | direct | `/settings/advanced#behavior` |
@@ -89,8 +88,6 @@ Open this page: [{{ui:settings:shell.page.advanced.name}}](/settings/advanced)
 **{{ui:settings:automation.item.personal_input_review.name}}.** {{ui:settings:automation.item.personal_input_review.what}}
 
 **{{ui:settings:automation.item.provider_retries.name}}.** {{ui:settings:automation.item.provider_retries.what}}
-
-**{{ui:settings:automation.item.remembered_approval_hours.name}}.** {{ui:settings:automation.item.remembered_approval_hours.what}}
 
 **{{ui:settings:automation.item.schedule_receipt_review.name}}.** {{ui:settings:automation.item.schedule_receipt_review.what}}
 

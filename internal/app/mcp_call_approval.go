@@ -208,10 +208,6 @@ func (s *Server) approveMCPCallOnce(ctx context.Context, c Conversation, r Run, 
 			if normalizeErr != nil {
 				return normalizeErr
 			}
-			// "Approve and remember in this chat" is offered only where a grant
-			// could later decide: never in auto mode, never for the owner's
-			// "Always ask me" tier, only in a run the owner's own message
-			// triggered, and only with a derivable target.
 			if standingID != "" {
 				// Re-checked at the point of use; a revoked allowance means a card.
 				if again, matchErr := s.matchStandingAllowance(s.store.db, c, r, call); matchErr != nil {
@@ -224,19 +220,10 @@ func (s *Server) approveMCPCallOnce(ctx context.Context, c Conversation, r Run, 
 			if standingOffered {
 				in.Approval.Standing = &MCPStandingOffer{Server: call.Server, Tool: call.Tool}
 			}
-			target, targetOK := mcpRememberTargetFor(call.Schema, call.Arguments)
-			rememberEligible := targetOK && s.rememberedApprovalUsable(s.store.db, c, r, call)
-			if rememberEligible {
-				in.Approval.Remember = target.offer()
-			}
-			targetKey, targetKind, targetSummary := "", "", ""
-			if rememberEligible {
-				targetKey, targetKind, targetSummary = target.Key, target.Kind, target.Summary
-			}
-			// The card and its approval row are one write: a person (or the Remember answer, which reads the row) may
+			// The card and its approval row are one write: a person (or the Always allow answer, which reads the row) may
 			// act on the card the moment it is visible.
 			q, createErr := s.store.CreateQuestionWith(c.ID, r, in, func(tx *sql.Tx, q Question) error {
-				_, err := tx.Exec(`INSERT INTO mcp_call_approvals(question_id,run_id,action_hash,server,tool,config_fingerprint,tier_binding,target_key,target_kind,target_summary,remember_eligible,standing_eligible) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, q.ID, r.ID, hash, call.Server, call.Tool, call.ConfigVersion, call.TierBinding, targetKey, targetKind, targetSummary, boolInt(rememberEligible), boolInt(standingOffered))
+				_, err := tx.Exec(`INSERT INTO mcp_call_approvals(question_id,run_id,action_hash,server,tool,config_fingerprint,tier_binding,standing_eligible) VALUES(?,?,?,?,?,?,?,?)`, q.ID, r.ID, hash, call.Server, call.Tool, call.ConfigVersion, call.TierBinding, boolInt(standingOffered))
 				return err
 			})
 			if createErr != nil {
@@ -261,26 +248,6 @@ func (s *Server) approveMCPCallOnce(ctx context.Context, c Conversation, r Run, 
 					return txErr
 				}
 				remembered, standingDecided = true, true
-			}
-			if settings.Mode != "auto" && rememberEligible && !remembered {
-				grantID, matchErr := s.matchRememberedMCPApproval(s.store.db, c, r, call, target)
-				if matchErr != nil {
-					return matchErr
-				}
-				if grantID != "" {
-					tx, txErr := s.store.db.Begin()
-					if txErr != nil {
-						return txErr
-					}
-					if applyErr := applyRememberedMCPApproval(tx, c, &q, grantID); applyErr != nil {
-						_ = tx.Rollback()
-						return applyErr
-					}
-					if txErr = tx.Commit(); txErr != nil {
-						return txErr
-					}
-					remembered = true
-				}
 			}
 			if settings.Mode != "auto" && !remembered {
 				if highRisk {

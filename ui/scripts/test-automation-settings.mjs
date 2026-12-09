@@ -26,7 +26,7 @@ const {default: react} = await import("@vitejs/plugin-react");
 const shots = process.env.AUTOMATION_SHOTS;
 if (shots) await mkdir(shots, {recursive: true});
 
-const KEYS = ["conversation_model", "background_model", "structured_output", "web_search", "group_exchange_gists", "own_replies_verbatim", "completion_review", "answer_gate", "mcp_auto_review", "personal_input_review", "remembered_approval_hours", "provider_retries", "schedule_receipt_review", "task_fanout_width", "desktop_idle_seconds", "browser_engine", "desktop_engine", "command_check_minutes", "computer_idle_off_minutes", "widget_artifacts_auto", "widget_computer_auto", "work_trace", "work_plan"];
+const KEYS = ["conversation_model", "background_model", "structured_output", "web_search", "group_exchange_gists", "own_replies_verbatim", "completion_review", "answer_gate", "mcp_auto_review", "personal_input_review", "provider_retries", "schedule_receipt_review", "task_fanout_width", "desktop_idle_seconds", "browser_engine", "desktop_engine", "command_check_minutes", "computer_idle_off_minutes", "widget_artifacts_auto", "widget_computer_auto", "work_trace", "work_plan"];
 // System > Behavior: the common rows in their order, then the five folded groups with their rows.
 const COMMON = ["web_search", "structured_output", "work_plan", "widget_artifacts_auto", "widget_computer_auto", "computer_idle_off_minutes", "work_trace", "provider_retries"];
 const FOLDED = {groups: ["group_exchange_gists"], replies: ["own_replies_verbatim"], reviews: ["completion_review", "answer_gate", "schedule_receipt_review"], tasks: ["task_fanout_width"], computer: ["browser_engine", "desktop_engine", "command_check_minutes"]};
@@ -46,7 +46,7 @@ import {StandingAllowances} from '../src/StandingAllowances';
 import {TimezoneProvider} from '../src/UserTimezone';
 const query=new URLSearchParams(location.search);
 const page=query.get('page')||'behavior';
-const body=page==='permissions'?<PermissionsPage/>:page==='allowances'?<StandingAllowances/>:page==='rows'?<AutomationRows groups={['models','remembered','permissions','environment']}/>:<BehaviorPage onOpenFollowups={()=>{(window as any).__openTab='followups'}}/>;
+const body=page==='permissions'?<PermissionsPage/>:page==='allowances'?<StandingAllowances/>:page==='rows'?<AutomationRows groups={['models','permissions','environment']}/>:<BehaviorPage onOpenFollowups={()=>{(window as any).__openTab='followups'}}/>;
 void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>createRoot(document.getElementById('root')!).render(<TimezoneProvider><div className="workspace"><div className="settings-page-body" data-page={page}>{body}</div></div></TimezoneProvider>));
 `);
   server = await createServer({cacheDir: viteCacheDir(), configFile: false, root: ui, plugins: [react()], server: {host: "127.0.0.1", port: 0, hmr: false}, logLevel: "error"});
@@ -66,7 +66,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     answer_gate: {group: "reviews", kind: "int", def: 2, min: 0, max: 5},
     mcp_auto_review: {group: "permissions", kind: "enum", def: "off", options: ["off", "shadow", "auto"]},
     personal_input_review: {group: "permissions", kind: "enum", def: "commands", options: ["declared", "commands", "all"]},
-    remembered_approval_hours: {group: "remembered", kind: "int", def: 24, min: 1, max: 720, unit: "hours"},
     provider_retries: {group: "common", kind: "int", def: 5, min: 0, max: 10},
     schedule_receipt_review: {group: "reviews", kind: "bool", def: true},
     task_fanout_width: {group: "tasks", kind: "int", def: 3, min: 1, max: 12},
@@ -88,7 +87,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     state.failNext = false;
     state.idle = 300;
     state.allowances = [];
-    state.remembered = [];
     requests.length = 0;
   };
   reset();
@@ -125,16 +123,11 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/auto-review-settings" && method === "GET") return {mode: state.stored.mcp_auto_review ?? "off", review_scope: "all_external_tools"};
     if (path === "/api/auto-review-settings" && method === "PUT") { state.stored.mcp_auto_review = body.mode; return {mode: body.mode, review_scope: "all_external_tools"}; }
     if (path === "/api/preferences") return {timezone: "America/Los_Angeles", timezone_configured: true};
-    if (path === "/api/standing-allowances" && method === "GET") return {allowances: state.allowances, remembered: state.remembered};
+    if (path === "/api/standing-allowances" && method === "GET") return {allowances: state.allowances};
     if (path.startsWith("/api/standing-allowances/") && method === "DELETE") {
       const id = decodeURIComponent(path.split("/").pop());
       if (!state.allowances.some(item => item.id === id)) return [404, {error: {code: "not_found", message: "standing allowance not found"}}];
       state.allowances = state.allowances.filter(item => item.id !== id);
-      return {ok: true, id};
-    }
-    if (path.startsWith("/api/conversations/") && path.includes("/remembered-approvals/") && method === "DELETE") {
-      const id = decodeURIComponent(path.split("/").pop());
-      state.remembered = state.remembered.filter(item => item.id !== id);
       return {ok: true, id};
     }
     if (path === "/api/models") return {models, source: "live", warning: ""};
@@ -198,13 +191,12 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     console.log("PASS Behavior shows the common rows, folds the rest, and every row renders with what it does and its value");
   }
 
-  // ---- 1b. Rows that sit beside their setting: the background model, the remembered-approval window, the Mac input review, the idle timeout.
+  // ---- 1b. Rows that sit beside their setting: the background model, the Mac input review, the idle timeout.
   {
     reset();
     const t = await open({page: "rows"});
-    assert.deepEqual(await t.page.locator(".auto-row").evaluateAll(rows => rows.map(r => r.dataset.key)), ["background_model", "personal_input_review", "remembered_approval_hours", "desktop_idle_seconds"], "the rows of the requested groups, without the reviewer mode");
+    assert.deepEqual(await t.page.locator(".auto-row").evaluateAll(rows => rows.map(r => r.dataset.key)), ["background_model", "personal_input_review", "desktop_idle_seconds"], "the rows of the requested groups, without the reviewer mode");
     assert.match(await row(t.page, "background_model").innerText(), /Automatic · Claude Haiku 5\.5/, "background model says what automatic means");
-    assert.equal(await row(t.page, "remembered_approval_hours").locator(".ui-select-trigger").getAttribute("data-value"), "24");
     assert.match(await row(t.page, "desktop_idle_seconds").innerText(), /5 min/, "the Bot computer service's idle timeout is shown");
     assert.equal(await row(t.page, "desktop_idle_seconds").locator(".ui-select-trigger, input").count(), 0, "a value owned elsewhere has no control");
     await pickSelect(row(t.page, "background_model"), "claude-opus-5-5");
@@ -293,7 +285,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       {id: "al-3", bot_id: "bot-two", bot_name: "Scout", server: "linear", tool: "update-issue", state: "tool_changed", created_at: "2026-10-03T16:00:00Z", use_count: 0},
       {id: "al-4", bot_id: "bot-two", bot_name: "Scout", server: "linear", tool: "delete-issue", state: "tier_changed", created_at: "2026-10-04T16:00:00Z", use_count: 0},
     ],
-    remembered: [{id: "rm-1", conversation_id: "conv-1", bot_id: "bot-tofi", bot_name: "tofi", conversation_name: "Daily notes", server: "notion", tool: "notion-create-pages", target_kind: "exact", expires_at: "2026-10-21T16:00:00Z", use_count: 1}],
   });
   {
     reset();
@@ -304,7 +295,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     assert.equal(await items.count(), 4);
     assert.match(await t.page.locator(".settings-page-body").innerText(), /also applies when the Bot works on its own, for example on a schedule/, "Settings says the allowance applies when the Bot works on its own");
     assert.match(await t.page.locator(".settings-page-body").innerText(), /Always allowed/);
-    assert.match(await t.page.locator(".settings-page-body").innerText(), /Remembered in chats/);
+    assert.doesNotMatch(await t.page.locator(".settings-page-body").innerText(), /Remembered in chats/, "chat-scoped approvals are retired");
     const first = (await items.nth(0).innerText()).replace(/\s+/g, " ");
     assert.match(first, /tofi/); assert.match(first, /notion-update-page/); assert.match(first, /notion/);
     assert.match(first, /Allowed .*2026/); assert.match(first, /Last used .*2026/); assert.match(first, /used 3 times/);
@@ -313,16 +304,11 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     assert.match(await items.nth(1).innerText(), /Server changed\. Asks again\./);
     assert.match(await items.nth(2).innerText(), /redefined by its server\. Asks again\./);
     assert.match(await items.nth(3).innerText(), /setting changed\. Asks again\./);
-    assert.equal(await t.page.locator(".standing-item[data-remembered-id]").count(), 1, "chat-scoped approvals are listed too");
-    assert.match(await t.page.locator(".standing-item[data-remembered-id]").innerText(), /Chat: Daily notes/);
     requests.length = 0;
     await items.nth(0).getByRole("button", {name: "Revoke"}).click();
     await t.page.waitForFunction(() => document.querySelectorAll(".standing-item[data-allowance-id]").length === 3);
     assert.deepEqual(requests, ["DELETE /api/standing-allowances/al-1"], "revoke is one request for that allowance");
     assert.deepEqual(state.allowances.map(item => item.id), ["al-2", "al-3", "al-4"]);
-    await t.page.locator(".standing-item[data-remembered-id]").getByRole("button", {name: "Revoke"}).click();
-    await t.page.waitForFunction(() => document.querySelectorAll(".standing-item[data-remembered-id]").length === 0);
-    assert.match(await t.page.locator(".settings-page-body").innerText(), /Nothing is remembered in any chat/);
     for (let left = 3; left > 0; left--) {
       await t.page.locator(".standing-item[data-allowance-id]").first().getByRole("button", {name: "Revoke"}).click();
       await t.page.waitForFunction(n => document.querySelectorAll(".standing-item[data-allowance-id]").length === n, left - 1);
@@ -354,7 +340,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     assert.deepEqual(requests, ['PUT /api/auto-review-settings {"mode":"shadow"}'], "Observe writes the shadow mode");
     await t.page.getByRole("button", {name: "Back"}).click();
     await t.page.locator(".permissions-page [data-section=mode]").waitFor();
-    assert.equal(await t.page.locator(".auto-row[data-key=remembered_approval_hours]").count(), 1, "the remembered-approval window sits in Remembered in chats");
     assert.deepEqual(t.errors, [], `page errors: ${t.errors}`);
     await t.close();
     console.log("PASS Permissions: Advanced subpage with the reviewer model, Observe and the Mac input review");
@@ -364,7 +349,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
   for (const [lang, locale] of [["en", "en-US"], ["zh-CN", "zh-CN"], ["zh-TW", "zh-TW"], ["ja", "ja-JP"], ["ko", "ko-KR"], ["de", "de-DE"], ["fr", "fr-FR"]]) {
     const title = JSON.parse(await readFile(join(ui, "src/locales", lang, "settings.json"), "utf8")).automation.item.web_search.name;
     reset();
-    state.stored = {remembered_approval_hours: 48, provider_retries: 0};
+    state.stored = {provider_retries: 0};
     Object.assign(state, sample());
     const t = await open({lang}, {width: 390, height: 844, locale});
     await t.page.getByText(title, {exact: true}).first().waitFor({timeout: 15000});

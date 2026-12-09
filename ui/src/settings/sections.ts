@@ -7,7 +7,7 @@ export const SETTINGS_SECTIONS = {
   general: ["account", "appearance", "region", "chats"],
   connections: ["list", "web"],
   skills: ["library"],
-  permissions: ["mode", "standing", "remembered", "advanced"],
+  permissions: ["mode", "standing", "advanced"],
   models: ["providers", "defaults", "more"],
   computer: ["resources", "environment", "keys"],
   usage: ["spend", "usage", "storage"],
@@ -44,7 +44,7 @@ export const CONNECTION_SECTIONS = ["status", "tools", "advanced", "danger"] as 
 export const LEGACY_SETTINGS_LINKS: Record<string, string> = {
   approvals: "permissions", devices: "computer", environments: "computer", "admin#version": "advanced#version",
   allowances: "permissions", "allowances#how": "permissions", "allowances#standing": "permissions#standing",
-  "allowances#remembered": "permissions#remembered", "allowances#reviewer": "permissions#advanced",
+  "allowances#remembered": "permissions#standing", "allowances#reviewer": "permissions#advanced",
   followups: "advanced#followups", tools: "connections#web", keys: "computer#keys",
   "usage#health": "advanced#diagnostics", "advanced#changes": "advanced#data", "advanced#debug": "advanced#diagnostics",
   "models#dictation": "models#more",

@@ -297,7 +297,6 @@
         "model": "The model or its reasoning effort changes from the next message. This changes cost and quality.",
         "primary": "This Bot takes your general chores first.",
         "bot_identity": "Another Bot's name or instructions change.",
-        "remembered_hours": "Approvals you remember in a chat last for a different time.",
         "revert": "The value from before the earlier change comes back.",
         "change": "The setting changes.",
         "bot_skills": "Another Bot's skills change.",
@@ -352,11 +351,6 @@
     "submitting": "Submitting…",
     "retry_submit": "Retry",
     "submit_answer": "Submit answer",
-    "remember": {
-      "hint_identifier": "Later calls to this tool on {{target}} in this chat run without asking. Revoke any time from the conversation menu.",
-      "hint_exact": "Later calls to this tool with exactly these arguments in this chat run without asking. Revoke any time from the conversation menu.",
-      "stale": "Approved, but not remembered: the tool or its settings changed."
-    },
     "always_allow": {
       "hint": "Always allow lets {{bot}} use {{tool}} on {{server}} without asking, also when it works on its own (for example on a schedule, with no one present), until you revoke it in Settings.",
       "stale": "Approved, but not saved as always allowed: the tool or its server changed."
@@ -581,27 +575,10 @@
     "decline": "Not now",
     "payload_label": "Full tool arguments, plain text",
     "submitting": "Submitting…",
-    "remember": "Approve and remember in this chat",
     "always_allow": "Always allow",
     "manage": "Manage",
     "manage_connection": "Manage {{tool}} on {{server}} in Settings",
     "manage_allowances": "Manage allowances in Settings"
-  },
-  "remembered": {
-    "title": "Remembered approvals",
-    "lead": "Tool calls you approved with “remember in this chat”. They apply only to this conversation, the same tool and target, and end on their own after 24 hours or when the tool changes.",
-    "loading": "Loading…",
-    "empty": "Nothing is remembered in this chat.",
-    "target_identifier": "Target: {{target}}",
-    "target_exact": "Exactly the approved arguments",
-    "expires": "Ends {{time}}",
-    "used_one": "used {{count}} time",
-    "used_other": "used {{count}} times",
-    "revoke": "Revoke",
-    "revoking": "Revoking…",
-    "revoke_failed": "Couldn't revoke. Try again.",
-    "load_failed": "Couldn't load remembered approvals.",
-    "close": "Close"
   },
   "reason": {
     "step": {

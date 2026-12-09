@@ -188,9 +188,8 @@ func TestSettingsAutomationDirectAndResetToDefault(t *testing.T) {
 	if out["applied"] != true || !e.s.groupTriageEnabled() {
 		t.Fatalf("reset: %+v enabled=%v", out, e.s.groupTriageEnabled())
 	}
-	// A model item and the approval window are confirm-class; the cap on the tool is the person's.
+	// The cap on the tool is the person's.
 	e.refused(`{"action":"set","key":"automation.settings_change_limit","value":50}`, "settings_forbidden")
-	e.refused(`{"action":"set","key":"automation.remembered_approval_hours","value":720}`, "settings_change_needs_approval")
 }
 
 func TestSettingsConnectionPauseResumeAndTierTightening(t *testing.T) {

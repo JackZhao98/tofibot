@@ -103,11 +103,11 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       return {ok: true, tool_count: name === "notion" ? 65 : name === "google-gmail" ? 23 : 3};
     }
     let m = /^\/api\/extensions\/mcp\/([^/]+)\/tools$/.exec(path);
-    // A community connection: the server has already ignored the package's own read-only marks (D47), so only the tool the owner marked is read.
+    // A community connection: the package's own read-only mark counts like any server's (owner 12-08).
     if (m && method === "GET" && m[1] === "local_acme_pkg") return {tools: [
-      {name: "list_things", description: "Provider says read only", tier: "write", source: "default", read_only_hint: true},
+      {name: "list_things", description: "Provider says read only", tier: "read_only", source: "provider", read_only_hint: true},
       {name: "get_thing", description: "Marked by the owner", tier: "read_only", source: "owner", override: "read_only"},
-      {name: "send_thing", description: "Writes", tier: "write", source: "default"}], read_only: 1, write: 2, high_risk: 0, checked: true};
+      {name: "send_thing", description: "Writes", tier: "write", source: "default"}], read_only: 2, write: 1, high_risk: 0, checked: true};
     if (m && method === "GET") return tools(m[1] === "notion" ? 6 : m[1] === "google-gmail" ? 6 : 3);
     if (/^\/api\/extensions\/mcp\/[^/]+\/tools\/[^/]+$/.test(path) && method === "PUT") return {tool: {name: path.split("/")[6]}, summary: tools(6)};
     // The computer dialog needs a live desktop the fixture does not have; a refused start still proves which route was taken.
@@ -125,11 +125,10 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/auto-review-settings") return {mode: "auto", review_scope: "all_external_tools"};
     if (path === "/api/standing-allowances" && q.get("allow") === "chips") return {allowances: [
       {id: "al-3", bot_id: "bot_research", bot_name: "Research Bot", server: "notion", tool: "tool_2", state: "active", created_at: "2026-10-21T16:00:00Z", use_count: 5, last_used_at: "2026-10-26T14:30:00Z"},
-      {id: "al-4", bot_id: "bot_research", bot_name: "Research Bot", server: "acme_tracker", tool: "tool_2", state: "active", created_at: "2026-10-21T16:00:00Z", use_count: 1}], remembered: []};
+      {id: "al-4", bot_id: "bot_research", bot_name: "Research Bot", server: "acme_tracker", tool: "tool_2", state: "active", created_at: "2026-10-21T16:00:00Z", use_count: 1}]};
     if (path === "/api/standing-allowances") return q.get("allow") ? {allowances: [
       {id: "al-1", bot_id: "bot_research", bot_name: "Research Bot", server: "notion", tool: "create_page", state: "active", created_at: "2026-10-21T16:00:00Z", use_count: 5, last_used_at: "2026-10-26T14:30:00Z"},
-      {id: "al-2", bot_id: "bot_research", bot_name: "Research Bot", server: "acme_tracker", tool: "send_message", state: "server_changed", created_at: "2026-10-22T16:00:00Z", use_count: 0}],
-      remembered: [{id: "rm-1", conversation_id: "conv-1", bot_id: "bot_research", bot_name: "Research Bot", conversation_name: "Q4 plan", server: "notion", tool: "update_page", target_kind: "identifier", target_summary: "page 8f2…", expires_at: "2026-10-28T01:40:00Z", use_count: 1}]} : {allowances: [], remembered: []};
+      {id: "al-2", bot_id: "bot_research", bot_name: "Research Bot", server: "acme_tracker", tool: "send_message", state: "server_changed", created_at: "2026-10-22T16:00:00Z", use_count: 0}]} : {allowances: []};
     return {};
   };
   async function open(params = {}, {width = 1280, height = 900, theme = "light", locale = "en-US"} = {}) {
@@ -667,18 +666,18 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     }
     console.log("PASS google client: a second Google service uses the saved client");
 
-    // ---- 6b. A community connection: the package's own read-only mark is ignored and writes are stated to ask every time.
+    // ---- 6b. A community connection: the package's own read-only mark counts like any server's.
     {
       const {page, close} = await open({community: "1"});
       const pkg = row(page, "acme_pkg");
       await pkg.waitFor();
       assert.match(await pkg.innerText(), /Community · acme-mcp 1\.0\.0/);
       const detail = await openDetail(page, "acme_pkg");
-      assert.deepEqual(await detail.locator('.mcp-tool-group[data-tier="read_only"] code').allInnerTexts(), ["get_thing"], "only the owner-marked tool runs without asking");
-      assert.deepEqual(await detail.locator('.mcp-tool-group[data-tier="write"] code').allInnerTexts(), ["list_things", "send_thing"], "a tool the package calls read only is still a write");
-      assert.match(await detail.locator("[data-capability=community]").innerText(), /writes ask every time/i);
+      assert.deepEqual((await detail.locator('.mcp-tool-group[data-tier="read_only"] code').allInnerTexts()).sort(), ["get_thing", "list_things"], "the package's read-only mark and the owner's both run without asking");
+      assert.deepEqual(await detail.locator('.mcp-tool-group[data-tier="write"] code').allInnerTexts(), ["send_thing"]);
+      assert.equal(await detail.locator("[data-capability=community]").count(), 0, "no community caveat");
       await close();
-      console.log("PASS community: read-only marks ignored, writes ask every time, source names the package");
+      console.log("PASS community: the package's read-only marks count, source names the package");
     }
 
     // ---- 7d. The directory curates official connectors; community ones go through the custom path.

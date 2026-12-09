@@ -1440,10 +1440,6 @@
         "name": "工具调用自动复核",
         "what": "由后台复核员审查对外部工具的调用。“观察”只记录建议；“自动”允许低风险调用按其判断放行。"
       },
-      "remembered_approval_hours": {
-        "name": "记住的审批有效期",
-        "what": "审批时选择“记住”后，同一调用在该对话里这么长时间内无需再次确认。"
-      },
       "provider_retries": {
         "name": "自动重试次数",
         "what": "模型服务出现过载、断线等临时错误时，最多重试这么多次才判定失败。设为 0 即不重试。"
@@ -1733,17 +1729,7 @@
       "server_changed": "服务器已变更，将重新询问。",
       "tool_changed": "服务器重新定义了该工具，将重新询问。",
       "tier_changed": "该工具的设置已变更，将重新询问。",
-      "used_other": "已使用 {{count}} 次",
-      "remembered": {
-        "title": "在对话中记住的批准",
-        "description": "你在某个对话里选择记住的批准，只在该对话内有效，到期自动结束。",
-        "empty": "没有任何对话记住了批准。",
-        "target_identifier": "目标：{{target}}",
-        "target_exact": "仅限已批准的完整参数",
-        "ends": "{{time}} 结束",
-        "chat": "对话：{{name}}",
-        "unknown_chat": "某个对话"
-      }
+      "used_other": "已使用 {{count}} 次"
     },
     "how": {
       "title": "工具怎么问",

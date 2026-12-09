@@ -19,7 +19,7 @@ import type { ConnectionKind } from "./status";
 /** Facts the Advanced section lists. Each is optional: a section row appears only for what this connection has. */
 export type AdvancedFacts = {
   source?: string; repo?: { name: string; stars?: number }; address?: string; transport?: MCPTransport; headers?: string[];
-  allow?: string[]; deny?: string[]; scopes?: string[]; redirect?: "loopback"; pkg?: string; project?: string; previewNote?: boolean; communityNote?: boolean;
+  allow?: string[]; deny?: string[]; scopes?: string[]; redirect?: "loopback"; pkg?: string; project?: string; previewNote?: boolean;
 };
 export type DetailConfirm = { text: string; submit: string; onCancel: () => void; onConfirm: () => void };
 export type DetailDanger = { key: string; label: string; onSelect: () => void; remove?: boolean }[];
@@ -30,7 +30,7 @@ export type ConnectionDetailViewProps = {
   primary: RowPrimary | null; menu: RowMenuItem[]; busy: boolean;
   /** Account, services and project lines of a Google connection. */
   facts: string[];
-  tiers: ToolTierList | null; onTiers: (value: ToolTierList) => void; community: boolean; toolsError?: string;
+  tiers: ToolTierList | null; onTiers: (value: ToolTierList) => void; toolsError?: string;
   advanced: AdvancedFacts; help?: ReactNode;
   /** A tool to scroll to and flash once the list is in (the approval card's "Manage" link). */
   focusTool?: string;
@@ -65,8 +65,8 @@ function TierMenu({ tool, busy, saving, onPick }: { tool: ToolTierView; busy: bo
   </div>;
 }
 
-/** Tools grouped by permission, a menu per tool, community rule stated. */
-function ToolsSection({ serverName, tiers, onTiers, busy, community, refreshing, loadError, focusTool, allowances, onRevoke, onDrop }: { serverName: string; tiers: ToolTierList | null; onTiers: (value: ToolTierList) => void; busy: boolean; community: boolean; refreshing: boolean; loadError?: string; focusTool?: string; allowances: StandingAllowance[]; onRevoke: (item: StandingAllowance) => Promise<void>; onDrop: (id: string) => void }) {
+/** Tools grouped by permission, a menu per tool. */
+function ToolsSection({ serverName, tiers, onTiers, busy, refreshing, loadError, focusTool, allowances, onRevoke, onDrop }: { serverName: string; tiers: ToolTierList | null; onTiers: (value: ToolTierList) => void; busy: boolean; refreshing: boolean; loadError?: string; focusTool?: string; allowances: StandingAllowance[]; onRevoke: (item: StandingAllowance) => Promise<void>; onDrop: (id: string) => void }) {
   const { t } = useTranslation("extensions");
   const [saving, setSaving] = useState("");
   const [error, setError] = useState("");
@@ -110,7 +110,6 @@ function ToolsSection({ serverName, tiers, onTiers, busy, community, refreshing,
     <h4 id="conn-tools-title">{t("tools.title", { count: tiers?.tools.length ?? 0 })}</h4>
     <p className="conn-lead">{t("tools.explain")}</p>
     <p className="conn-lead" data-note="bot-default">{t("tools.default_note")}</p>
-    {community && <p className="conn-lead" data-capability="community">{t("capabilities.community_note")}</p>}
     {(error || loadError) && <p className="mcp-service-error" role="alert">{error || loadError}</p>}
     {tiers && tiers.tools.length === 0 && <p className="conn-lead">{t("tools.empty")}</p>}
     {groups.map(group => group.tools.length > 0 && <div key={group.tier} className="mcp-tool-group" data-tier={group.tier} role="group" aria-label={t(`tools.group.${group.tier}`)}>
@@ -179,7 +178,6 @@ function AdvancedSection({ facts }: { facts: AdvancedFacts }) {
   return <section className="conn-section" data-section="advanced"><div className="conn-card">
     <Disclosure title={t("detail.advanced.title")}>
       <dl className="conn-facts">{rows.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
-      {facts.communityNote && <p className="conn-lead">{t("connections.details.community_review")}</p>}
       {facts.previewNote && <p className="conn-lead">{t("connections.preview_note")}</p>}
     </Disclosure>
   </div></section>;
@@ -212,7 +210,7 @@ export function ConnectionDetailView(props: ConnectionDetailViewProps) {
     </section>
     {props.toolsUnavailable
       ? <section className="conn-section" data-section="tools" aria-labelledby="conn-tools-title"><h4 id="conn-tools-title">{t("tools.title", { count: 0 })}</h4><p className="conn-lead">{t("tools.unavailable")}</p></section>
-      : <ToolsSection serverName={props.serverName} tiers={props.tiers} onTiers={props.onTiers} busy={props.busy} community={props.community} refreshing={props.refreshing} loadError={props.toolsError} focusTool={props.focusTool} allowances={props.allowances} onRevoke={props.onRevoke} onDrop={props.onDropAllowance} />}
+      : <ToolsSection serverName={props.serverName} tiers={props.tiers} onTiers={props.onTiers} busy={props.busy} refreshing={props.refreshing} loadError={props.toolsError} focusTool={props.focusTool} allowances={props.allowances} onRevoke={props.onRevoke} onDrop={props.onDropAllowance} />}
     <BotsSection name={props.name} bots={props.bots} onAll={props.onBotsAll} onChosen={props.onBotsChosen} />
     <AdvancedSection facts={props.advanced} />
     <section className="conn-section conn-danger" data-section="danger" aria-labelledby="conn-danger-title">

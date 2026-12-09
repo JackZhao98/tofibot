@@ -288,10 +288,9 @@ type MCPToolTierView struct {
 // resolveMCPToolTier is the single place the contract's precedence lives: a
 // fresh owner override wins; a stale one only tightens; the provider's
 // readOnlyHint makes an unambiguous tool read_only; everything else is write.
-// For a community server (code a person installed, never vetted by TOFI) the
-// hint is only shown, never obeyed: MCP annotations from an unvetted server are
-// untrusted, so every tool is reviewed until the owner marks it.
-func resolveMCPToolTier(name string, rec *mcpToolTierRecord, legacyTrusted, community bool) MCPToolTierView {
+// Every server's hint is obeyed, a community package's included: adding a
+// server is the owner's decision to trust it (owner, 2026-12-08).
+func resolveMCPToolTier(name string, rec *mcpToolTierRecord, legacyTrusted bool) MCPToolTierView {
 	view := MCPToolTierView{RemoteName: name, Tier: MCPTierWrite, Source: MCPTierSourceDefault}
 	override, overrideDigest := "", ""
 	if rec != nil {
@@ -302,7 +301,7 @@ func resolveMCPToolTier(name string, rec *mcpToolTierRecord, legacyTrusted, comm
 		// schemas; no single annotation describes it, so the provider's mark
 		// does not apply. destructiveHint never changes the tier: it is passed
 		// to the reviewer as evidence.
-		if rec.AnnotationsPresent && rec.ReadOnlyHint && !rec.Duplicated && !community {
+		if rec.AnnotationsPresent && rec.ReadOnlyHint && !rec.Duplicated {
 			view.Tier, view.Source = MCPTierReadOnly, MCPTierSourceProvider
 		}
 		override, overrideDigest = rec.Override, rec.OverrideDigest
@@ -344,7 +343,7 @@ func (s *mcpToolTierStore) resolve(server string, cfg MCPServerConfig, tool stri
 	} else {
 		legacy = trustedReadOnlyTool(cfg, tool)
 	}
-	return resolveMCPToolTier(tool, rec, legacy, communityServer(cfg))
+	return resolveMCPToolTier(tool, rec, legacy)
 }
 
 // resolveForBot is resolve with one Bot's own tier laid over the global one
@@ -576,7 +575,7 @@ func (m *Manager) SetToolTierOverride(server, tool, tier string) (MCPToolTierVie
 	if err := s.saveLocked(); err != nil {
 		return MCPToolTierView{}, err
 	}
-	return resolveMCPToolTier(tool, rec, false, false), nil
+	return resolveMCPToolTier(tool, rec, false), nil
 }
 
 // MCPToolTierList is the per-service summary the settings page shows.
@@ -622,7 +621,7 @@ func (m *Manager) ListToolTiersForBot(botID, server string) MCPToolTierList {
 			rec = srv.Tools[name]
 		}
 		legacy := (srv == nil || !srv.MigratedTrusted) && trustedReadOnlyTool(cfg, name)
-		view := resolveMCPToolTier(name, rec, legacy, communityServer(cfg))
+		view := resolveMCPToolTier(name, rec, legacy)
 		view.GlobalTier = view.Tier
 		if botID != "" && m.cfg.BotToolTier != nil {
 			if tier, digest, ok := m.cfg.BotToolTier(botID, server, name); ok && ValidMCPToolTier(tier) {
@@ -706,7 +705,7 @@ func (m *Manager) RunToolReadOnly(runToolName string) bool {
 	if m.cfg.BotToolTierRaised != nil && m.cfg.BotToolTierRaised(server, matched) {
 		return false
 	}
-	return resolveMCPToolTier(matched, rec, legacy, communityServer(cfg)).Tier == MCPTierReadOnly
+	return resolveMCPToolTier(matched, rec, legacy).Tier == MCPTierReadOnly
 }
 
 // clearToolTiersLocked forgets a server's policy. Callers hold the

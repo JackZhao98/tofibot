@@ -338,7 +338,6 @@
     "computer_on": "Bot 電腦,已開機",
     "computer_off": "Bot 電腦,已關機",
     "computer_driving": "Bot 電腦,已開機。{{name}} 正在使用",
-    "remembered_approvals": "此對話的核准",
     "open_artifacts": "開啟作品",
     "tasks": "任務",
     "group_settings": "群組設定",

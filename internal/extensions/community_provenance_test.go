@@ -5,18 +5,16 @@ import (
 	"encoding/json"
 	"net/http"
 	"path/filepath"
-	"strings"
 	"sync/atomic"
 	"testing"
 
 	"github.com/modelcontextprotocol/go-sdk/mcp"
 )
 
-// A package a person installed is community code. Its own readOnlyHint is shown
-// but never obeyed: a tool it calls read only still goes to review, so a
-// mislabelled write cannot run without a person. Curated and remote servers
-// keep the provider-authority contract.
-func TestCommunityServerNeverTrustsProviderReadOnlyHint(t *testing.T) {
+// A package a person installed is trusted like any other server: adding it is
+// the owner's decision, so its own readOnlyHint is obeyed (owner, 2026-12-08),
+// and the owner can still tighten a tool.
+func TestCommunityServerReadOnlyHintIsObeyed(t *testing.T) {
 	backend := fixtureServer("community", "1")
 	var remoteCalls atomic.Int32
 	backend.AddTool(fixtureTool("fetch", func(tool *mcp.Tool) { tool.Annotations = &mcp.ToolAnnotations{ReadOnlyHint: true} }), func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
@@ -26,37 +24,27 @@ func TestCommunityServerNeverTrustsProviderReadOnlyHint(t *testing.T) {
 	transport := syntheticMCPGateTransport{fixtureHTTPHandler(backend)}
 	manager := NewManager(Config{MCPConfigPath: filepath.Join(t.TempDir(), "mcp.json"), HTTPTransport: func(string) (http.RoundTripper, error) { return transport, nil }})
 	community := &MCPProvenance{Origin: MCPOriginCommunity, Kind: "npm", Package: "@example/community-server", Version: "1.2.3"}
-	for name, provenance := range map[string]*MCPProvenance{"local_community": community, "curated": nil} {
-		if err := manager.SaveMCP(name, MCPServerConfig{URL: "https://synthetic.invalid/" + name, Provenance: provenance}, false); err != nil {
-			t.Fatal(err)
-		}
+	if err := manager.SaveMCP("local_community", MCPServerConfig{URL: "https://synthetic.invalid/local_community", Provenance: community}, false); err != nil {
+		t.Fatal(err)
 	}
 	prepared, err := manager.PrepareDiscoverableForBotWithCallGate(context.Background(), "bot", nil, nil)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer prepared.Close()
-	call := func(server string) error {
-		if _, err := discoveryTool(t, prepared, "search_mcp_tools").Execute(context.Background(), json.RawMessage(`{"server":"`+server+`","query":"fetch"}`)); err != nil {
-			return err
-		}
-		_, err := discoveryTool(t, prepared, "call_mcp_tool").Execute(context.Background(), json.RawMessage(`{"name":"mcp_`+server+`__fetch","arguments":{}}`))
-		return err
-	}
-	if err := call("local_community"); err == nil || !strings.Contains(err.Error(), "approval gate") || remoteCalls.Load() != 0 {
-		t.Fatalf("community tool marked read-only ran without a gate: %v calls=%d", err, remoteCalls.Load())
-	}
-	if v := manager.MCPToolTier("local_community", "fetch"); v.Tier != MCPTierWrite || v.Source != MCPTierSourceDefault || !v.ReadOnlyHint {
-		t.Fatalf("the hint must be visible but not obeyed: %+v", v)
-	}
-	if err := call("curated"); err != nil || remoteCalls.Load() != 1 {
-		t.Fatalf("a non-community server keeps provider authority: %v calls=%d", err, remoteCalls.Load())
-	}
-	// The owner's own decision still applies to a community tool.
-	if _, err := manager.SetToolTierOverride("local_community", "fetch", string(MCPTierReadOnly)); err != nil {
+	if _, err := discoveryTool(t, prepared, "search_mcp_tools").Execute(context.Background(), json.RawMessage(`{"server":"local_community","query":"fetch"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if v := manager.MCPToolTier("local_community", "fetch"); v.Tier != MCPTierReadOnly || v.Source != MCPTierSourceOwner {
+	if _, err := discoveryTool(t, prepared, "call_mcp_tool").Execute(context.Background(), json.RawMessage(`{"name":"mcp_local_community__fetch","arguments":{}}`)); err != nil || remoteCalls.Load() != 1 {
+		t.Fatalf("a community tool marked read only must run without a gate: %v calls=%d", err, remoteCalls.Load())
+	}
+	if v := manager.MCPToolTier("local_community", "fetch"); v.Tier != MCPTierReadOnly || v.Source != MCPTierSourceProvider {
+		t.Fatalf("the provider's mark decides: %+v", v)
+	}
+	if _, err := manager.SetToolTierOverride("local_community", "fetch", string(MCPTierWrite)); err != nil {
+		t.Fatal(err)
+	}
+	if v := manager.MCPToolTier("local_community", "fetch"); v.Tier != MCPTierWrite || v.Source != MCPTierSourceOwner {
 		t.Fatalf("owner override on a community tool: %+v", v)
 	}
 }

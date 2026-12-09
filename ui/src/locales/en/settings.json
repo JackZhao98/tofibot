@@ -1454,10 +1454,6 @@
         "name": "Automatic review of tool calls",
         "what": "A background reviewer looks at calls to outside tools. Observe only records advice; Auto lets low-risk calls go through on its say-so."
       },
-      "remembered_approval_hours": {
-        "name": "Remembered approvals last",
-        "what": "When you choose Remember on an approval, the same call is allowed in that chat for this long."
-      },
       "provider_retries": {
         "name": "Automatic retries",
         "what": "Temporary model errors, such as overload or a dropped connection, are retried this many times before a run fails. 0 turns retries off."
@@ -1748,16 +1744,6 @@
       "tool_changed": "The tool was redefined by its server. Asks again.",
       "tier_changed": "This tool's setting changed. Asks again.",
       "used_other": "used {{count}} times",
-      "remembered": {
-        "title": "Remembered in chats",
-        "description": "Approvals you remembered inside one conversation. They apply only there and end on their own.",
-        "empty": "Nothing is remembered in any chat.",
-        "target_identifier": "Target: {{target}}",
-        "target_exact": "Exactly the approved arguments",
-        "ends": "Ends {{time}}",
-        "chat": "Chat: {{name}}",
-        "unknown_chat": "A conversation"
-      },
       "used_one": "used {{count}} time"
     },
     "how": {

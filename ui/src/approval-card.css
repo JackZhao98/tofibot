@@ -25,9 +25,6 @@
 .approval-actions { display:flex; flex-wrap:wrap; align-items:center; gap:10px; margin-top:14px; padding:0 4px 5px 0; }
 .approval-secondary { margin-left:auto; }
 .approval-secondary button { padding:6px 0; border:0; background:none; box-shadow:none; color:var(--muted); font:13px/1.5 var(--font-body); text-decoration:underline; text-underline-offset:3px; }
-.approval-remember { display:flex; flex-wrap:wrap; align-items:center; gap:6px 12px; margin-top:4px; padding:0 4px 2px 0; }
-.approval-remember-button { padding:5px 0; border:0; background:none; box-shadow:none; color:var(--ink-soft); font:600 13px/1.5 var(--font-body); text-decoration:underline; text-underline-offset:3px; }
-.approval-remember-button:disabled { opacity:.58; cursor:default; }
 .approval-remember-hint { color:var(--muted); font:12px/1.5 var(--font-body); overflow-wrap:anywhere; }
 .approval-note { margin:8px 0 0; color:var(--muted); font:12px/1.6 var(--font-body); }
 .approval-error { margin:10px 0 0; color:var(--danger-text); font:13px/1.6 var(--font-body); overflow-wrap:anywhere; }

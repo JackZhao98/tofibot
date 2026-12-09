@@ -1468,10 +1468,6 @@
         "name": "Revue automatique des appels d’outils",
         "what": "Un relecteur en arrière-plan examine les appels aux outils externes. Observer n’enregistre que des avis ; Auto laisse passer les appels à faible risque sur son jugement."
       },
-      "remembered_approval_hours": {
-        "name": "Durée des approbations mémorisées",
-        "what": "Si vous choisissez Mémoriser lors d’une approbation, le même appel est autorisé dans cette discussion pendant cette durée."
-      },
       "provider_retries": {
         "name": "Nouvelles tentatives automatiques",
         "what": "Les erreurs passagères du modèle, comme une surcharge ou une connexion coupée, sont retentées ce nombre de fois avant l’échec. 0 désactive les nouvelles tentatives."
@@ -1762,16 +1758,6 @@
       "tool_changed": "Le serveur a redéfini l'outil. La question sera reposée.",
       "tier_changed": "Le réglage de cet outil a changé. La question sera reposée.",
       "used_other": "utilisée {{count}} fois",
-      "remembered": {
-        "title": "Mémorisées dans une conversation",
-        "description": "Approbations mémorisées au sein d'une conversation. Elles ne valent que là et prennent fin d'elles-mêmes.",
-        "empty": "Rien n'est mémorisé dans aucune conversation.",
-        "target_identifier": "Cible : {{target}}",
-        "target_exact": "Exactement les arguments approuvés",
-        "ends": "Se termine {{time}}",
-        "chat": "Conversation : {{name}}",
-        "unknown_chat": "Une conversation"
-      },
       "used_one": "utilisée {{count}} fois",
       "used_many": "utilisée {{count}} fois"
     },

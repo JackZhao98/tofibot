@@ -230,7 +230,7 @@ func TestCodexOnlyWorkspaceFallsBackToCodexModel(t *testing.T) {
 func TestAutomationSettingsInventoryAndDefaults(t *testing.T) {
 	s := providerServer(t, nil, nil)
 	body := autoGet(t, s)
-	want := []string{"environment_order_web", "environment_order_app", "environment_failover", autoComputerImageUpdate, autoConversationModel, autoBackgroundModel, autoStructuredOutput, autoWebSearch, autoWebFetchLimit, autoGroupExchangeGists, autoOwnRepliesVerbatim, autoTaskRetentionDays, autoUploadRetentionDays, autoBotsKeepFiles, autoCompletionReview, autoAnswerGate, autoMCPReview, autoPersonalInputReview, autoMacFolderReview, autoRememberedApprovalHrs, autoProviderRetries, autoScheduleReceiptReview, autoDesktopIdle, autoBrowserEngine, autoDesktopEngine, autoGroupTriage, autoGroupTriageModel, autoGroupFollowUp, autoCommandCheckMinutes, autoComputerIdleOff, autoTaskStallRounds, autoTaskTreeIdleLimit, autoTaskFanoutWidth, autoTaskFanoutDepth, autoTaskPartDeadline, autoTaskPartDeadlineSched, autoWidgetArtifacts, autoWidgetComputer, autoWorkTrace, autoWorkPlan, autoTraceRetentionDays, autoTracePrivateOrigins, autoMonthlySpendLimit, autoSettingsChangeLimit}
+	want := []string{"environment_order_web", "environment_order_app", "environment_failover", autoComputerImageUpdate, autoConversationModel, autoBackgroundModel, autoStructuredOutput, autoWebSearch, autoWebFetchLimit, autoGroupExchangeGists, autoOwnRepliesVerbatim, autoTaskRetentionDays, autoUploadRetentionDays, autoBotsKeepFiles, autoCompletionReview, autoAnswerGate, autoMCPReview, autoPersonalInputReview, autoMacFolderReview, autoProviderRetries, autoScheduleReceiptReview, autoDesktopIdle, autoBrowserEngine, autoDesktopEngine, autoGroupTriage, autoGroupTriageModel, autoGroupFollowUp, autoCommandCheckMinutes, autoComputerIdleOff, autoTaskStallRounds, autoTaskTreeIdleLimit, autoTaskFanoutWidth, autoTaskFanoutDepth, autoTaskPartDeadline, autoTaskPartDeadlineSched, autoWidgetArtifacts, autoWidgetComputer, autoWorkTrace, autoWorkPlan, autoTraceRetentionDays, autoTracePrivateOrigins, autoMonthlySpendLimit, autoSettingsChangeLimit}
 	if len(body.Items) != len(want) {
 		t.Fatalf("%d items, want %d", len(body.Items), len(want))
 	}
@@ -239,7 +239,7 @@ func TestAutomationSettingsInventoryAndDefaults(t *testing.T) {
 			t.Fatalf("item %d is %s, want %s", i, body.Items[i].Key, key)
 		}
 	}
-	defaults := map[string]any{"environment_order_web": "bot_computer", "environment_order_app": "this_mac", "environment_failover": true, autoConversationModel: "claude-sonnet-5-5", autoStructuredOutput: true, autoWebSearch: true, autoGroupExchangeGists: true, autoGroupTriage: true, autoGroupFollowUp: true, autoWidgetArtifacts: true, autoWidgetComputer: true, autoWorkPlan: true, autoOwnRepliesVerbatim: float64(3), autoTaskRetentionDays: float64(30), autoCommandCheckMinutes: float64(60), autoComputerIdleOff: float64(15), autoTaskStallRounds: float64(3), autoTaskTreeIdleLimit: float64(30), autoTaskFanoutWidth: float64(4), autoTaskFanoutDepth: float64(2), autoTaskPartDeadline: float64(30), autoTaskPartDeadlineSched: float64(60), autoCompletionReview: true, autoAnswerGate: float64(2), autoMCPReview: "off", autoPersonalInputReview: "commands", autoBrowserEngine: "playwright", autoDesktopEngine: "classic", autoRememberedApprovalHrs: float64(24), autoProviderRetries: float64(8), autoScheduleReceiptReview: true}
+	defaults := map[string]any{"environment_order_web": "bot_computer", "environment_order_app": "this_mac", "environment_failover": true, autoConversationModel: "claude-sonnet-5-5", autoStructuredOutput: true, autoWebSearch: true, autoGroupExchangeGists: true, autoGroupTriage: true, autoGroupFollowUp: true, autoWidgetArtifacts: true, autoWidgetComputer: true, autoWorkPlan: true, autoOwnRepliesVerbatim: float64(3), autoTaskRetentionDays: float64(30), autoCommandCheckMinutes: float64(60), autoComputerIdleOff: float64(15), autoTaskStallRounds: float64(3), autoTaskTreeIdleLimit: float64(30), autoTaskFanoutWidth: float64(4), autoTaskFanoutDepth: float64(2), autoTaskPartDeadline: float64(30), autoTaskPartDeadlineSched: float64(60), autoCompletionReview: true, autoAnswerGate: float64(2), autoMCPReview: "off", autoPersonalInputReview: "commands", autoBrowserEngine: "playwright", autoDesktopEngine: "classic", autoProviderRetries: float64(8), autoScheduleReceiptReview: true}
 	for key, def := range defaults {
 		item := body.find(t, key)
 		if item.Default != def || item.Value != def || item.Source != "default" {
@@ -268,7 +268,6 @@ func TestAutomationSettingsReadWriteEachItem(t *testing.T) {
 		{autoAnswerGate, "4", float64(4), func() bool { return s.answerGateRounds() == 4 }},
 		{autoMCPReview, `"shadow"`, "shadow", func() bool { x, _ := s.store.getAutoReviewSettings(); return x.Mode == "shadow" }},
 		{autoPersonalInputReview, `"all"`, "all", func() bool { return s.autoValue(autoPersonalInputReview) == personalReviewAll }},
-		{autoRememberedApprovalHrs, "48", float64(48), func() bool { return s.rememberedApprovalWindow().Hours() == 48 }},
 		{autoProviderRetries, "2", float64(2), func() bool { return s.providerRetries() == 2 }},
 		{autoScheduleReceiptReview, "false", false, func() bool { return !s.scheduleReceiptReviewEnabled() }},
 		{autoGroupTriage, "false", false, func() bool { return !s.groupTriageEnabled() }},
@@ -563,23 +562,6 @@ func TestOwnReplyGistWindowFollowsTheSetting(t *testing.T) {
 			t.Fatalf("keep %d replies verbatim: %d gisted, want %d", tc.keep, gisted, tc.gisted)
 		}
 		s.Close()
-	}
-}
-
-func TestRememberedApprovalWindowFollowsTheSetting(t *testing.T) {
-	f := newAutoReviewFixture(t)
-	two := "2"
-	if err := f.s.saveAutomationValue(autoRememberedApprovalHrs, &two); err != nil {
-		t.Fatal(err)
-	}
-	approveAndRemember(t, f)
-	grants, err := f.s.store.listRememberedApprovals(f.c.ID)
-	if err != nil || len(grants) != 1 {
-		t.Fatalf("grants=%v err=%v", grants, err)
-	}
-	expires, err := time.Parse(time.RFC3339Nano, grants[0].ExpiresAt)
-	if err != nil || expires.After(time.Now().Add(2*time.Hour+time.Minute)) || expires.Before(time.Now().Add(2*time.Hour-time.Minute)) {
-		t.Fatalf("a grant made under a 2 hour setting expires at %s", grants[0].ExpiresAt)
 	}
 }
 

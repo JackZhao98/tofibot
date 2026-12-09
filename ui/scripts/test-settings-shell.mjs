@@ -103,7 +103,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
   // Permissions page state the stub serves and records: each Bot's own mode, the account mode, the reviewer (background) model.
   const perm = {modes: {bot_research: "auto", bot_inbox: "ask", bot_notes: "ask", bot_old: "ask"}, account: "shadow", reviewer: "", writes: []};
   const resetPerm = () => { Object.assign(perm.modes, {bot_research: "auto", bot_inbox: "ask", bot_notes: "ask", bot_old: "ask"}); perm.account = "shadow"; perm.reviewer = ""; perm.writes.length = 0; };
-  // The 39 behaviors the server reports (internal/app/automation_settings.go), `group` being where the page shows each (settings-simplify).
+  // The 38 behaviors the server reports (internal/app/automation_settings.go), `group` being where the page shows each (settings-simplify).
   const AUTOMATION = [
     {"key": "conversation_model", "group": "defaults", "kind": "model", "default": "codex-gpt-6-sol"},
     {"key": "background_model", "group": "models", "kind": "model", "default": "gpt-6-luna"},
@@ -119,7 +119,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     {"key": "answer_gate", "group": "reviews", "kind": "int", "default": 2, "min": 0, "max": 5},
     {"key": "mcp_auto_review", "group": "permissions", "kind": "enum", "default": "off", "options": ["off", "shadow", "auto"]},
     {"key": "personal_input_review", "group": "permissions", "kind": "enum", "default": "commands", "options": ["declared", "commands", "all"]},
-    {"key": "remembered_approval_hours", "group": "remembered", "kind": "int", "default": 24, "min": 1, "max": 720, "unit": "hours"},
     {"key": "provider_retries", "group": "common", "kind": "int", "default": 8, "min": 0, "max": 10},
     {"key": "schedule_receipt_review", "group": "reviews", "kind": "bool", "default": true},
     {"key": "desktop_idle_seconds", "group": "environment", "kind": "readonly", "default": null, "unit": "seconds"},
@@ -234,7 +233,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/storage") return query.get("storage") === "full" ? storageSample(10 * GIB_ALL, 10 * GIB_ALL) : storageSample(1.5 * GIB_ALL, query.get("storage") === "unlimited" ? null : 10 * GIB_ALL);
     if (path === "/api/bots") return {bots: [{id: "bot_research", name: "Research Bot", archived: false}, {id: "bot_inbox", name: "Inbox Bot", archived: false}, {id: "bot_notes", name: "Notes Bot", archived: false}, {id: "bot_old", name: "Retired Bot", archived: true}].map(bot => ({...bot, approval_mode: perm.modes[bot.id]}))};
     if (path === "/api/preferences") return {timezone: "America/Los_Angeles", timezone_configured: true};
-    if (path === "/api/standing-allowances") return {allowances: [], remembered: []};
+    if (path === "/api/standing-allowances") return {allowances: []};
     if (path === "/api/settings-changes") return {changes: []};
     if (/^\/api\/extensions\/mcp\/[^/]+\/bots$/.test(path)) return {all: true, bots: []};
     if (path === "/api/automation-settings") return {items: automationItems()};
@@ -1447,10 +1446,10 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     console.log("PASS visual language: head row with a 26px title and a hairline, three rail groups, 760px column, no hard shadow on General and System, at most one primary per view, 46x26 switch");
   }
 
-  // ---- 7h. Behavior (settings-simplify P1, Q1 = C + A): a subpage of System with the real 39 items, 8 common rows and five folded groups;
+  // ---- 7h. Behavior (settings-simplify P1, Q1 = C + A): a subpage of System with the real 38 items, 8 common rows and five folded groups;
   // the rest sit beside their setting. Every item is still reachable (D15) and the old links land on them.
   {
-    const MOVED = ["conversation_model", "background_model", "group_triage_model", "mcp_auto_review", "personal_input_review", "remembered_approval_hours", "desktop_idle_seconds", "settings_change_limit", "monthly_spend_limit_usd"];
+    const MOVED = ["conversation_model", "background_model", "group_triage_model", "mcp_auto_review", "personal_input_review", "desktop_idle_seconds", "settings_change_limit", "monthly_spend_limit_usd"];
     const behavior = ["web_search", "structured_output", "widget_artifacts_auto", "widget_computer_auto", "computer_idle_off_minutes", "work_trace", "work_plan", "provider_retries"];
     const folded = ["group_exchange_gists", "group_triage", "group_followup_to_working", "web_fetch_limit", "own_replies_verbatim", "task_retention_days", "upload_retention_days", "bots_can_keep_files", "completion_review", "answer_gate", "schedule_receipt_review", "task_stall_rounds", "task_tree_idle_message_limit", "task_fanout_width", "task_fanout_depth", "task_part_deadline_minutes", "task_part_deadline_scheduled_minutes", "browser_engine", "desktop_engine", "command_check_minutes", "trace_retention_days", "trace_private_origins"];
     const {page, close} = await open({tab: "advanced"});
@@ -1465,7 +1464,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     assert.equal(await sub.locator(".st-fold").count(), 5, "five folded groups");
     for (const fold of await sub.locator(".st-fold > button").all()) await fold.click();
     assert.deepEqual(await keys(sub), [...behavior, ...folded].sort(), "the other 20 rows sit in the folded groups");
-    assert.equal(behavior.length + folded.length + MOVED.length, 39, "all 39 behaviors are accounted for");
+    assert.equal(behavior.length + folded.length + MOVED.length, 38, "all 38 behaviors are accounted for");
     assert.equal(await sub.locator(".auto-row .settings-row-copy p").count() >= behavior.length + folded.length, true, "each row keeps its one-line description");
     await sub.getByRole("button", {name: "Follow-ups"}).click();
     await body.locator('[data-section="followups"]').waitFor();
@@ -1481,7 +1480,8 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     assert.deepEqual(await keys(models), ["background_model", "group_triage_model"], "Models > More holds the two background models");
     await page.locator('.settings-tabs [data-tab="permissions"]').click();
     const permissions = page.locator('.settings-page-body[data-page="permissions"]');
-    await permissions.locator('.auto-row[data-key="remembered_approval_hours"]').waitFor();
+    await permissions.locator('[data-section="standing"]').waitFor();
+    assert.equal(await permissions.locator('[data-section="remembered"]').count(), 0, "chat-scoped approvals are retired");
     await permissions.getByRole("button", {name: "Advanced"}).click();
     await permissions.locator('.auto-row[data-key="personal_input_review"]').waitFor();
     assert.equal(await permissions.locator('.auto-row[data-key="mcp_auto_review"]').count() + await page.locator('.auto-row[data-key="conversation_model"]').count(), 0, "the reviewer mode and the conversation model have no Behavior row");
@@ -1501,7 +1501,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     await lands({tab: "computer", section: "keys"}, '.settings-page-body[data-page="computer"] .st-subpage .computer-credentials');
     await lands({tab: "models", section: "more"}, '.settings-page-body[data-page="models"] .st-fold[data-section="more"] .auto-row[data-key="background_model"]');
     await lands({tab: "permissions", section: "advanced"}, '.settings-page-body[data-page="permissions"] .st-subpage [data-section="advanced"]');
-    console.log("PASS behavior: 39 items, 8 common rows, 22 in five folded groups, 9 beside their setting; subpages open for section links");
+    console.log("PASS behavior: 38 items, 8 common rows, 22 in five folded groups, 8 beside their setting; subpages open for section links");
   }
 
   // ---- 7i. Screenshots of the P1 pages (SETTINGS_SHOTS=<dir>), light, at 1440x900 and 390x844: System, Behavior with groups open, the subpages and folds.

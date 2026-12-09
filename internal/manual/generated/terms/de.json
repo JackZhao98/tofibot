@@ -85,8 +85,6 @@
   "settings:automation.item.personal_input_review.what": "Der Prüfer kontrolliert Eingaben, die ein Bot an deinen eigenen gekoppelten Mac sendet, bevor sie ausgeführt werden. Lege fest, wie viele davon er sieht.",
   "settings:automation.item.provider_retries.name": "Automatische Wiederholungen",
   "settings:automation.item.provider_retries.what": "Vorübergehende Modellfehler wie Überlastung oder abgebrochene Verbindung werden so oft wiederholt, bevor ein Lauf scheitert. 0 schaltet Wiederholungen aus.",
-  "settings:automation.item.remembered_approval_hours.name": "Gemerkte Freigaben gelten",
-  "settings:automation.item.remembered_approval_hours.what": "Wählst du bei einer Freigabe „Merken“, ist derselbe Aufruf in diesem Chat so lange erlaubt.",
   "settings:automation.item.schedule_receipt_review.name": "Geplante Läufe vor dem Ende prüfen",
   "settings:automation.item.schedule_receipt_review.what": "Ein geplanter Lauf, der ohne Abschlussvermerk endet, bekommt eine Chance, die Arbeit zu beenden, bevor er als erledigt gilt.",
   "settings:automation.item.settings_change_limit.name": "Einstellungsänderungen pro Lauf",

@@ -17,7 +17,7 @@ export interface ApprovalCardProps {
   /** Facts the server built from the exact payload; shown above everything the Bot wrote. */
   verified?: { label: string; value: ReactNode }[];
   verifiedTitle?: string;
-  /** The call leaves the workspace: a chip above the title, and no standing or remembered allowance is offered. */
+  /** The call leaves the workspace: a chip above the title, and no standing allowance is offered. */
   outward?: boolean;
   outwardLabel?: string;
   /** Names the Bot-written rows in `facts` when `verified` is shown. */
@@ -27,16 +27,13 @@ export interface ApprovalCardProps {
   acceptLabel?: string;
   declineLabel?: string;
   onAnswer: (accepted: boolean) => void;
-  /** "Approve and remember in this chat": offered only when the caller says a memory could later decide. */
-  onRemember?: () => void;
-  rememberHint?: string;
   /** "Always allow": offered only for a write-tier call a standing allowance could later decide. */
   onAlwaysAllow?: () => void;
   alwaysAllowHint?: string;
   /** "Manage ›": the link from this card to where the allowance lives (the tool's row in Connections, or Permissions once an allowance decided). */
   manage?: { label: string; onClick: () => void };
   resolution?: ApprovalResolution;
-  busy?: "accept" | "decline" | "cancel" | "remember" | "always";
+  busy?: "accept" | "decline" | "cancel" | "always";
   disabled?: boolean;
   error?: string;
   note?: string;
@@ -44,7 +41,7 @@ export interface ApprovalCardProps {
 }
 
 /** Shared visual card. Only the caller's confirmed result can resolve it. */
-export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verified = [], verifiedTitle, factsCaption, outward, outwardLabel, payload, acceptLabel: acceptText, declineLabel: declineText, onAnswer, onRemember, rememberHint, onAlwaysAllow, alwaysAllowHint, manage, resolution, busy, disabled, error, note, secondaryAction }: ApprovalCardProps) {
+export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verified = [], verifiedTitle, factsCaption, outward, outwardLabel, payload, acceptLabel: acceptText, declineLabel: declineText, onAnswer, onAlwaysAllow, alwaysAllowHint, manage, resolution, busy, disabled, error, note, secondaryAction }: ApprovalCardProps) {
   const { t } = useTranslation("tasks");
   const acceptLabel = acceptText ?? t("approval.accept");
   const declineLabel = declineText ?? t("approval.decline");
@@ -71,10 +68,6 @@ export function ApprovalCard({ title, avatar, time, exactTime, facts = [], verif
           {onAlwaysAllow && <Button variant="secondary" className="approval-always" disabled={disabled || Boolean(busy) || !pending} busy={busy === "always"} onClick={onAlwaysAllow}>{busy === "always" ? t("approval.submitting") : t("approval.always_allow")}</Button>}
           {secondaryAction && <span className="approval-secondary">{secondaryAction}</span>}
         </div>
-        {onRemember && <div className="approval-remember">
-          <button type="button" className="approval-remember-button" disabled={disabled || Boolean(busy) || !pending} onClick={onRemember}>{busy === "remember" ? t("approval.submitting") : t("approval.remember")}</button>
-          {rememberHint && <span className="approval-remember-hint">{rememberHint}</span>}
-        </div>}
         {onAlwaysAllow && alwaysAllowHint && <p className="approval-remember-hint approval-always-hint">{alwaysAllowHint} {manage && <Button type="button" variant="ghost" size="sm" className="approval-manage" aria-label={manage.label} onClick={manage.onClick}>{t("approval.manage")}<TofiIcon name="chevron-right" size={12} aria-hidden="true" /></Button>}</p>}
         {note && <p className="approval-note">{note}</p>}
       </div>
