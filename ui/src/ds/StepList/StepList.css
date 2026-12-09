@@ -1,16 +1,16 @@
-/* The bullet-journal plan (S20). Paper card, washi tape in the Bot colour, a tilted date stamp, one signifier column of 22px. */
-.tb-plan { --plan-bot: var(--bot, var(--teal)); --plan-bot-text: var(--bot-text, var(--teal-text)); position: relative; box-sizing: border-box; max-width: 760px; padding: 16px 20px 12px; background-color: var(--surface); border-radius: var(--radius-lg); box-shadow: var(--shadow-sm), 0 0 0 1px var(--line); color: var(--ink); font: 400 14px/1.45 var(--font-body); }
-/* What waits for you takes the ink edge and the hard shadow (S2, S3). */
-.tb-plan.is-waiting { box-shadow: var(--shadow-sm), 0 0 0 1px var(--plan-bot-text); }
-.tb-plan.is-folded { padding-bottom: 14px; }
-.tb-plan-tape { position: absolute; left: 26px; top: -11px; width: 112px; height: 22px; transform: rotate(-4deg); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--plan-bot) 50%, transparent) 0 7px, color-mix(in srgb, var(--plan-bot) 32%, transparent) 7px 14px); clip-path: polygon(0 0, 100% 0, 96% 25%, 100% 50%, 96% 75%, 100% 100%, 0 100%, 4% 75%, 0 50%, 4% 25%); }
+/* The bullet-journal plan (S20). Unfilled card on a hairline (the conversation shows through), washi tape in the Bot colour, a tilted date stamp, one signifier column of 22px. */
+.tb-plan { --plan-bot: var(--bot, var(--teal)); --plan-bot-text: var(--bot-text, var(--teal-text)); position: relative; box-sizing: border-box; max-width: 760px; padding: 10px 14px 8px; background-color: transparent; border-radius: var(--radius-lg); box-shadow: 0 0 0 1px var(--line); color: var(--ink); font: 400 13.5px/1.45 var(--font-body); }
+/* What waits for you takes the Bot-colour edge. */
+.tb-plan.is-waiting { box-shadow: 0 0 0 1px var(--plan-bot-text); }
+.tb-plan.is-folded { padding-bottom: 10px; }
+.tb-plan-tape { position: absolute; left: 22px; top: -10px; width: 88px; height: 16px; transform: rotate(-4deg); background: repeating-linear-gradient(-45deg, color-mix(in srgb, var(--plan-bot) 50%, transparent) 0 7px, color-mix(in srgb, var(--plan-bot) 32%, transparent) 7px 14px); clip-path: polygon(0 0, 100% 0, 96% 25%, 100% 50%, 96% 75%, 100% 100%, 0 100%, 4% 75%, 0 50%, 4% 25%); }
 .tb-plan-head { display: flex; align-items: center; gap: 12px; }
-.tb-plan:not(.is-folded) .tb-plan-head { margin-bottom: 10px; }
+.tb-plan:not(.is-folded) .tb-plan-head { margin-bottom: 6px; }
 .tb-plan-stamp { display: inline-flex; align-items: center; padding: 3px 7px; border: 1.5px solid var(--plan-bot-text); border-radius: 5px; color: var(--plan-bot-text); font: 600 11px/1 var(--font-mono); letter-spacing: .06em; transform: rotate(var(--stamp-tilt)); white-space: nowrap; }
-.tb-plan-title { flex: 1; min-width: 0; font: 500 16px/1.3 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-plan-title { flex: 1; min-width: 0; font: 500 14.5px/1.3 var(--font-display); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-plan-count { font: 400 12px/1 var(--font-mono); color: var(--muted); }
 .tb-plan-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 2px; }
-.tb-plan-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; padding: 4px 0; }
+.tb-plan-step { display: grid; grid-template-columns: 22px minmax(0, 1fr) auto; column-gap: 10px; align-items: start; padding: 2px 0; }
 .tb-plan-sig { height: 20px; display: grid; place-items: center; }
 .tb-plan-sig i { display: block; }
 /* Marks: B, the stamp (S19). */

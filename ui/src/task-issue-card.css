@@ -1,21 +1,28 @@
 @layer legacy {
 .task-run-block{width:100%;max-width:var(--chat-max);min-width:0;margin-block:var(--space-3);color:var(--ink);font:var(--type-body);overflow-wrap:anywhere}
 .task-run-phase,.task-run-identity{margin:0 0 var(--space-2);font:var(--type-row-title);color:var(--ink-soft)}
-.task-issue-card{min-width:0;padding:16px 18px 12px}
+/* The failure card is compact: it sizes to its text (up to 600px), 13px type, 16px marks, actions and Details on one line. */
+.task-issue-card{min-width:0;width:fit-content;max-width:min(100%,600px);padding:8px 12px;font-size:13px;line-height:1.45}
+.task-issue-card .tb-plan-step{grid-template-columns:16px minmax(0,1fr) auto;column-gap:8px;padding:1px 0}
+.task-issue-card .tb-plan-sig{height:19px}
+.task-issue-card .tb-plan-step:is(.is-done,.is-failed) .tb-plan-sig i{width:14px;height:14px}
 .task-issue-body{display:block;min-width:0}
 .task-issue-heading{margin:0}
 .task-issue-heading h3{display:inline;font:inherit;font-weight:500;margin:0;min-width:0}
-.task-issue-fact,.task-issue-context,.task-issue-feedback{margin:var(--space-1) 0 0;font:var(--type-meta)}
-.task-issue-fact{color:var(--danger-text)}
+.task-issue-fact,.task-issue-context,.task-issue-feedback{margin:1px 0 0;font:400 12.5px/1.45 var(--font-body)}
+.task-issue-fact{color:var(--ink-soft)}
 .task-issue-step{display:block}
-.task-issue-heading h3.task-issue-reason{display:block;margin-block-start:var(--space-1);font:var(--type-meta);font-weight:500;color:var(--danger-text)}
+.task-issue-heading h3{color:var(--danger-text);font-weight:600}
+.task-issue-heading h3.task-issue-reason{display:block;margin-block-start:1px;font:600 12.5px/1.45 var(--font-body);color:var(--danger-text)}
 .task-fact-link{display:inline;min-height:0;padding:0;border:0;background:none;color:var(--ink);font:inherit;text-decoration:underline;text-decoration-color:var(--line);text-underline-offset:3px;}
 .task-fact-link:hover{text-decoration-color:currentColor}
 .task-fact-link:focus-visible{outline:var(--focus-ring-width) solid var(--focus);outline-offset:2px;border-radius:3px}
-.task-issue-context{color:var(--ink-soft)}
-.task-issue-actions{display:flex;flex-wrap:wrap;gap:var(--space-3);margin-block-start:var(--space-3)}
-.task-issue-actions .tb-btn{max-width:100%}
-.task-issue-technical{margin-block-start:var(--space-2);font:var(--type-meta)}
+.task-issue-context{color:var(--muted)}
+.task-issue-actions{display:flex;flex-wrap:wrap;align-items:center;gap:6px 8px;margin-block-start:6px}
+.task-issue-actions .tb-btn{max-width:100%;height:28px;min-height:28px;padding:0 10px;font-size:12.5px}
+@media (pointer:coarse){.task-issue-actions .tb-btn{height:36px;min-height:36px}}
+.task-issue-technical{margin:0;font:400 12px/1.4 var(--font-body)}
+.task-issue-technical[open]{flex-basis:100%}
 .task-issue-technical>summary,.task-activity>.process-line,.task-tool-records :is(summary,.task-step-trigger),.task-progress-record>summary,.task-silent-note>summary{min-height:44px;align-content:center;color:var(--ink-soft);overflow-wrap:anywhere}
 .task-issue-technical pre,.task-activity pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:240px;overflow:auto;padding:var(--space-3);border-radius:var(--radius-sm);background:var(--sunk);color:var(--ink);font:var(--type-code)}
 .task-issue-feedback{font:var(--type-meta);color:var(--ink-soft)}
@@ -102,4 +109,7 @@
 .task-silent-note-body{padding:0 0 var(--space-2);color:var(--ink-soft)}
 
 .task-step-trigger{width:100%;text-align:start;border:0;border-radius:0;background:none;color:inherit}
+/* Details sits in the actions row at the buttons' height; open, it takes the full width under them. */
+.task-issue-technical>summary{min-height:28px;width:max-content;cursor:pointer}
+.task-issue-technical pre{margin-block-start:6px}
 }

@@ -18,7 +18,7 @@ export type ScheduleCardProps = {
   title: ReactNode;
   /** The rule in words, not cron: "Daily 09:00 · run 12". */
   meta?: string;
-  /** What the schedule is for, two lines at most, under the title. */
+  /** What the schedule is for, one line, under the title. */
   description?: string;
   /** The task text; opens under the card. */
   children?: ReactNode;
@@ -42,7 +42,7 @@ export function ScheduleCard({ state = "done", statusLabel, time, day, title, me
     <span className="tb-sched-title">{title}</span>{status}
     {chevron ? <Icon name="chevron-right" size={14} className="tb-sched-chev" /> : null}
   </>;
-  const describe = description ? <span className="tb-sched-desc">{description}</span> : null;
+  const describe = description ? <span className="tb-sched-desc" title={description}>{description}</span> : null;
   return <section className={cx("tb-sched", `is-${state}`, className)} aria-label={typeof title === "string" ? title : undefined}>
     <span className="tb-sched-leaf" aria-hidden="true"><span className="tb-sched-rings" /><b>{time}</b>{day ? <small>{day}</small> : null}</span>
     {children ? <Collapsible.Root asChild defaultOpen={!!open}>

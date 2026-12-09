@@ -47,7 +47,7 @@ export function TaskIssueCard({ issue, locale, onAction, onRetry, onFeedback, on
   const stopped = at >= 0 ? list[at] : undefined;
   const before = at >= 0 ? list.slice(0, at) : list;
   const after = at >= 0 ? list.slice(at + 1) : [];
-  // V3 4.4: a run failure reads as the failed step of a one-step StepList (kit paper, stamp cross, reason, one action, Details folded).
+  // A run failure reads as the failed step of a compact StepList: the reason in red, its facts muted, the actions and Details on one line.
   return <section className="task-issue-card tb-plan" data-issue-kind={issue.kind} data-issue-phase={issue.phase} aria-labelledby={heading} aria-busy={busy}>
     <ol className="tb-plan-list">{before.map(step => <PlainStep key={step.id} step={step} />)}<li className="tb-plan-step is-failed" data-step-id={stopped?.id}><span className="tb-plan-sig" aria-hidden="true"><i /></span><span className="tb-plan-body task-issue-body">
     {stopped && <span className="tb-plan-text task-issue-step">{stopped.text}</span>}
@@ -58,8 +58,8 @@ export function TaskIssueCard({ issue, locale, onAction, onRetry, onFeedback, on
       return <p className="task-issue-fact" key={index}>{link && onOpenStep && fact.startsWith(link.label) ? <><button type="button" className="task-fact-link" onClick={() => onOpenStep(link.runId, link.callId)}>{link.label}</button>{fact.slice(link.label.length)}</> : fact}</p>;
     })}
     {issue.secondary.map((cause, index) => <p className="task-issue-context" key={index}>{cause}</p>)}
-    <div className="task-issue-actions">{issue.retryable && onRetry && <Button variant="primary" disabled={busy} data-issue-retry="true" onClick={() => void act(true)}>{retrying ? t("issue.retrying") : t("issue.action.retry")}</Button>}<Button variant="secondary" disabled={busy} icon={issue.action === "copy_diagnostics" ? "copy" : undefined} onClick={() => void act()}>{busy && !retrying ? t("issue.working") : issue.actionLabel}</Button></div>
-    <details className="task-issue-technical" ref={details}><summary>{t("step.technical_details")}</summary><pre ref={diagnostics} tabIndex={0} aria-label={t("issue.diagnostics")}>{taskDiagnostics(issue)}</pre></details>
+    <div className="task-issue-actions">{issue.retryable && onRetry && <Button variant="primary" size="sm" disabled={busy} data-issue-retry="true" onClick={() => void act(true)}>{retrying ? t("issue.retrying") : t("issue.action.retry")}</Button>}<Button variant="secondary" size="sm" disabled={busy} icon={issue.action === "copy_diagnostics" ? "copy" : undefined} onClick={() => void act()}>{busy && !retrying ? t("issue.working") : issue.actionLabel}</Button>
+    <details className="task-issue-technical" ref={details}><summary>{t("step.technical_details")}</summary><pre ref={diagnostics} tabIndex={0} aria-label={t("issue.diagnostics")}>{taskDiagnostics(issue)}</pre></details></div>
     {feedback && <p className="task-issue-feedback">{feedback}</p>}
     </span></li>{after.map(step => <PlainStep key={step.id} step={step} />)}</ol>
   </section>;
