@@ -32,6 +32,9 @@ html[data-desktop="darwin"] .detail-backdrop{-webkit-app-region:no-drag}
 @media (min-width:768px){html[data-desktop="darwin"] .workspace .sidebar-scrim{-webkit-app-region:no-drag}}
 /* The Mac title row has the traffic lights where the web shows the logo. The kit's .tb-brand is unlayered, so the legacy rule cannot hide it. */
 @media (min-width:768px){html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top > .brand-logo{display:none}}
+/* Only while the Mac sidebar morphs (Workspace setSidebarFolded): rows off screen skip the relayout. Not kept on, because the
+   containment clips a row's side bar and leaves jumps to a far message aiming at estimated heights. */
+html[data-desktop="darwin"][data-sidebar-morph] .message-list > .message-block:not(:hover):not(:focus-within){content-visibility:auto;contain-intrinsic-size:auto 160px}
 .desktop-floating-shell.is-small:not(.is-docked){-webkit-app-region:no-drag}
 html[data-desktop="darwin"] .mac-settings-titlebar{-webkit-app-region:drag}
 .permission-guide,.permission-guide *{-webkit-app-region:no-drag}
