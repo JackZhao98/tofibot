@@ -53,7 +53,7 @@ func DefaultIdentity(name string, args json.RawMessage) Identity {
 	}
 	i := OperationIdentity("tool", name, args)
 	switch name {
-	case "get_context_usage", "search_history", "inspect_recent_runs", "list_computers", "list_bots", "list_skills", "list_mcp_servers", "search_mcp_tools", "workflow_guide", "read_workflow_guide", "computer_help", "workspace_capabilities", "read_skill", "read_skill_file":
+	case "get_context_usage", "search_history", "inspect_recent_runs", "read_workspace_activity", "list_computers", "list_bots", "list_skills", "list_mcp_servers", "search_mcp_tools", "workflow_guide", "read_workflow_guide", "computer_help", "workspace_capabilities", "read_skill", "read_skill_file":
 		i.Risk = Observation
 	}
 	return i

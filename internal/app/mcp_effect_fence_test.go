@@ -32,6 +32,7 @@ func TestMCPUncertainEffectActivityClassification(t *testing.T) {
 		{"mcp call", "call_mcp_tool", `{"name":"mcp_fixture__notion-update-page","arguments":{}}`, false, true},
 		{"mcp read-looking call is still an effect", "call_mcp_tool", `{"name":"mcp_fixture__notion-fetch","arguments":{}}`, false, true},
 		{"host observation tool", "inspect_recent_runs", `{}`, false, false},
+		{"brief workspace read", "read_workspace_activity", `{}`, false, false},
 		{"discovery", "search_mcp_tools", `{"query":"x"}`, false, false},
 		{"unknown tool", "synthetic_public_read", `{"target":"alpha"}`, false, true},
 	}

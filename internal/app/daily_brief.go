@@ -23,9 +23,18 @@ const dailyBriefDefaultTime = "08:00"
 const dailyBriefInstructions = `Prepare the person's daily brief. Use only what you can check now; leave out a section that has nothing, and do not guess.
 1. Today's calendar: list today's events in time order with start time and title, if a calendar tool is available.
 2. Mail: read the mail that arrived in the last 24 hours, if a Gmail tool is available. List only what needs a reply or matters today, each with the sender, the subject and one sentence on why.
-3. Work in this workspace: with inspect_recent_runs, report tasks that finished, failed or are waiting for the person since the previous brief, one line each.
+3. Work in this workspace: call read_workspace_activity once. Report the tasks that finished, failed or stopped and the questions and approvals waiting for the person, one line each with the chat's name; group repeats of one scheduled task into one line.
 4. Open items: anything the person asked you to follow up on that is still open.
 Keep it short enough to read in one minute. Do not send, delete, archive or label any mail, and do not change anything; this is a read-only summary. Post the brief in this chat, in the language the person writes to you in.`
+
+// dailyBriefInstructionsV1 is the text briefs were created with before read_workspace_activity (v0.6.4 to rc.22):
+// its work section read only the brief's own chat. migrateDailyBrief moves a brief that still has it to the current text.
+var dailyBriefInstructionsV1 = strings.Replace(dailyBriefInstructions, dailyBriefWorkLine, dailyBriefWorkLineV1, 1)
+
+const (
+	dailyBriefWorkLine   = "3. Work in this workspace: call read_workspace_activity once. Report the tasks that finished, failed or stopped and the questions and approvals waiting for the person, one line each with the chat's name; group repeats of one scheduled task into one line."
+	dailyBriefWorkLineV1 = "3. Work in this workspace: with inspect_recent_runs, report tasks that finished, failed or are waiting for the person since the previous brief, one line each."
+)
 
 var dailyBriefTimePattern = regexp.MustCompile(`^([01][0-9]|2[0-3]):[0-5][0-9]$`)
 
@@ -37,7 +46,11 @@ type dailyBriefState struct {
 }
 
 func migrateDailyBrief(db *sql.DB) error {
-	_, err := db.Exec(`CREATE TABLE IF NOT EXISTS daily_brief(id INTEGER PRIMARY KEY CHECK(id=1),schedule_id TEXT NOT NULL,updated_at TEXT NOT NULL)`)
+	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS daily_brief(id INTEGER PRIMARY KEY CHECK(id=1),schedule_id TEXT NOT NULL,updated_at TEXT NOT NULL)`); err != nil {
+		return err
+	}
+	// A brief made before read_workspace_activity: give it the current instructions unless the person edited them.
+	_, err := db.Exec(`UPDATE schedules SET content=? WHERE id=(SELECT schedule_id FROM daily_brief WHERE id=1) AND content=?`, dailyBriefInstructions, dailyBriefInstructionsV1)
 	return err
 }
 

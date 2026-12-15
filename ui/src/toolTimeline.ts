@@ -121,7 +121,7 @@ export function compareToolActivities(a: ToolActivity, b: ToolActivity) {
 type ToolActionCode = "form" | "answer" | "takeover" | "connection" | "secret_request" | "secret_use" | "search_tools" | "search_history" | "inspect_runs" | "computer_help" | "send_message" | "complete_schedule" | "profile" | "plan" | "connected_tool" | "browse" | "documents" | "command" | "computer" | "contact" | "call";
 const namedToolActions: Record<string, ToolActionCode> = {
   ask_user_form: "form", ask_user_question: "answer", request_secret_input: "secret_request", request_takeover: "takeover", request_connection: "connection", use_secret_input: "secret_use",
-  search_mcp_tools: "search_tools", search_history: "search_history", inspect_recent_runs: "inspect_runs", computer_help: "computer_help",
+  search_mcp_tools: "search_tools", search_history: "search_history", inspect_recent_runs: "inspect_runs", read_workspace_activity: "inspect_runs", computer_help: "computer_help",
   send_chat_message: "send_message", send_message: "send_message", say: "send_message", complete_scheduled_task: "complete_schedule", set_bot_profile: "profile",
   update_plan: "plan",
 };

@@ -5622,6 +5622,7 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 	}
 	base = append(base, workflowGuideToolFor(s.computer() != nil))
 	base = append(base, s.runAuditTools(c, r)...)
+	base = append(base, s.briefActivityTools(c, r)...)
 	base = append(base, s.groupChatTools(c, r)...)
 	base = append(base, s.groupRespondTools(c, r)...)
 	base = append(base, s.secretTools(r)...)
