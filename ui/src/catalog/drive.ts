@@ -122,10 +122,12 @@ export function driver(root: HTMLElement) {
   };
 }
 
-/** Opens Settings from the gear beside the account and waits until it has loaded: while a page is still loading
+/** Opens Settings from the account menu and waits until it has loaded: while a page is still loading
  * (aria-busy) the workspace ignores Escape, so a keyboard check right away would test the loading state instead. */
 export async function openSettings(step: Drive) {
-  await step.click(".sidebar-account-settings");
+  await step.click(".sidebar-account-identity");
+  await step.find(".sidebar-account-menu");
+  await step.click(".sidebar-account-menu > [role=menuitem]:first-child");
   await step.find(".settings-shell .settings-tabs, .settings-shell");
   await step.gone('.detail-pane [aria-busy="true"]');
   await step.wait(300);

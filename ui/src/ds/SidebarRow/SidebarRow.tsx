@@ -15,6 +15,10 @@ export type SidebarRowProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "chi
   unread?: boolean;
   /** A count. Show a count or a status, never both. */
   count?: number;
+  /** One line: a small lead, the label, then the meta after a middle dot. For a row that names its owner, such as the account. */
+  dense?: boolean;
+  /** A quiet trailing mark, such as the chevron of a row that opens a menu. The collapsed rail drops it. */
+  trail?: ReactNode;
   /** A Badge tone, shown as a dot-sized stamp. */
   status?: BadgeTone;
   /** `button` for a row that acts (opens a conversation or a menu) and has no address. */
@@ -27,10 +31,10 @@ export type SidebarRowProps = Omit<AnchorHTMLAttributes<HTMLAnchorElement>, "chi
 
 /** A conversation or place in the sidebar. Reads only the `--c-srow-*` roles, so the Mac material (a transparent sidebar) and the
  *  web ground both come from the skin. Dragging is sidebarDndEngine's. */
-export function SidebarRow({ label, meta, avatar, icon, active, unread, count, status, as = "a", compact, className, href = "#", ...rest }: SidebarRowProps) {
+export function SidebarRow({ label, meta, avatar, icon, active, unread, count, status, trail, dense, as = "a", compact, className, href = "#", ...rest }: SidebarRowProps) {
   const Tag = as as "a";
   const own = as === "button" ? { type: "button" as const } : { href };
-  return <Tag {...(rest as object)} {...own} className={cx("tb-srow", compact && "tb-srow--lead", active && "is-active", unread && "is-unread", className)} aria-current={active ? "page" : undefined}>
+  return <Tag {...(rest as object)} {...own} className={cx("tb-srow", compact && "tb-srow--lead", dense && "tb-srow--dense", active && "is-active", unread && "is-unread", className)} aria-current={active ? "page" : undefined}>
     {avatar ? <span className="tb-srow-lead">{avatar}</span> : icon ? <span className="tb-srow-lead tb-srow-icon"><Icon name={icon} size={20} variant={active ? "filled" : "outline"} /></span> : null}
     <span className="tb-srow-main">
       <span className="tb-srow-label">{label}</span>
@@ -38,5 +42,6 @@ export function SidebarRow({ label, meta, avatar, icon, active, unread, count, s
     </span>
     {status ? <Badge tone={status} /> : null}
     {count ? <span className="tb-count">{count}</span> : null}
+    {trail ? <span className="tb-srow-trail" aria-hidden="true">{trail}</span> : null}
   </Tag>;
 }

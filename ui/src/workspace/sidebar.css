@@ -75,8 +75,9 @@
 .workspace .pin-frame:not([data-empty]) + .sidebar-plain > .sidebar-eyebrow { padding-top: 16px; }
 .workspace .contact-row .contact-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
-/* The footer: the update banner, then Settings and the account as two rows. */
-.workspace .sidebar-footer { padding: 10px 0 0; border-top: var(--border-1) solid var(--line); }
+/* The footer: the update banner, then one dense account row (owner 2026-12-15, SidebarRow dense). Its menu holds Settings and the
+   rest; there is no separate Settings row. */
+.workspace .sidebar-footer { padding: 8px 0 0; border-top: var(--border-1) solid var(--line); }
 .workspace .sidebar-account { position: relative; display: grid; gap: 2px; }
 .workspace .sidebar-app-update-banner { margin: 0 0 10px; }
 .workspace .sidebar-app-update-action { display: flex; margin-top: 8px; }

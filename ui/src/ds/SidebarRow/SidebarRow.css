@@ -14,6 +14,16 @@ html[data-desktop="darwin"][data-window-focused="false"] .tb-srow.is-active { ba
 .tb-srow.is-unread .tb-srow-label { font-weight: 800; }
 .tb-srow-meta { font: 400 12px/1.35 var(--font-body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-srow > .tb-badge { flex: none; padding: 0 4px; }
+.tb-srow-trail { flex: none; display: grid; place-items: center; color: var(--muted); transition: transform var(--m-quick) var(--ease-out); }
+.tb-srow[aria-expanded="true"] > .tb-srow-trail { transform: rotate(180deg); }
+.tb-srow--dense:not(.tb-srow--lead) { min-height: 40px; gap: 8px; }
+.tb-srow--dense:not(.tb-srow--lead) .tb-srow-main { display: flex; align-items: baseline; gap: 6px; }
+.tb-srow--dense:not(.tb-srow--lead) .tb-srow-label { flex: none; max-width: 60%; font-weight: 500; }
+.tb-srow--dense:not(.tb-srow--lead) .tb-srow-meta { flex: 1 1 auto; min-width: 0; }
+.tb-srow--dense:not(.tb-srow--lead) .tb-srow-meta::before { content: "· "; }
+/* A dense row's small avatar: one initial, set larger, and a smaller presence dot. */
+.tb-srow--dense:not(.tb-srow--lead) .tb-avatar { font-size: 12px !important; font-weight: 600; }
+.tb-srow--dense:not(.tb-srow--lead) .tb-presence { right: -1px; bottom: -1px; width: 8px; height: 8px; border-width: 1.5px; }
 .tb-count { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; display: inline-grid; place-items: center; font: 600 11px/1 var(--font-mono); border-radius: var(--radius-pill); background: var(--mustard); color: var(--on-block); border: var(--border-1) solid transparent; }
 /* The drag lift (sidebarDndEngine.ts): a held row is a card, and the rows around it do not light up. */
 /* Repeated on purpose: it is opaque over the selected row's fill too (translucent in the Mac app), or names show through it. */
@@ -24,7 +34,7 @@ html[data-desktop="darwin"][data-window-focused="false"] .tb-srow.is-active { ba
 @media (min-width: 768px) {
   .tb-srow--lead { position: relative; width: 52px; height: 48px; min-height: 0; padding: 0; gap: 0; justify-content: center; }
   .tb-srow--lead.is-active, .tb-srow--lead.is-active:active { padding: 0; }
-  .tb-srow--lead .tb-srow-main { display: none; }
+  .tb-srow--lead :is(.tb-srow-main, .tb-srow-trail) { display: none; }
   .tb-srow--lead > .tb-count, .tb-srow--lead > .tb-badge { position: absolute; top: 2px; right: 2px; pointer-events: none; }
   .tb-srow--lead > .tb-badge { height: 18px; min-width: 18px; justify-content: center; }
   .tb-srow--lead .tb-srow-icon { width: 36px; height: 36px; }

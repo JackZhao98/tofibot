@@ -5,6 +5,7 @@ import { HelpAndFeedback } from "../../src/settings/HelpAndFeedback";
 import { i18nReady, setLanguage } from "../../src/i18n";
 import "../../src/skin/default.css";
 import "../../src/desktop-system.css";
+import "../../src/workspace/sidebar.css";
 
 function Fixture() {
   const [settings, showSettings] = useState(false);

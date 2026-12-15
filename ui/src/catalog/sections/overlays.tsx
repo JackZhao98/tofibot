@@ -110,7 +110,7 @@ export const hints: CatalogSection = {
   id: "hints", number: "10", title: "Hover hints",
   states: [
     { id: "action-hint", kind: "app", label: "Icon button hint (ActionHints)", note: "keyboard focus shows it after 150 ms, hover after 500 ms", app: LIST, probe: ".action-hint",
-      drive: async step => { const button = await step.find(".sidebar-account-settings"); await step.until(".action-hint", async () => { button.blur(); await step.focus(button); }, 600); } },
+      drive: async step => { const button = await step.find(".search-trigger"); await step.until(".action-hint", async () => { button.blur(); await step.focus(button); }, 600); } },
     { id: "hint-near-top", kind: "app", label: "Icon button hint near the top edge", note: "flips below the button", app: DM, probe: ".action-hint",
       drive: async step => { const button = await step.find(".header-more > button"); await step.until(".action-hint", async () => { button.blur(); await step.focus(button); }, 600); } },
   ],

@@ -52,12 +52,13 @@ for (const engine of [chromium, webkit]) {
       }
       assert.equal(await page.locator(".sidebar-app-update").count(), 0);
       const avatar = await page.locator(".sidebar-account-monogram").boundingBox();
-      const settings = await page.locator(".sidebar-account-settings:not(.sidebar-app-update)").boundingBox();
-      // V3 PR 5.1 (PageChat): Settings and the account are two full-width rows, Settings above, the avatar on the lead column of its row.
+      // One quiet account row (owner 2026-12-15): no separate Settings row; a small avatar, the name, and a chevron for its menu.
+      assert.equal(await page.locator(".sidebar-account-settings").count(), 0, "Settings lives in the account menu, not in its own row");
       const identity = await page.locator(".sidebar-account-identity").boundingBox();
-      assert.ok(settings.y + settings.height <= identity.y + 0.5, "the Settings row is above the account row");
-      assert.ok(Math.abs(settings.width - identity.width) < 1, "both rows are as wide as the sidebar");
+      assert.ok(identity.height <= 40.5, `the account row is one compact line (${identity.height})`);
+      assert.equal(Math.round(avatar.width), 24, "the avatar is small");
       assert.ok(avatar.y >= identity.y && avatar.y + avatar.height <= identity.y + identity.height, "the avatar sits in the account row");
+      assert.equal(await page.locator(".sidebar-account-identity .tb-srow-trail svg").count(), 1, "the chevron says the row opens a menu");
       await page.locator(".sidebar-account-identity").click();
       const menu = page.locator('.sidebar-account-menu:not(.sidebar-account-submenu)');
       await menu.waitFor();
@@ -72,7 +73,9 @@ for (const engine of [chromium, webkit]) {
         assert.equal(await menu.count(), 1);
       }
       await page.keyboard.press("Escape");
-      await page.locator(".sidebar-account-settings:not(.sidebar-app-update)").click();
+      await page.locator(".sidebar-account-identity").click();
+      await menu.waitFor();
+      await menu.getByRole("menuitem", { name: "Settings" }).click();
       await page.locator(".settings-help-links").waitFor();
       assert.deepEqual(await page.locator(".settings-help-links a").allTextContents(), ["Report an issue", "Send feedback", "Report a security issue", "GitHub"]);
       for (const link of await page.locator(".settings-help-links a").all()) {
