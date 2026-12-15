@@ -88,10 +88,11 @@ func (s *Store) workspaceActivity(ctx context.Context, current Run, now time.Tim
 		return out, err
 	}
 	defer tx.Rollback()
-	// The previous brief: the latest earlier occurrence of the same schedule (its run's start).
+	// The previous brief: the latest earlier brief run, whichever brief schedule it came from (turning the brief off
+	// and on again, or changing its time, makes a new schedule). A brief run is one triggered by a brief's text.
 	var since string
-	err = tx.QueryRowContext(ctx, `SELECT r.created_at FROM schedule_occurrences o JOIN schedule_occurrences cur ON cur.schedule_id=o.schedule_id AND cur.scheduled_for_utc=?
-		JOIN runs r ON r.id=o.run_id WHERE o.scheduled_for_utc<? ORDER BY o.scheduled_for_utc DESC LIMIT 1`, due, due).Scan(&since)
+	err = tx.QueryRowContext(ctx, `SELECT r.created_at FROM runs r JOIN messages m ON m.id=r.trigger_message_id
+		WHERE m.content IN (?,?) AND r.id<>? AND r.created_at<? ORDER BY r.created_at DESC LIMIT 1`, dailyBriefInstructions, dailyBriefInstructionsV1, current.ID, due).Scan(&since)
 	floor := now.Add(-briefMaxWindow).UTC().Format(time.RFC3339Nano)
 	switch {
 	case err == sql.ErrNoRows:
@@ -110,8 +111,8 @@ func (s *Store) workspaceActivity(ctx context.Context, current Run, now time.Tim
 		LEFT JOIN messages m ON m.id=r.trigger_message_id
 		LEFT JOIN schedule_occurrences o ON o.run_id=r.id
 		WHERE COALESCE(r.parent_run_id,'')='' AND r.id<>? AND r.updated_at>=? AND r.status IN ('done','failed','interrupted','cancelled','waiting','running')
-		AND NOT EXISTS(SELECT 1 FROM daily_brief d WHERE d.schedule_id=COALESCE(o.schedule_id,''))
-		ORDER BY r.updated_at DESC,r.id DESC LIMIT ?`, current.ID, since, briefActivityTasks+1)
+		AND NOT EXISTS(SELECT 1 FROM daily_brief d WHERE d.schedule_id=COALESCE(o.schedule_id,'')) AND COALESCE(m.content,'') NOT IN (?,?)
+		ORDER BY r.updated_at DESC,r.id DESC LIMIT ?`, current.ID, since, dailyBriefInstructions, dailyBriefInstructionsV1, briefActivityTasks+1)
 	if err != nil {
 		return out, err
 	}

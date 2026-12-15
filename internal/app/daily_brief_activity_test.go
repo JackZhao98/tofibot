@@ -48,9 +48,13 @@ func TestDailyBriefReadsTheWholeWorkspaceSinceThePreviousBrief(t *testing.T) {
 		exec(`INSERT INTO schedule_occurrences(schedule_id,scheduled_for_utc,run_id,title,created_at) VALUES(?,?,?,?,?)`, schedule, at(h), runID, title, at(h))
 	}
 	// The previous brief ran at 08:00; this one at 32:00 (the next morning).
-	run("brief-1", ada.DMConversationID, ada.ID, "done", "", "", "", 8)
-	occ(brief.ScheduleID, "brief-1", 8, "Daily brief")
-	run("brief-2", ada.DMConversationID, ada.ID, "running", "", "", "", 32)
+	// The previous brief came from an earlier brief schedule (the person turned it off and on): it still counts as
+	// the previous brief, by its text, and is never listed as a task.
+	msg("brief-1-ask", ada.DMConversationID, "user", "", "brief-1", "scheduled_task", dailyBriefInstructionsV1, 8)
+	// Its run ended at the window's start (updated_at = since), so only the brief filter keeps it out of the tasks.
+	run("brief-1", ada.DMConversationID, ada.ID, "done", "", "", "brief-1-ask", 8)
+	msg("brief-2-ask", ada.DMConversationID, "user", "", "brief-2", "scheduled_task", dailyBriefInstructions, 32)
+	run("brief-2", ada.DMConversationID, ada.ID, "running", "", "", "brief-2-ask", 32)
 	occ(brief.ScheduleID, "brief-2", 32, "Daily brief")
 	// Before the previous brief: left out.
 	msg("old-ask", bob.DMConversationID, "user", "", "old", "", "OLD_REQUEST", 5)
@@ -80,7 +84,7 @@ func TestDailyBriefReadsTheWholeWorkspaceSinceThePreviousBrief(t *testing.T) {
 	}
 	data, _ := json.Marshal(activity)
 	text := string(data)
-	for _, leak := range []string{"OLD_REQUEST", "PROGRESS_NOTE", "HIDDEN_CHAT", "Daily brief"} {
+	for _, leak := range []string{"OLD_REQUEST", "PROGRESS_NOTE", "HIDDEN_CHAT", "Daily brief", "daily brief"} {
 		if strings.Contains(text, leak) {
 			t.Fatalf("%s should not be read: %s", leak, text)
 		}
