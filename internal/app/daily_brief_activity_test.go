@@ -27,7 +27,9 @@ func TestDailyBriefReadsTheWholeWorkspaceSinceThePreviousBrief(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	at := func(h int) string { return time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC).Add(time.Duration(h) * time.Hour).Format(time.RFC3339Nano) }
+	at := func(h int) string {
+		return time.Date(2026, 12, 14, 0, 0, 0, 0, time.UTC).Add(time.Duration(h) * time.Hour).Format(time.RFC3339Nano)
+	}
 	exec := func(q string, args ...any) {
 		t.Helper()
 		if _, e := s.db.Exec(q, args...); e != nil {
