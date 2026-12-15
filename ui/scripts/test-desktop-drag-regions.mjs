@@ -142,14 +142,31 @@ async function check(page, surface, size) {
 for (const size of SIZES) {
   let page = await open(size);
   await check(page, "conversation", size);
-  // The traffic lights take the logo's place: the open card's title row shows no logo under them (0.2.8 drew it there).
-  assert.equal(await page.locator(".sidebar-top .brand-logo").evaluateAll(els => els.filter(el => el.getBoundingClientRect().width > 0).length), 0, `${size.width}x${size.height}: no logo under the traffic lights`);
+  // The title row is centred on the traffic lights (macOS 26: 14 px, centred at y 33) with one rhythm: 16 px glyphs, 14 px from the
+  // card's edges and 16 px apart; the logo is the second row, under the lights (owner 2026-12-15, option B).
+  const rhythm = async state => {
+    const r = await page.evaluate(() => { const card = document.querySelector(".contact-pane").getBoundingClientRect();
+      const glyphs = [".sidebar-toggle svg, .sidebar-logo-expand .sidebar-logo-arrow svg", ".search-trigger svg", ".create-menu-anchor > .tb-iconbtn svg"].map(s => { const b = document.querySelector(s).getBoundingClientRect(); return { left: b.left, right: b.right, mid: b.top + b.height / 2 }; });
+      const logo = document.querySelector(".sidebar-top > .brand-logo")?.getBoundingClientRect();
+      return { card: { right: card.right, mid: card.top + card.height / 2 }, glyphs, logo: logo && logo.width ? { left: logo.left, top: logo.top } : null }; });
+    for (const g of r.glyphs) { assert.equal(g.mid, 33, `${state}: glyph centred on the traffic lights ${JSON.stringify(g)}`); assert.equal(g.right - g.left, 16, `${state}: 16 px glyph`); }
+    assert.equal(r.glyphs[0].left - 82, 16, `${state}: 16 px from the green light to the toggle`);
+    assert.equal(r.card.right - r.glyphs[2].right, 14, `${state}: New sits 14 px from the card's edge`);
+    assert.equal(r.glyphs[2].left - r.glyphs[1].right, 16, `${state}: 16 px between Search and New`);
+    return r;
+  };
+  if (size.width >= 1024) { const open = await rhythm("open card");
+  assert.deepEqual(open.logo && [open.logo.left, open.logo.top >= 48], [22, true], `${size.width}x${size.height}: the logo is the second row, on the red light's left edge`); }
 
   // Option C (owner 2026-11-14): below 1024 px the Mac sidebar already rests as the title-bar capsule.
   const narrow = size.width < 1024;
   if (!narrow) await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await page.locator(".workspace-grid.sidebar-collapsed").waitFor();
   await check(page, "collapsed conversation", size);
+  const capsule = await rhythm("capsule");
+  assert.equal(capsule.card.mid, 33, "the capsule is centred on the traffic lights");
+  assert.equal(capsule.glyphs[1].left - capsule.glyphs[0].right, 16, "16 px between the toggle and Search");
+  assert.equal(capsule.logo, null, "the capsule shows no logo");
   // V3 PR 3.2 (PageChatHeader): at the start of a conversation the cat is big and hangs below the title row; once the list scrolls
   // it is the small cat on the row. The centre-line rule is for that second position.
   // The header must be the scrolled one after the list scrolls; if it is not, the wait below throws and the centre-line rule never runs on a
@@ -166,7 +183,7 @@ for (const size of SIZES) {
   }));
   assert.equal(collapsed.stripWidth, collapsed.viewportWidth, "the collapsed native titlebar spans the window");
   assert.ok(collapsed.controls.length >= 2, "collapsed titlebar keeps the navigation controls");
-  for (const box of collapsed.controls) assert.ok(box.left >= 78 && box.top >= 0 && box.bottom <= 48, `titlebar control clears traffic lights: ${JSON.stringify(box)}`);
+  for (const box of collapsed.controls) assert.ok(box.left >= 78 && box.top >= 0 && (box.top + box.bottom) / 2 === 33, `titlebar control clears the traffic lights, on their centre line: ${JSON.stringify(box)}`);
   // One title row (owner 11-12, as in Claude and ChatGPT): the chat title follows the rail buttons on their centre line.
   const lastRight = Math.max(...collapsed.controls.map(box => box.right));
   const controlMiddle = (collapsed.controls[0].top + collapsed.controls[0].bottom) / 2;

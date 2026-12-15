@@ -41,8 +41,9 @@ html[data-desktop="darwin"][data-theme="dark"] .contact-pane{border-right-color:
 html[data-desktop="darwin"] .detail-backdrop{top:48px;height:auto}
 
 /* Mac title area, option C (owner 2026-11-14). From 768 px the sidebar is a card floating 8 px inside the window, with the traffic
-   lights in its top-left corner (the app places them at 22,26). The card's first row is the title row: the lights, the sidebar
-   toggle at 86 px, Search and New at the card's right edge. Collapsed, the same card shrinks in place into a 44 px capsule: the
+   lights in its top-left corner (the app places them at 22,26; on macOS 26 they are 14 px, centred at y 33). The card's first row is
+   the title row, centred on the lights: the lights, the sidebar toggle, Search and New at the card's right edge. Every glyph is 16 px,
+   14 px from the card's edge and 16 px from the next one (owner 2026-12-15). The logo is the second row, under the lights. Collapsed, the same card shrinks in place into a 44 px capsule: the
    lights and the toggle do not move, Search and New slide in behind the toggle, the list fades out, and the chat (its track goes
    to 0) follows the capsule. Full screen has no lights, so the row starts at 16 px. On a narrow window (768-1023 px, .mac-narrow)
    the capsule is the resting state and the open card lies over the chat on a scrim. One duration and curve for the morph, the
@@ -55,46 +56,46 @@ html[data-desktop="darwin"] .detail-backdrop{top:48px;height:auto}
   html[data-desktop="darwin"] .native-titlebar { width:100%; pointer-events:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane {
     position:fixed; left:8px; top:8px; z-index:var(--z-panel); display:flex; flex-direction:column; width:264px; height:calc(var(--viewport-height,100dvh) - 16px);
-    padding:52px 8px 10px; border:0; border-radius:18px; background:var(--c-sidebar-bg); box-shadow:var(--shadow); overflow:clip;
+    padding:84px 8px 10px; border:0; border-radius:18px; background:var(--c-sidebar-bg); box-shadow:var(--shadow); overflow:clip;
     transition:width var(--m-panel-in) var(--ease-out),height var(--m-panel-in) var(--ease-out),top var(--m-panel-in) var(--ease-out),border-radius var(--m-panel-in) var(--ease-out);
   }
-  html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane { top:10px; width:190px; height:44px; padding:0; border-radius:22px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane { top:11px; width:184px; height:44px; padding:0; border-radius:22px; }
   /* Everything below the title row keeps the card's width, so the shrinking card clips it while it fades. */
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane > :not(.sidebar-top) { width:248px; flex-shrink:0; transition:opacity var(--m-quick) var(--ease-out); }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane > .contact-section { flex:1 1 auto; min-height:0; }
   html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane > :not(.sidebar-top) { opacity:0; visibility:hidden; pointer-events:none; transition:opacity var(--m-press) var(--ease-out),visibility 0s linear var(--m-press); }
 
   /* The title row: four 32 px buttons placed on the window's own grid, so the open card and the capsule share their positions. */
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top { position:absolute; top:8px; left:0; right:0; display:block; height:32px; min-height:0; margin:0; padding:0; transition:top var(--m-panel-in) var(--ease-out); }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top { position:absolute; top:9px; left:0; right:0; display:block; height:32px; min-height:0; margin:0; padding:0; transition:top var(--m-panel-in) var(--ease-out); }
   html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top { top:6px; }
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top > .brand-logo { display:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-actions { display:contents; }
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top :is(.sidebar-toggle-slot,.sidebar-logo-expand,.search-slot,.create-menu-anchor) { position:absolute; top:0; left:78px; margin:0; transition:left var(--m-panel-in) var(--ease-out); }
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .search-slot { left:186px; }
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .create-menu-anchor { left:220px; width:32px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top :is(.sidebar-toggle-slot,.sidebar-logo-expand,.search-slot,.create-menu-anchor) { position:absolute; top:0; left:82px; margin:0; transition:left var(--m-panel-in) var(--ease-out); }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .search-slot { left:194px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .create-menu-anchor { left:226px; width:32px; }
   html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .search-slot { left:114px; }
-  html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .create-menu-anchor { left:150px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .create-menu-anchor { left:146px; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top :is(.sidebar-toggle-slot,.sidebar-logo-expand,.search-slot,.create-menu-anchor) {
     display:grid; place-items:center; width:32px; height:32px; min-width:0; min-height:0; padding:0; border:0; border-radius:var(--radius-sm);
     background:transparent; color:var(--ink-soft); box-shadow:none; transform:none;
     transition:left var(--m-panel-in) var(--ease-out),background-color var(--m-press) var(--ease-out),color var(--m-press) var(--ease-out);
   }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .sidebar-logo-expand:is(:hover,:focus-visible,[aria-expanded="true"]) { background:var(--surface-2); color:var(--ink); }
-  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .sidebar-logo-expand svg { width:18px; height:18px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .sidebar-logo-expand svg { display:block; width:16px; height:16px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-top .sidebar-logo-expand > * { grid-area:1/1; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-logo-art { display:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane .sidebar-logo-arrow { opacity:1; transform:none; }
 
   /* Full screen: no traffic lights, the row starts at 16 px and the capsule is shorter. */
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid .contact-pane .sidebar-top :is(.sidebar-toggle-slot,.sidebar-logo-expand) { left:8px; }
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane { width:120px; }
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .search-slot { left:44px; }
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .create-menu-anchor { left:80px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid .contact-pane .sidebar-top :is(.sidebar-toggle-slot,.sidebar-logo-expand) { left:6px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane { width:108px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .search-slot { left:38px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid.sidebar-collapsed .contact-pane .sidebar-top .create-menu-anchor { left:70px; }
 
   /* The chat header follows: 8 px after the card, 8 px after the capsule. Its drag strip starts after the capsule. */
-  html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header { --chathead-inset:206px; }
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header { --chathead-inset:136px; }
-  html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header > .chat-header-drag { left:200px; }
-  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header > .chat-header-drag { left:130px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header { --chathead-inset:200px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header { --chathead-inset:124px; }
+  html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header > .chat-header-drag { left:194px; }
+  html[data-desktop="darwin"][data-fullscreen="true"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) .chat-header > .chat-header-drag { left:118px; }
 
   /* Narrow window: the open card lies over the chat; the scrim under it closes it. */
   html[data-desktop="darwin"] .workspace .mac-narrow:not(.sidebar-collapsed) .contact-pane { z-index:var(--z-popover); box-shadow:var(--shadow-lg); }
