@@ -13,9 +13,9 @@ import { fileKind } from "../../filePreviewModel";
 import { EmptyState } from "../../EmptyCat";
 import GroupAvatar from "../../GroupAvatar";
 import { Avatar } from "../../ds/Avatar/Avatar";
-import { Banner } from "../../ds/Banner/Banner";
 import { Button } from "../../ds/Button/Button";
 import { SidebarRow } from "../../ds/SidebarRow/SidebarRow";
+import { Icon } from "../../ds/Icon/Icon";
 import { FinishSetupChip } from "../../OnboardingChrome";
 import { catalog, normalizeConfig, paletteOptions, type AvatarConfig } from "../../lib/tofi-avatar/index.js";
 import { at, bot, mailDraft } from "../world";
@@ -32,6 +32,10 @@ const PIN = ".pin-dock .tb-srow";
 const Foot = ({ children }: { children: React.ReactNode }) => <div className="workspace" style={{ width: 272, background: "var(--surface-2)", padding: 12 }}><div className="sidebar-footer"><div className="sidebar-account">{children}</div></div></div>;
 const identityRow = (options: { compact?: boolean; offline?: boolean } = {}) => <SidebarRow as="button" compact={options.compact} className="sidebar-account-identity" dense data-hint="Example"
   avatar={<Avatar className="sidebar-account-monogram" name="Example" tone="cobalt" size={options.compact ? 34 : 24} status={options.offline ? "offline" : "online"} />} label="Example" meta={options.offline ? <span className="sidebar-account-lost">Live connection lost</span> : "tofi.example.test:8443"} />;
+
+/** AppUpdateButton's markup without the native bridge: null is "available", a number is the download's share. */
+const updateRing = (progress: number | null) => <button type="button" className="sidebar-app-update" data-state={progress === null ? "available" : "downloading"} aria-label="Update to 0.6.4" data-hint="Update to 0.6.4" style={{ "--update-progress": progress ?? 0 } as React.CSSProperties}>
+  <svg className="sidebar-app-update-rim" viewBox="0 0 32 32" aria-hidden="true"><circle className="sidebar-app-update-track" cx="16" cy="16" r="15" /><circle className="sidebar-app-update-ring" cx="16" cy="16" r="15" pathLength="1" /></svg><Icon name="download" size={16} /></button>;
 
 /** A look for member `n`: shape and coat both vary with it, so a cluster never repeats a cat. */
 const look = (n: number): AvatarConfig => {
@@ -75,8 +79,9 @@ export const rows: CatalogSection = {
     { id: "search-messages-tab", kind: "app", label: "Search palette: Messages filter", app: LIST, drive: async step => { await step.click(".search-trigger"); await step.click(".search-palette-tabs button:last-child"); await step.wait(400); } },
     { id: "collapsed", kind: "app", label: "Sidebar collapsed", note: "avatars only; names move into hints", app: LIST, widths: ["desktop"],
       drive: async step => { await step.click(".sidebar-toggle"); await step.wait(400); } },
-    { id: "foot", kind: "inline", label: "Sidebar foot: the account, update, finish setup", note: "one compact account row under a hairline (Settings is in its menu); the account's avatar is blue, with the presence dot; the update is an info Banner with one action; the setup chip is a row with a waiting stamp",
-      render: () => <Foot><Banner className="sidebar-app-update-banner" tone="info" title="New version 0.6.4">Takes effect after restart<span className="sidebar-app-update-action"><Button variant="secondary" size="sm" icon="download">Update</Button></span></Banner><FinishSetupChip step={2} onClick={() => {}} />{identityRow()}</Foot> },
+    { id: "foot", kind: "inline", label: "Sidebar foot: the account, update, finish setup", note: "one compact account row under a hairline (Settings is in its menu); the account's avatar is blue, with the presence dot; the Mac update is a round button after the chevron whose rim fills clockwise while it downloads (60% here); the setup chip is a row with a waiting stamp",
+      render: () => <Foot><FinishSetupChip step={2} onClick={() => {}} /><div className="sidebar-account-line">{identityRow()}{updateRing(0.6)}</div></Foot> },
+    { id: "foot-update", kind: "inline", label: "Sidebar foot: a Mac update is out", note: "the round button appears after the chevron; one click downloads and restarts", render: () => <Foot><div className="sidebar-account-line">{identityRow()}{updateRing(null)}</div></Foot> },
     { id: "foot-offline", kind: "inline", label: "Sidebar foot: live connection lost", note: "the presence dot goes offline and the address after the name says so, in the danger text", render: () => <Foot>{identityRow({ offline: true })}</Foot> },
     { id: "foot-rail", kind: "inline", label: "Sidebar foot in the collapsed rail", note: "lead only: the account avatar with its dot", widths: ["desktop"],
       render: () => <div className="workspace"><div className="workspace-grid sidebar-collapsed" style={{ display: "block", width: 72, background: "var(--surface-2)", padding: 10 }}><div className="sidebar-footer"><div className="sidebar-account">{identityRow({ compact: true })}</div></div></div></div> },

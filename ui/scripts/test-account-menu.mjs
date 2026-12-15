@@ -31,7 +31,7 @@ test("footer omits client wording; the menu sheet adds no motion of its own", ()
   assert.match(footer, /window\.tofiDesktop\?\.serverAddress\?\.\(\)/);
   // PR 5.1: the address is the meta line of the account row.
   assert.match(footer, /meta=\{.*address \|\| undefined/);
-  assert.match(footer, /<AppUpdateButton compact=\{compact\}\/>/);
+  assert.match(footer, /className="sidebar-account-line">[\s\S]*sidebar-account-identity[\s\S]*<AppUpdateButton\/>/); // the update button follows the account row
   // PR 7.3: the row metrics sheet is gone; the kit Menu draws the rows.
   assert.equal(existsSync(new URL("ui/src/account-menu.css", root)), false);
   assert.match(source("ui/src/AccountMenu.tsx"), /<OverlayMenu\b[^>]*className="sidebar-account-menu"/);
@@ -48,6 +48,7 @@ test("update contract is additive and wording exists in all seven locales", () =
     assert.ok(catalog.account.help_feedback);
     assert.ok(catalog.app_update.downloading);
     assert.match(catalog.app_update.restart, /\{\{version\}\}/);
+    assert.match(catalog.app_update.install, /\{\{version\}\}/);
     assert.ok(catalog.app_update.install_failed);
   }
 });

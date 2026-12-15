@@ -79,8 +79,19 @@
    rest; there is no separate Settings row. */
 .workspace .sidebar-footer { padding: 8px 0 0; border-top: var(--border-1) solid var(--line); }
 .workspace .sidebar-account { position: relative; display: grid; gap: 2px; }
-.workspace .sidebar-app-update-banner { margin: 0 0 10px; }
-.workspace .sidebar-app-update-action { display: flex; margin-top: 8px; }
+/* The Mac app's update (AppUpdateButton): a round button after the account row's chevron. Its rim is the download's progress, filling
+   clockwise from twelve o'clock; the rail stacks it under the avatar. */
+.workspace .sidebar-account-line { display: flex; align-items: center; gap: 4px; }
+.workspace .sidebar-account-line > .tb-srow { flex: 1 1 auto; min-width: 0; }
+.workspace .sidebar-collapsed .sidebar-account-line { flex-direction: column; }
+.workspace .sidebar-app-update { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tomato-text); cursor: pointer; transition: background-color var(--m-press) var(--ease-out); }
+.workspace .sidebar-app-update:hover:not(:disabled) { background: var(--c-srow-hover); }
+.workspace .sidebar-app-update:disabled { cursor: default; }
+.workspace .sidebar-app-update:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: 2px; }
+.workspace .sidebar-app-update > .sidebar-app-update-rim { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); fill: none; stroke-width: 2; }
+.workspace .sidebar-app-update-track { stroke: var(--line); }
+.workspace .sidebar-app-update-ring { stroke: var(--tomato); stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--update-progress, 0)); transition: stroke-dashoffset var(--m-base) linear; }
+.workspace .sidebar-app-update[data-state="available"] .sidebar-app-update-ring { stroke-width: 0; }
 .workspace .finish-chip { margin: 0 0 8px; }
 .workspace .sidebar-account-lost { color: var(--danger-text); }
 

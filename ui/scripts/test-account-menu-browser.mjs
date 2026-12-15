@@ -93,14 +93,28 @@ for (const engine of [chromium, webkit]) {
         await page.waitForFunction(() => document.querySelector(".sidebar-app-update")?.getAttribute("title") === "Restart to update");
         await update.click();
         await page.waitForFunction(() => window.installCount === 1);
-        for (const state of ["available", "downloading"]) {
-          await page.evaluate(state => window.emitUpdate({state,version:"0.2.5"}), state);
-          await page.waitForFunction(state => document.querySelector(".sidebar-app-update")?.getAttribute("data-state") === state, state);
-          assert.equal(await update.getAttribute("title"), "Downloading update");
-          await update.click();
-          assert.equal(await page.evaluate(() => window.installCount), 1);
-        }
-        for (const state of ["idle", "checking", "waiting_idle", "installing", "error"]) {
+        // The update is a round button right after the account row's chevron, on its centre line (owner 2026-12-15).
+        const row = await page.locator(".sidebar-account-identity").boundingBox(), ring = await update.boundingBox();
+        assert.ok(ring.x >= row.x + row.width - 0.5 && Math.abs((ring.y + ring.height / 2) - (row.y + row.height / 2)) < 1, `the update button follows the account row (${JSON.stringify({ row, ring })})`);
+        // A version that is out but not downloaded: one click asks the app to download and restart.
+        await page.evaluate(() => window.emitUpdate({state:"available",version:"0.2.5"}));
+        await page.waitForFunction(() => document.querySelector(".sidebar-app-update")?.getAttribute("data-state") === "available");
+        assert.equal(await update.getAttribute("title"), "Update to 0.2.5");
+        await update.click();
+        await page.waitForFunction(() => window.installCount === 2);
+        // Downloading: the rim fills clockwise with the progress; the button does nothing while it runs.
+        await page.evaluate(() => window.emitUpdate({state:"downloading",version:"0.2.5",progress:0.4}));
+        await page.waitForFunction(() => document.querySelector(".sidebar-app-update")?.getAttribute("data-state") === "downloading");
+        assert.equal(await update.getAttribute("title"), "Downloading update");
+        await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.querySelector(".sidebar-app-update-ring")).strokeDashoffset) - 0.6) < 0.01);
+        assert.equal(await update.isDisabled(), true);
+        await page.evaluate(() => window.emitUpdate({state:"downloading",version:"0.2.5"}));
+        await page.waitForFunction(() => Math.abs(parseFloat(getComputedStyle(document.querySelector(".sidebar-app-update-ring")).strokeDashoffset) - 1) < 0.01, null, { timeout: 3000 });
+        await page.evaluate(() => window.emitUpdate({state:"installing",version:"0.2.5"}));
+        await page.waitForFunction(() => document.querySelector(".sidebar-app-update")?.getAttribute("data-state") === "installing");
+        assert.equal(await update.isDisabled(), true);
+        assert.equal(await page.evaluate(() => window.installCount), 2);
+        for (const state of ["idle", "checking", "waiting_idle", "error"]) {
           await page.evaluate(state => window.emitUpdate({state,version:null}), state);
           await update.waitFor({state:"detached"});
         }

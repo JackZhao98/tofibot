@@ -132,6 +132,8 @@ export type BotBrowserBridge = {
 export type AppUpdateStatus = {
   state: "idle" | "checking" | "available" | "downloading" | "downloaded" | "waiting_idle" | "installing" | "error";
   version: string | null;
+  /** 0 to 1 while downloading (app 0.2.10 on); older apps send none. */
+  progress?: number;
 };
 export type AppUpdateBridge = {
   status(): Promise<AppUpdateStatus>;
