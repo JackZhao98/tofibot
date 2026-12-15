@@ -261,20 +261,9 @@ export function Workspace() {
   macNarrowRef.current = macNarrow;
   /** What the sidebar shows: the capsule (folded) or the card. */
   const sidebarFolded = macNarrow ? !narrowSidebarOpen : sidebarCollapsed;
-  const sidebarMorphTimer = useRef(0);
   const setSidebarFolded = useCallback((next: boolean | ((folded: boolean) => boolean)) => {
-    if (macNarrowRef.current) { setNarrowSidebarOpen(open => !(typeof next === "function" ? next(!open) : next)); return; }
-    if (!isDesktop || window.tofiDesktop?.platform !== "darwin") { setSidebarCollapsed(next); return; }
-    // On the Mac the chat's track changes width in one step, and a long chat lays out every message again in the morph's first
-    // frame (50-80 ms with 400 messages). data-sidebar-morph (forced.css) lets the rows off screen skip that layout: it is set two
-    // frames early, so the rows are already marked as skipped, and it lifts once the card has settled (--m-panel-in is 280 ms).
-    const root = document.documentElement;
-    root.dataset.sidebarMorph = "";
-    window.clearTimeout(sidebarMorphTimer.current);
-    requestAnimationFrame(() => requestAnimationFrame(() => {
-      setSidebarCollapsed(next);
-      sidebarMorphTimer.current = window.setTimeout(() => { delete root.dataset.sidebarMorph; }, 400);
-    }));
+    if (macNarrowRef.current) setNarrowSidebarOpen(open => !(typeof next === "function" ? next(!open) : next));
+    else setSidebarCollapsed(next);
   }, []);
   const sidebarListRef = useRef<HTMLDivElement | null>(null);
   const sidebarRects = useRef(new Map<string, number>());

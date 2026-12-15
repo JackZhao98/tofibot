@@ -149,8 +149,6 @@ for (const size of SIZES) {
   const narrow = size.width < 1024;
   if (!narrow) await page.getByRole("button", { name: "Collapse sidebar", exact: true }).click();
   await page.locator(".workspace-grid.sidebar-collapsed").waitFor();
-  // The morph's layout skip (data-sidebar-morph, forced.css) lifts once the card settles, so rows are never left contained.
-  if (!narrow) await page.waitForFunction(() => !("sidebarMorph" in document.documentElement.dataset), null, { timeout: 2000 });
   await check(page, "collapsed conversation", size);
   // V3 PR 3.2 (PageChatHeader): at the start of a conversation the cat is big and hangs below the title row; once the list scrolls
   // it is the small cat on the row. The centre-line rule is for that second position.
