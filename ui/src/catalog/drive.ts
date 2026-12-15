@@ -127,7 +127,7 @@ export function driver(root: HTMLElement) {
 export async function openSettings(step: Drive) {
   await step.click(".sidebar-account-identity");
   await step.find(".sidebar-account-menu");
-  await step.click(".sidebar-account-menu > [role=menuitem]:first-child");
+  await step.click(".sidebar-account-menu-heading + [role=menuitem]");
   await step.find(".settings-shell .settings-tabs, .settings-shell");
   await step.gone('.detail-pane [aria-busy="true"]');
   await step.wait(300);

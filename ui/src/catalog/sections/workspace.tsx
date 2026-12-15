@@ -16,7 +16,6 @@ import { Avatar } from "../../ds/Avatar/Avatar";
 import { Banner } from "../../ds/Banner/Banner";
 import { Button } from "../../ds/Button/Button";
 import { SidebarRow } from "../../ds/SidebarRow/SidebarRow";
-import { Icon } from "../../ds/Icon/Icon";
 import { FinishSetupChip } from "../../OnboardingChrome";
 import { catalog, normalizeConfig, paletteOptions, type AvatarConfig } from "../../lib/tofi-avatar/index.js";
 import { at, bot, mailDraft } from "../world";
@@ -32,7 +31,7 @@ const PIN = ".pin-dock .tb-srow";
 /** The sidebar foot, drawn on its own at the sidebar's width: the pieces the real list cannot show without a native updater or a skipped setup. */
 const Foot = ({ children }: { children: React.ReactNode }) => <div className="workspace" style={{ width: 272, background: "var(--surface-2)", padding: 12 }}><div className="sidebar-footer"><div className="sidebar-account">{children}</div></div></div>;
 const identityRow = (options: { compact?: boolean; offline?: boolean } = {}) => <SidebarRow as="button" compact={options.compact} className="sidebar-account-identity" dense data-hint="Example"
-  avatar={<Avatar className="sidebar-account-monogram" name="Example" tone="cobalt" size={options.compact ? 34 : 24} status={options.offline ? "offline" : "online"} />} trail={<Icon name="chevron-down" size={16} />} label="Example" meta={options.offline ? <span className="sidebar-account-lost">Live connection lost</span> : "tofi.example.test:8443"} />;
+  avatar={<Avatar className="sidebar-account-monogram" name="Example" tone="cobalt" size={options.compact ? 34 : 24} status={options.offline ? "offline" : "online"} />} label="Example" meta={options.offline ? <span className="sidebar-account-lost">Live connection lost</span> : "tofi.example.test:8443"} />;
 
 /** A look for member `n`: shape and coat both vary with it, so a cluster never repeats a cat. */
 const look = (n: number): AvatarConfig => {

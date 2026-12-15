@@ -58,7 +58,7 @@ for (const engine of [chromium, webkit]) {
       assert.ok(identity.height <= 40.5, `the account row is one compact line (${identity.height})`);
       assert.equal(Math.round(avatar.width), 24, "the avatar is small");
       assert.ok(avatar.y >= identity.y && avatar.y + avatar.height <= identity.y + identity.height, "the avatar sits in the account row");
-      assert.equal(await page.locator(".sidebar-account-identity .tb-srow-trail svg").count(), 1, "the chevron says the row opens a menu");
+      assert.equal(await page.locator(".sidebar-account-identity").evaluate(el => getComputedStyle(el, "::after").borderRightStyle), "solid", "the chevron says the row opens a menu");
       await page.locator(".sidebar-account-identity").click();
       const menu = page.locator('.sidebar-account-menu:not(.sidebar-account-submenu)');
       await menu.waitFor();
