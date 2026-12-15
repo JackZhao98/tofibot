@@ -49,14 +49,19 @@ html[data-desktop="darwin"] .detail-backdrop{top:48px;height:auto}
    the capsule is the resting state and the open card lies over the chat on a scrim. One duration and curve for the morph, the
    chat's track and the header (--m-panel-in, --ease-out); reduced motion is instant. */
 @media (min-width:768px) {
-  html[data-desktop="darwin"] .workspace-grid { background:var(--bg); }
+  /* The chat's dotted ground is the window's: it runs under and around the floating card to the window's left and bottom edges, and
+     stays put while the card morphs (owner 2026-12-15). The chat's own Ground layer is hidden so the two grids cannot drift apart; the
+     card lays its tint over a solid --bg, so the dots do not show through the list. */
+  html[data-desktop="darwin"] .workspace-grid { background-color:var(--bg); background-image:var(--dot-grid),var(--ground-glow); background-size:var(--dot-step) var(--dot-step),auto,auto,auto; background-position:calc(var(--dot-step) / 2) calc(var(--dot-step) / 2),0 0,0 0,0 0; background-repeat:repeat,no-repeat,no-repeat,no-repeat; }
+  html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane { background:transparent; }
+  html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane > .tb-ground { display:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid { --sidebar-width:280px; }
   html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) { --sidebar-width:0px; }
   html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane { grid-column:2; grid-row:1; }
   html[data-desktop="darwin"] .native-titlebar { width:100%; pointer-events:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid .contact-pane {
     position:fixed; left:8px; top:8px; z-index:var(--z-panel); display:flex; flex-direction:column; width:264px; height:calc(var(--viewport-height,100dvh) - 16px);
-    padding:84px 8px 10px; border:0; border-radius:18px; background:var(--c-sidebar-bg); box-shadow:var(--shadow); overflow:clip;
+    padding:84px 8px 10px; border:0; border-radius:18px; background:linear-gradient(var(--c-sidebar-bg),var(--c-sidebar-bg)) var(--bg); box-shadow:var(--shadow); overflow:clip;
     transition:width var(--m-panel-in) var(--ease-out),height var(--m-panel-in) var(--ease-out),top var(--m-panel-in) var(--ease-out),border-radius var(--m-panel-in) var(--ease-out);
   }
   html[data-desktop="darwin"] .workspace .workspace-grid.sidebar-collapsed .contact-pane { top:11px; width:184px; height:44px; padding:0; border-radius:22px; }
