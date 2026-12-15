@@ -142,6 +142,8 @@ async function check(page, surface, size) {
 for (const size of SIZES) {
   let page = await open(size);
   await check(page, "conversation", size);
+  // The traffic lights take the logo's place: the open card's title row shows no logo under them (0.2.8 drew it there).
+  assert.equal(await page.locator(".sidebar-top .brand-logo").evaluateAll(els => els.filter(el => el.getBoundingClientRect().width > 0).length), 0, `${size.width}x${size.height}: no logo under the traffic lights`);
 
   // Option C (owner 2026-11-14): below 1024 px the Mac sidebar already rests as the title-bar capsule.
   const narrow = size.width < 1024;
