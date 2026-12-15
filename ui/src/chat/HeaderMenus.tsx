@@ -58,6 +58,7 @@ export function SourceMenu({ entries, label, trigger, setOpen }: { entries: Comp
 
 export { botCatState } from "./botCatState";
 export { CatTravel, catTravelOut } from "../catMotion";
+export { WorkingCat, workingClip } from "./WorkingCat";
 
 /** Public share link (contracts/share-links.md): freeze the conversation's text, copy the link, and open the page so
  * the person sees exactly what others will see. Revoked in Settings > Chats > Shared links. */

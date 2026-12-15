@@ -75,7 +75,16 @@ export function ChatHeader({ chatHeaderRef, setMobileList, t, active, columnMode
   // A Bot's header is one big cat. The cat is the one element that travels: it carries the shared layout id, and it is simply not here while
   // the Bot card has it in the widget column (the card's cat takes over from this one's last box, and back).
   const away = bare && columnMode && botCardOpen;
-  const catFor = (id: string) => <BotAvatar key={id} id={id} name={botById.get(id)?.name ?? active.name} coat="paper" size="var(--cat)" state={menus?.botCatState(id, active.id, cats.runs, cats.activities, cats.asleep(id), cats.asked)} />;
+  const catFor = (id: string) => {
+    const name = botById.get(id)?.name ?? active.name;
+    const state = menus?.botCatState(id, active.id, cats.runs, cats.activities, cats.asleep(id), cats.asked);
+    const still = <BotAvatar key={id} id={id} name={name} coat="paper" size="var(--cat)" state={state} />;
+    // A Bot's own chat shows its cat at work while a step runs; groups keep the still faces (the title needs the room).
+    if (!bare || state !== "working" || !menus) return still;
+    const step = cats.activities.filter(activity => activity.bot_id === id && activity.conversation_id === active.id && (activity.status === "running" || activity.status === "queued"))
+      .reduce<typeof cats.activities[number] | undefined>((latest, activity) => !latest || activity.started_at >= latest.started_at ? activity : latest, undefined);
+    return <menus.WorkingCat key={id} id={id} clip={step ? menus.workingClip(step) : "type"} name={name} fallback={still} />;
+  };
   const faces = bare ? (away ? [] : [menus ? <menus.CatTravel key="cat" id={active.id} transition={menus.catTravelOut()} className="tb-chathead-travel">{catFor(ids[0])}</menus.CatTravel> : <span key="cat" className="tb-chathead-travel">{catFor(ids[0])}</span>]) : ids.map(catFor);
   return <KitChatHeader
     bare={bare}

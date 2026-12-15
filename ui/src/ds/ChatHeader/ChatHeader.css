@@ -91,3 +91,8 @@
   .tb-chathead, .tb-chathead-cat, .tb-chathead-face .tb-botavatar { transition: none; }
   .tb-chathead-face .tb-botavatar:is(.is-working, .is-thinking, .is-waiting) :is(.tb-botavatar-cat, img, .tb-botavatar-dot) { animation: none; }
 }
+/* The cat at work (chat/WorkingCat): the 112 × 72 title-bar stage, as tall as the still cat, centred on its slot. The
+   still cat stays until the first frame is drawn. */
+.tb-chathead-working { position: relative; display: inline-flex; justify-content: center; width: var(--cat); height: var(--cat); }
+.tb-chathead-working-stage { position: absolute; top: 50%; left: 50%; height: calc(var(--cat) * 1.2); aspect-ratio: 112 / 72; translate: -50% -50%; pointer-events: none; opacity: 0; transition: opacity var(--m-base) var(--ease-out); }
+.tb-chathead-working.is-ready .tb-chathead-working-stage { opacity: 1; }

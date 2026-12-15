@@ -127,7 +127,7 @@ const namedToolActions: Record<string, ToolActionCode> = {
 };
 
 /** What an observed tool event is doing, as a code; callers word it. */
-function toolActionCode(activity: Pick<ToolActivity, "name" | "arguments">): ToolActionCode {
+export function toolActionCode(activity: Pick<ToolActivity, "name" | "arguments">): ToolActionCode {
   const name = activity.name.toLowerCase();
   if (Object.hasOwn(namedToolActions, name)) return namedToolActions[name];
   if (name === "call_mcp_tool") {
@@ -385,3 +385,4 @@ export function splitActivitySegments(tools: ToolActivity[], boundaries: Activit
   }
   return segments;
 }
+
