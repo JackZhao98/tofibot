@@ -1,0 +1,43 @@
+// Screenshots of Settings > General on the Mac app (bridge stubbed, lights drawn) and on the web, same width, for layout review.
+// Run: PLAYWRIGHT_MODULE=<playwright/index.mjs> node scripts/shot-settings-center.mjs   (SHOT_DIR, WIDTHS=1400,1100, TAG)
+import { mkdirSync } from "node:fs";
+import { resolve } from "node:path";
+import { installStubs, launch, startUi, ui } from "./computer-window-fixture.mjs";
+
+const out = process.env.SHOT_DIR || resolve(ui, "../artifacts/settings-center");
+mkdirSync(out, { recursive: true });
+const widths = (process.env.WIDTHS || "1400,1100").split(",").map(Number);
+const tag = process.env.TAG || "now";
+const { server, origin } = await startUi();
+const browser = await launch();
+const errors = [];
+for (const mac of [true, false]) for (const width of widths) {
+  const context = await browser.newContext({ viewport: { width, height: 820 }, deviceScaleFactor: 2, colorScheme: "dark" });
+  const page = await context.newPage();
+  page.on("pageerror", error => errors.push(error.message));
+  await installStubs(page, { info: { kind: "firecracker", state: "hibernated" }, messages: [], conversation: undefined });
+  if (mac) await page.addInitScript(() => {
+    const off = () => () => {};
+    window.tofiDesktop = { platform: "darwin", themePreference: "dark", onCommand: off, onWindowState: off, onFlushState: off, appearance: async () => {},
+      getPermissionStatus: async () => ({ supported: true }), readWorkspaceState: async () => ({}), writeWorkspaceState: async () => {}, remoteInputFocus: () => {}, startAccessibilityDrag: () => {} };
+    addEventListener("DOMContentLoaded", () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:22px;top:18px;display:flex;gap:8px;z-index:2147483647;pointer-events:none";
+      for (const c of ["#ff5f57", "#febc2e", "#28c840"]) { const i = document.createElement("i"); i.style.cssText = "display:block;width:12px;height:12px;border-radius:50%;background:" + c; d.append(i); } document.body.append(d); });
+  });
+  await page.goto(origin + "/settings/general");
+  if (process.env.CHAT) {
+    await page.route(/\/runs(\?|$)/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ runs: [{ id: "run-1", conversation_id: "conv-synthetic", bot_id: "bot-synthetic", kind: "chat", status: "running", created_at: new Date(Date.now() - 4000).toISOString(), updated_at: new Date().toISOString() }] }) }));
+    await page.goto(origin + "/");
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.locator(".composer").waitFor({ timeout: 15000 });
+    await page.waitForTimeout(1500);
+    await page.screenshot({ path: resolve(out, `${tag}-chat-${mac ? "mac" : "web"}-${width}@2x.png`) });
+    await context.close(); continue;
+  }
+  await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+  await page.locator(".settings-shell .settings-page-body:not([hidden])").waitFor({ timeout: 15000 });
+  await page.waitForTimeout(800);
+  await page.screenshot({ path: resolve(out, `${tag}-${mac ? "mac" : "web"}-${width}@2x.png`) });
+  await context.close();
+}
+await browser.close(); server.close();
+if (errors.length) { console.error(errors.join("\n")); process.exitCode = 1; }

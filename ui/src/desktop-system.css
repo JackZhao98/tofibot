@@ -130,9 +130,4 @@ html[data-desktop] .workspace .composer-row textarea,html[data-desktop] .workspa
 html[data-desktop] .workspace .conversation-empty{align-content:normal}
 html[data-desktop] .settings-section>.tb-note{margin:-7px 0 0}
 html[data-desktop] .workspace .web-memory-empty{align-content:normal;min-height:auto;background:none}
-html[data-desktop] .workspace .work-companion>.avatar{display:inline-grid}
-html[data-desktop] .workspace .work-companion:not(:has(.working-label)){display:flex}
-html[data-desktop] .workspace .composer>.working-members:not(.group-working-members){display:flex;min-height:auto;margin:8px auto -12px;padding:0 0 0 18px;font:11px/1.4 var(--font-mono)}
-html[data-desktop] .workspace .composer>.working-members:not(.group-working-members):not(:has(.working-label)){display:flex}
-html[data-desktop] .workspace .composer .working-member.work-companion .working-label{margin:0 3px 19px 0;font:var(--type-meta)}
 }

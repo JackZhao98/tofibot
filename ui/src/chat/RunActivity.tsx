@@ -12,7 +12,7 @@ import { TofiIcon as Icon } from "../icons";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotAvatar, type AvatarMotion } from "../BotAvatar";
 import { activeBotRuns } from "../botActivity";
-import { activeToolForRun, elapsedToolSeconds, isComputerAction, orderToolActivities, toolActionLabel, toolAttemptIssues } from "../toolTimeline";
+import { activeToolForRun, isComputerAction, orderToolActivities, toolActionLabel, toolAttemptIssues } from "../toolTimeline";
 import { buildRetryFamilies, isTerminalRun } from "../runFamily";
 import type { Bot, Message, Run, StreamDraft, ToolActivity, ToolActivityRunSummary } from "../types";
 import { MOTION, EASE } from "../motion";
@@ -160,14 +160,12 @@ export function WorkingMembers({ isGroup, companionBotId, companionMotion, worki
     if (run.status === "queued") return t("live.waiting_start");
     if (run.status !== "running") return t(runStatusKeys[run.status]);
     const currentTool = activeToolForRun(toolActivities, run.id);
-    const elapsed = currentTool ? elapsedToolSeconds(currentTool, now) : undefined;
     const writing = drafts.some(d => d.run_id === run.id && d.status === "active" && d.content.trim());
     const runSeconds = Math.max(0, Math.floor((now - Date.parse(run.created_at)) / 1000));
     const signal = signals[run.id];
     const retryIn = signal?.retryUntil ? Math.ceil((signal.retryUntil - now) / 1000) : 0;
     if (liveStatus && retryIn <= 0) return `${liveStatus(run)} · ${formatRunDuration(runSeconds * 1000, false)}`;
     const thinking = retryIn > 0 ? t("working.busy_retry_in", { count: retryIn }) : signal?.thinking ? t("live.thinking_about", { headline: signal.thinking }) : t("live.thinking");
-    if (isDesktop) return currentTool ? `${toolActionLabel(currentTool)}${elapsed === undefined ? "" : ` · ${elapsed}s`}` : writing ? `${t("working.composing")}…` : `${thinking}…`;
     const seconds = Number.isFinite(runSeconds) ? runSeconds : 0;
     return currentTool ? `${toolActionLabel(currentTool)} · ${seconds}s` : writing ? `${t("working.composing")} · ${seconds}s` : `${thinking} · ${seconds}s`;
   };
@@ -206,10 +204,8 @@ export function WorkingMembers({ isGroup, companionBotId, companionMotion, worki
     const uncertain = !connected && active;
     const label = labelForRun(run);
     const name = run.kind === "triage" ? "Tofi" : botById.get(run.bot_id)?.name ?? "Bot";
-    const visibleLabel = isGroup && run.kind !== "triage" ? t("live.named", { name, status: label }) : label;
     if (active) return <div className={`working-member work-active${uncertain ? " work-uncertain" : ""}`} key={run.id} role="group" title={`${name} · ${label}`} aria-label={t("working.aria", { name, status: label })}>
       <BotAvatar plain id={run.bot_id} motion={!uncertain && run.status === "running" ? "working" : "awake"} />
-      {isDesktop && <span className="working-label">{uncertain ? t("working.uncertain") : visibleLabel}</span>}
     </div>;
     return null;
   })}{external.filter(botId => botId !== companionBotId).map(botId => {

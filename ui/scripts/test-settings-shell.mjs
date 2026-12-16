@@ -234,6 +234,10 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/bots") return {bots: [{id: "bot_research", name: "Research Bot", archived: false}, {id: "bot_inbox", name: "Inbox Bot", archived: false}, {id: "bot_notes", name: "Notes Bot", archived: false}, {id: "bot_old", name: "Retired Bot", archived: true}].map(bot => ({...bot, approval_mode: perm.modes[bot.id]}))};
     if (path === "/api/preferences") return {timezone: "America/Los_Angeles", timezone_configured: true};
     if (path === "/api/standing-allowances") return {allowances: []};
+    // General > Chats (ChatsSettings.tsx): the daily brief, shared links and Telegram, all off.
+    if (path === "/api/daily-brief") return {enabled: false, time: "08:00"};
+    if (path === "/api/shares") return {shares: []};
+    if (path === "/api/telegram") return {linked: false, paired: false};
     if (path === "/api/settings-changes") return {changes: []};
     if (/^\/api\/extensions\/mcp\/[^/]+\/bots$/.test(path)) return {all: true, bots: []};
     if (path === "/api/automation-settings") return {items: automationItems()};
@@ -1394,7 +1398,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
   }
 
   // ---- 7e. Visual language (V3 PR 6.1, the settings mock): a head row with a 26px title and a hairline under it; a section is a hairline card, so
-  // an outlined container is allowed now; nothing is hard-shadowed, at most one primary button per view; the content column is at most 760px (--settings-content).
+  // an outlined container is allowed now; nothing is hard-shadowed, at most one primary button per view; the content column is at most 680px (--settings-content).
   {
     const {page, close} = await open({admin: "1"}, {reduced: true});
     await page.waitForTimeout(600);
@@ -1420,7 +1424,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       const report = await inspect(id);
       assert.deepEqual(report.hard, [], `${id}: no hard shadow`);
       assert.equal(report.primaries, 0, `${id}: no add or submit action, so no primary button`);
-      assert.ok(report.column <= 760.5, `${id}: content column is at most 760px (saw ${report.column})`);
+      assert.ok(report.column <= 680.5, `${id}: content column is at most 680px (saw ${report.column})`);
     }
     // Switch: 46x26 Radix switch (the V3 kit Switch), button role, saved in place. Measured before the admin pages,
     // where a rail click on General did not switch the page in this test (open question in the PR).
@@ -1443,7 +1447,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     for (const id of ["computer", "models", "advanced", "permissions", "usage"]) assert.equal(primaries[id], 0, `${id}: no primary button`);
     // A phone column is 16px from the edge and nothing is wider than the viewport.
     await close();
-    console.log("PASS visual language: head row with a 26px title and a hairline, three rail groups, 760px column, no hard shadow on General and System, at most one primary per view, 46x26 switch");
+    console.log("PASS visual language: head row with a 26px title and a hairline, three rail groups, 680px column, no hard shadow on General and System, at most one primary per view, 46x26 switch");
   }
 
   // ---- 7h. Behavior (settings-simplify P1, Q1 = C + A): a subpage of System with the real 38 items, 8 common rows and five folded groups;

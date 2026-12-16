@@ -1,5 +1,5 @@
 /* Settings, a full page (V3 PR 6.1, PLAN S14). The page is the whole window: the dot ground, a bar with the logo and the way back,
-   then one frame that is as wide as its parts (rail 232 + content 760 + 58), centred. The frame itself is ds/SettingsShell (unlayered,
+   then one frame that is as wide as its parts (rail 232 + content 680 + 58), centred. The frame itself is ds/SettingsShell (unlayered,
    so it wins over every rule here); this sheet places it. Everything is in @layer legacy: the parts that pages place (sections,
    cards, rows, banners, status, fields, subpages) are still adjusted by the pages' own legacy sheets and by the Mac settings pages
    until PR 6.2 to 6.9 rebuild them, and test:css-layers allows no unlayered product sheet outside ds/. */
@@ -21,7 +21,10 @@
 /* The Mac window has no title bar (hiddenInset): Settings covers all of it, as on the web. Its bar is the window's drag strip (forced.css)
    and starts right of the traffic lights; the frame below stays centred. In full screen the lights are gone. */
 html[data-desktop="darwin"] .settings-shell { padding-top: 0; gap: 12px; }
-html[data-desktop="darwin"] .settings-bar { width: auto; max-width: none; height: 48px; margin: 0 -16px; padding: 0 16px 0 84px; }
+/* The strip spans the window; what is in it lines up with the frame, as on the web (owner 2026-12-16: the logo in the far corner and the
+   close button in the other read as scattered). Never under the traffic lights: at least 84px from the left edge. */
+html[data-desktop="darwin"] .settings-bar { width: auto; max-width: none; height: 48px; margin: 0 -16px;
+  padding: 0 max(16px, calc((100% - var(--settings-frame-w)) / 2 + 4px)) 0 max(84px, calc((100% - var(--settings-frame-w)) / 2 + 4px)); }
 html[data-desktop="darwin"][data-fullscreen="true"] .settings-bar { padding-left: 16px; }
 .settings-shell {
   --settings-frame-w: calc(var(--settings-rail) + var(--settings-content) + 58px);
@@ -66,7 +69,7 @@ html[data-desktop="darwin"][data-fullscreen="true"] .settings-bar { padding-left
 /* Reduced motion: forced.css stops every transition and animation inside .settings-shell. */
 
 /* Parts that pages place. */
-/* The body of a settings page, also the Mac settings pages': one scroll container, the column at most 760 wide (the shell's own
+/* The body of a settings page, also the Mac settings pages': one scroll container, the column at most 680 wide (the shell's own
    rule above), 16px at the edges on a phone. */
 .settings-page-body{flex:1;min-height:0;overflow:auto;overscroll-behavior:contain;padding:24px 28px 40px;color:var(--ink);container-type:inline-size}
 .settings-stack{display:grid;gap:24px;align-content:start;min-width:0}

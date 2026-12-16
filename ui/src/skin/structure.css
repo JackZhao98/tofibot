@@ -83,7 +83,7 @@
   --sidebar-width:272px;
   --sidebar-collapsed:72px;
   --settings-rail:232px;
-  --settings-content:760px;
+  --settings-content:680px;
   --window-w-cover:min(880px,calc(100vw - 48px),88vw);
   --window-w-cover-wide:min(1080px,calc(100vw - 48px),88vw);
   --window-h:min(760px,calc(100dvh - 48px),86dvh);
