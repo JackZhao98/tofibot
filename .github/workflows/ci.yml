@@ -202,8 +202,12 @@ jobs:
     steps:
       - uses: actions/checkout@v4
       - name: mcprunner as root on Linux
+        # Docker Hub refuses anonymous pulls from some shared runner IPs ("too many failed login attempts", 2026-12-16):
+        # take the official image from Google's Docker Hub mirror first.
         run: |
-          docker run --rm -v "$PWD:/src" -w /src golang:1.25.11 \
+          img=golang:1.25.11
+          if docker pull -q "mirror.gcr.io/library/$img"; then img="mirror.gcr.io/library/$img"; fi
+          docker run --rm -v "$PWD:/src" -w /src "$img" \
             go test ./internal/mcprunner -count=1 -v -run 'Root|RealUID'
 
   compose:
