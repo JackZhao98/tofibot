@@ -729,6 +729,33 @@ func (s *FileTokenStore) invalidate() error {
 	return err
 }
 
+// RequiresOAuth reports whether an MCP endpoint turns away a client with no credentials (401) and publishes OAuth
+// metadata for it. A connection saved without an OAuth block for such a server could only fail to list its tools,
+// with no way to sign in (2026-12-16: an ERPNext MCP added by a Bot showed "can't connect" and nothing else). The probe
+// is one unauthenticated initialize POST, then the same discovery StartOAuth runs.
+func RequiresOAuth(ctx context.Context, endpoint string) bool {
+	ctx, cancel := context.WithTimeout(ctx, 20*time.Second)
+	defer cancel()
+	body := `{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-06-18","capabilities":{},"clientInfo":{"name":"tofi","version":"1"}}}`
+	req, err := http.NewRequestWithContext(ctx, http.MethodPost, endpoint, strings.NewReader(body))
+	if err != nil {
+		return false
+	}
+	req.Header.Set("Content-Type", "application/json")
+	req.Header.Set("Accept", "application/json, text/event-stream")
+	resp, err := oauthHTTPClient.Do(req)
+	if err != nil {
+		return false
+	}
+	_, _ = io.Copy(io.Discard, io.LimitReader(resp.Body, 64<<10))
+	resp.Body.Close()
+	if resp.StatusCode != http.StatusUnauthorized {
+		return false
+	}
+	_, _, err = discoverOAuthMetadata(ctx, endpoint)
+	return err == nil
+}
+
 func DiscoverOAuth(ctx context.Context, endpoint string) (OAuthMetadata, error) {
 	out, _, e := discoverOAuthMetadata(ctx, endpoint)
 	return out, e

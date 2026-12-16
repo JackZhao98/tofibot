@@ -155,6 +155,7 @@ func (s *Server) routeExtensions(w http.ResponseWriter, r *http.Request, p strin
 			writeMCPEndpointBlocked(w)
 			return true
 		}
+		in.OAuth = s.detectMCPOAuth(r.Context(), in.Name, in.URL, in.Headers, in.OAuth, r.Method == http.MethodPut)
 		e := s.extensions.SaveMCP(in.Name, extensions.MCPServerConfig{URL: in.URL, Transport: in.Transport, Headers: in.Headers, ToolAllowlist: in.ToolAllowlist, ToolDenylist: in.ToolDenylist, OAuth: in.OAuth}, r.Method == http.MethodPut)
 		if e != nil {
 			writeErr(w, 400, "extensions", e.Error())
@@ -202,6 +203,7 @@ func (s *Server) routeExtensions(w http.ResponseWriter, r *http.Request, p strin
 			writeMCPEndpointBlocked(w)
 			return true
 		}
+		in.OAuth = s.detectMCPOAuth(r.Context(), name, in.URL, in.Headers, in.OAuth, true)
 		e := s.extensions.SaveMCP(name, extensions.MCPServerConfig{URL: in.URL, Transport: in.Transport, Headers: in.Headers, ToolAllowlist: in.ToolAllowlist, ToolDenylist: in.ToolDenylist, OAuth: in.OAuth}, true)
 		if e != nil {
 			writeErr(w, 400, "extensions", e.Error())
@@ -292,4 +294,31 @@ var errMCPEndpointBlocked = errors.New("endpoint address is not allowed")
 
 func writeMCPEndpointBlocked(w http.ResponseWriter) {
 	writeErr(w, http.StatusBadRequest, "endpoint_not_allowed", "This server may not connect to that address. Only a server Admin can use a private or local address, or the operator can allow it for everyone by setting "+privateEndpointsEnvFlag+"=1. Metadata and link-local addresses are never allowed.")
+}
+
+// mcpRequiresOAuth probes the endpoint; tests replace it so no test reaches the network.
+var mcpRequiresOAuth = extensions.RequiresOAuth
+
+// detectMCPOAuth returns the OAuth block to save. Given none, no headers, and no OAuth already saved for the connection,
+// it turns OAuth on with an empty client (dynamic registration, or a client typed later) when the endpoint answers 401
+// and publishes OAuth metadata, so the connection offers Sign in instead of failing to list tools.
+func (s *Server) detectMCPOAuth(ctx context.Context, name, endpoint string, headers map[string]string, oauth *extensions.OAuthConfig, updating bool) *extensions.OAuthConfig {
+	if oauth != nil || len(headers) > 0 {
+		return oauth
+	}
+	if updating {
+		servers, err := s.extensions.ListMCP()
+		if err != nil {
+			return nil
+		}
+		for _, server := range servers {
+			if server.Name == name && (server.OAuth != nil || len(server.Headers) > 0) {
+				return nil
+			}
+		}
+	}
+	if mcpRequiresOAuth(ctx, endpoint) {
+		return &extensions.OAuthConfig{}
+	}
+	return nil
 }

@@ -179,6 +179,7 @@ func (s *Server) applyExtensionChange(ctx context.Context, c Conversation, r Run
 				config.OAuth.ClientSecret = existing.OAuth.ClientSecret
 			}
 		}
+		config.OAuth = s.detectMCPOAuth(ctx, x.Name, config.URL, config.Headers, config.OAuth, x.Action == "mcp_update")
 		if err = s.extensionToolActive(ctx, c, r); err != nil {
 			return "", err
 		}
