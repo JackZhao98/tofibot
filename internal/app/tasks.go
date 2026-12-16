@@ -494,9 +494,13 @@ func taskFinishedOneTx(tx *sql.Tx, done Run, item WorkItem, result Message, sayO
 			return err
 		}
 	} else {
-		// The first round ended with the task still open: it is a long task, not small talk.
-		if err = promoteTaskVisibleTx(tx, item.ID); err != nil {
-			return err
+		// The first round ended with the task still open: it is a long task, not small talk. A round that stops on the
+		// person (blocked, or waiting for an answer) is not: the reply already says what is needed, and a card repeating
+		// it is noise (owner 2026-12-16: "connect this MCP" ended blocked on a sign-in and showed a task card).
+		if status != "blocked" && status != "input_required" {
+			if err = promoteTaskVisibleTx(tx, item.ID); err != nil {
+				return err
+			}
 		}
 		if item.AssignerBotID != "" {
 			// The round ended with the task still open: it counts toward a stall.

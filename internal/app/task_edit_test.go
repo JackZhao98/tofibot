@@ -487,6 +487,24 @@ func TestHiddenTaskBecomesVisibleOnEachSignOfALongTask(t *testing.T) {
 			t.Fatal("a claim alone made the task visible")
 		}
 	})
+	// A first round that stops on the person (blocked) is not a long task: the reply says what is needed (owner 2026-12-16).
+	t.Run("first round blocked stays hidden", func(t *testing.T) {
+		f := newTaskFix(t)
+		run, task := f.triageTask(f.a)
+		tx, err := f.s.db.Begin()
+		if err != nil {
+			t.Fatal(err)
+		}
+		if err = taskFinishedOneTx(tx, run, task, Message{ID: "m-" + newID(), Content: "It needs your sign-in first."}, sayOutcomeBlocked); err != nil {
+			t.Fatal(err)
+		}
+		if err = tx.Commit(); err != nil {
+			t.Fatal(err)
+		}
+		if !f.hiddenOf(task.ID) || len(f.cardIDs(f.g.ID)) != 0 {
+			t.Fatal("a first round that stopped on the person showed the task")
+		}
+	})
 	for name, sign := range signs {
 		t.Run(name, func(t *testing.T) {
 			f := newTaskFix(t)
