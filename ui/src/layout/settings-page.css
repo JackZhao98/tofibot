@@ -27,6 +27,8 @@ html[data-desktop="darwin"] .settings-bar { width: auto; max-width: none; height
   padding: 0 max(16px, calc((100% - var(--settings-frame-w)) / 2 + 4px)) 0 max(84px, calc((100% - var(--settings-frame-w)) / 2 + 4px)); }
 html[data-desktop="darwin"][data-fullscreen="true"] .settings-bar { padding-left: 16px; }
 .settings-shell {
+  /* 680, not the V3 token's 760 (owner 2026-12-16: a more compact, centred page). The token file is generated from the frozen kit. */
+  --settings-content: 680px;
   --settings-frame-w: calc(var(--settings-rail) + var(--settings-content) + 58px);
   position: relative; box-sizing: border-box; height: 100%; min-height: 0; overflow: hidden;
   display: flex; flex-direction: column; gap: 16px; padding: 16px 16px 24px;
