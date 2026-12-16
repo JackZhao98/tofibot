@@ -1,16 +1,26 @@
-/* The Memory panel places kit parts (Card quiet, Field, Button, Tag, Disclosure); how they look is the kit's. Layout only. */
+/* The Memory panel places kit parts (Card quiet, Field, Button, IconButton, Tag, Disclosure); how they look is the kit's. Layout only.
+   The panel (owner 2026-12-16, rebuilt): heading (title and close, hidden inside a frame), one row with search and Add, the cards,
+   and the way to every Bot's memory at the foot. In a card the actions are quiet text; Delete is red text, not an outlined pill. */
 @layer legacy {
-.memory-list { display:grid; gap:9px; }
-.memory-title, .memory-description { display:block; overflow-wrap:anywhere; }
-.memory-title { margin-bottom:5px; }
-.memory-description { margin:0; display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
+.memory-toolbar { display:flex; align-items:center; gap:8px; margin:0 0 14px; }
+.memory-toolbar .memory-search { flex:1 1 auto; min-width:0; }
+.memory-toolbar .memory-add { flex:none; margin-left:auto; }
+.memory-list { display:grid; gap:10px; }
+.memory-card-head { display:flex; align-items:baseline; gap:8px; min-width:0; margin-bottom:4px; }
+.memory-title, .memory-description { display:block; min-width:0; overflow-wrap:anywhere; }
+.memory-title { flex:1; font:600 15px/1.4 var(--font-body); color:var(--ink); }
+.memory-card-head .tb-tag { flex:none; }
+.memory-description { margin:0; color:var(--ink-soft); font:14px/1.55 var(--font-body); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .memory-edit, .memory-create { display:grid; gap:10px; }
-.memory-create { margin-bottom:16px; }
+.memory-create { margin:4px 0 16px; padding:14px; border:var(--border-1) solid var(--line); border-radius:var(--radius-md); background:var(--surface); }
+.memory-create > button[type="submit"] { justify-self:end; }
 .memory-edit .card-actions { justify-content:flex-end; }
-.memory-details p { margin:0 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; }
-.memory-search { margin-bottom:12px; }
-.memory-add { margin-bottom:12px; }
-.memory-footer { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:10px; margin-top:10px; }
+.memory-details p { margin:0 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink-soft); font:14px/1.55 var(--font-body); }
+.memory-card .disclosure { margin:4px 0 0; }
+.memory-card .disclosure-toggle { min-height:32px; padding:4px 0; }
+.memory-footer { display:flex; align-items:center; flex-wrap:wrap; justify-content:flex-end; gap:4px; margin:2px -8px -6px 0; }
 .memory-footer > span:first-child:not(:last-child) { margin-right:auto; }
-.memory-footer > span:last-child { display:flex; align-items:center; flex-wrap:wrap; gap:8px; }
+.memory-footer > span:last-child { display:flex; align-items:center; flex-wrap:wrap; gap:4px; }
+.memory-footer .danger-link { min-height:32px; padding:0 10px; border:0; border-radius:var(--radius-sm); background:transparent; font:600 13px/1 var(--font-body); }
+.memory-panel-foot { display:flex; justify-content:center; margin-top:18px; padding-top:14px; border-top:var(--border-1) solid var(--line); }
 }

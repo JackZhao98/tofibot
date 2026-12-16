@@ -24,6 +24,24 @@ for (const mac of [true, false]) for (const width of widths) {
       for (const c of ["#ff5f57", "#febc2e", "#28c840"]) { const i = document.createElement("i"); i.style.cssText = "display:block;width:12px;height:12px;border-radius:50%;background:" + c; d.append(i); } document.body.append(d); });
   });
   await page.goto(origin + "/settings/general");
+  if (process.env.MEMORY) {
+    const memories = [
+      { id: "m1", bot_id: "bot-synthetic", scope: "bot", title: "Pillow preference and budget", description: "Prefers a high, springy, hotel-style pillow; budget under 200 dollars.", content: "Prefers a high, springy, hotel-style pillow.\nBudget: under 200 dollars.", revision: 1, created_at: "2026-12-10T10:00:00Z", updated_at: "2026-12-10T10:00:00Z" },
+      { id: "m2", bot_id: "bot-synthetic", scope: "shared", title: "Morning brief time", description: "Wants the daily brief at 8:00 Pacific, short, calendar first.", content: "Daily brief at 08:00 America/Los_Angeles. Calendar first, then mail.", revision: 2, created_at: "2026-12-11T10:00:00Z", updated_at: "2026-12-12T10:00:00Z" },
+    ];
+    await page.route(/\/memories(\?|$)/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ memories }) }));
+    await page.goto(origin + "/");
+    await page.evaluate(() => { document.documentElement.dataset.theme = "dark"; });
+    await page.getByRole("button", { name: "More actions" }).click();
+    await page.getByRole("menuitem", { name: "This Bot's memory", exact: true }).click();
+    await page.getByRole("button", { name: "Add memory", exact: true }).waitFor();
+    await page.waitForTimeout(700);
+    await page.screenshot({ path: resolve(out, `${tag}-memory-${mac ? "mac" : "web"}-${width}@2x.png`) });
+    await page.getByRole("button", { name: "Add memory", exact: true }).click();
+    await page.waitForTimeout(400);
+    await page.screenshot({ path: resolve(out, `${tag}-memory-add-${mac ? "mac" : "web"}-${width}@2x.png`) });
+    await context.close(); continue;
+  }
   if (process.env.CHAT) {
     await page.route(/\/runs(\?|$)/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ runs: [{ id: "run-1", conversation_id: "conv-synthetic", bot_id: "bot-synthetic", kind: "chat", status: "running", created_at: new Date(Date.now() - 4000).toISOString(), updated_at: new Date().toISOString() }] }) }));
     await page.goto(origin + "/");
