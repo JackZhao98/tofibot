@@ -158,7 +158,7 @@
   "error": {
     "auth_incomplete": "Autorisation non terminée. Reconnectez-vous.",
     "auth_timeout": "L’autorisation n’est toujours pas terminée. Réessayez.",
-    "discovery_failed": "Impossible de charger les outils. Vérifiez l’URL du serveur et les identifiants, puis réessayez.",
+    "discovery_failed": "Impossible de récupérer la liste des outils. Vérifiez l’URL du serveur et les identifiants, puis réessayez.",
     "endpoint_changed_headers": "L’URL du serveur a changé. Saisissez à nouveau ou supprimez les identifiants d’en-tête enregistrés avant d’enregistrer.",
     "endpoint_changed_oauth": "L’URL du serveur a changé. Renseignez les réglages OAuth de la nouvelle URL avant d’enregistrer.",
     "invalid_auth_url": "URL d’autorisation non valide",
@@ -168,7 +168,7 @@
     "oauth_start_failed": "Impossible de lancer l’autorisation. Vérifiez l’URL du serveur et réessayez.",
     "offline": "Serveur injoignable. Réessayez.",
     "redirect_needs_https": "L’autorisation nécessite une adresse HTTPS ou un tunnel localhost vers Tofi. Une adresse HTTP du réseau local ne peut pas recevoir la redirection.",
-    "tools_failed": "Impossible de charger les outils. Réessayez.",
+    "tools_failed": "Impossible de récupérer la liste des outils. Réessayez.",
     "endpoint_not_allowed": "Ce serveur n'est pas autorisé à se connecter à cette adresse. Seul un Admin du serveur peut utiliser une adresse privée ou locale ; sinon l'opérateur doit définir TOFI_ALLOW_PRIVATE_ENDPOINTS=1 dans l'environnement du serveur, puis redémarrer. Les adresses de métadonnées et de lien local ne sont jamais autorisées."
   },
   "form": {
@@ -254,6 +254,16 @@
     "token_link": "Ouvrir la page Sécurité",
     "address_hint": "Modifiez l’adresse si la vôtre diffère. Si homeassistant.local ne fonctionne pas, utilisez l’adresse IP de l’appareil, par exemple http://192.168.1.20:8123/api/mcp : les noms en .local ne se résolvent souvent pas dans le conteneur où Tofi s’exécute.",
     "add_test": "Enregistrer et tester"
+  },
+  "remote": {
+    "unauthorized": "Le service a rejeté la requête non autorisée (HTTP 401). Connectez-vous ou fournissez un jeton d’accès.",
+    "forbidden": "Le service a refusé l’accès (HTTP 403). Les identifiants utilisés n’ont pas le droit de l’appeler.",
+    "not_found": "Aucun point de terminaison MCP à cette adresse (HTTP 404). Vérifiez l’URL et le chemin.",
+    "server_error": "Le service a renvoyé une erreur serveur (HTTP 5xx). Réessayez plus tard ou contactez le fournisseur.",
+    "host_not_found": "Le nom d’hôte de l’URL n’a pas pu être résolu. Vérifiez l’adresse.",
+    "connection_refused": "Le serveur a refusé la connexion. Vérifiez l’adresse et le port, et que le service est démarré.",
+    "tls": "Le certificat TLS du service est invalide ou non approuvé.",
+    "timeout": "Délai dépassé : le service n’a pas répondu à temps."
   },
   "local": {
     "custom": {
@@ -466,7 +476,7 @@
     "authorizing": "Ouverture de l’autorisation…",
     "checked": "Vérifié {{when}}",
     "checking": "Vérification…",
-    "failed": "Connexion impossible",
+    "failed": "Échec de connexion",
     "needs_auth": "Identification requise",
     "removing": "Traitement…",
     "waiting": "En attente d’autorisation",

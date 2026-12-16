@@ -158,7 +158,7 @@
   "error": {
     "auth_incomplete": "Authorization wasn't completed. Connect again.",
     "auth_timeout": "Authorization still isn't complete. Try again.",
-    "discovery_failed": "Couldn't load tools. Check the server URL and credentials, then try again.",
+    "discovery_failed": "Couldn't retrieve the tool list. Check the server URL and credentials, then try again.",
     "endpoint_changed_headers": "The server URL changed. Re-enter or remove the saved header credentials before saving.",
     "endpoint_changed_oauth": "The server URL changed. Fill in the OAuth settings for the new URL before saving.",
     "invalid_auth_url": "Invalid authorization URL",
@@ -168,7 +168,7 @@
     "oauth_start_failed": "Couldn't start authorization. Check the server URL and try again.",
     "offline": "Can't reach the server. Try again.",
     "redirect_needs_https": "Authorization needs an HTTPS address or a localhost tunnel to Tofi. A private-network HTTP address can't receive the redirect.",
-    "tools_failed": "Couldn't load tools. Try again.",
+    "tools_failed": "Couldn't retrieve the tool list. Try again.",
     "endpoint_not_allowed": "This server may not connect to that address. Only a server Admin can use a private or local address; otherwise the operator must set TOFI_ALLOW_PRIVATE_ENDPOINTS=1 in the server environment, then restart. Metadata and link-local addresses are never allowed."
   },
   "form": {
@@ -254,6 +254,16 @@
     "token_link": "Open the Security page",
     "address_hint": "Edit the address if yours differs. If homeassistant.local does not work, use the device’s IP address, for example http://192.168.1.20:8123/api/mcp: .local names often do not resolve inside the container Tofi runs in.",
     "add_test": "Save and test"
+  },
+  "remote": {
+    "unauthorized": "The service rejected the request as unauthorized (HTTP 401). Sign in, or provide an access token.",
+    "forbidden": "The service denied access (HTTP 403). The current credentials are not permitted to call it.",
+    "not_found": "No MCP endpoint at this address (HTTP 404). Check the URL and path.",
+    "server_error": "The service returned a server error (HTTP 5xx). Try again later or contact the provider.",
+    "host_not_found": "The host name in the URL could not be resolved. Check the address.",
+    "connection_refused": "The server refused the connection. Check the address and port, and that the service is running.",
+    "tls": "The service's TLS certificate is invalid or untrusted.",
+    "timeout": "Connection timed out: the service did not respond in time."
   },
   "local": {
     "custom": {
@@ -460,7 +470,7 @@
     "authorizing": "Opening authorization…",
     "checked": "Checked {{when}}",
     "checking": "Checking…",
-    "failed": "Can’t connect",
+    "failed": "Connection failed",
     "needs_auth": "Needs sign-in",
     "removing": "Working…",
     "waiting": "Waiting for authorization",

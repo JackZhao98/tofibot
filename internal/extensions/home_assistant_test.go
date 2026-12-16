@@ -187,7 +187,7 @@ func (timeoutError) Error() string   { return "i/o timeout" }
 func (timeoutError) Timeout() bool   { return true }
 func (timeoutError) Temporary() bool { return true }
 
-// A public host keeps the one generic failure: LAN reasons are for LAN addresses only.
+// LAN reasons are for LAN addresses only; a public host gets the remote reason (remoteDiagnostic).
 func TestLANDiagnosticsStayOnTheLAN(t *testing.T) {
 	err := &mcpHTTPStatusError{Status: 404, Err: errors.New("x")}
 	for endpoint, lan := range map[string]bool{

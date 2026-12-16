@@ -131,7 +131,8 @@ func TestMCPInspectionDiagnosticNamesAgenticClientForGoogleHosts(t *testing.T) {
 func TestMCPInspectionDiagnosticNonGoogleHostNeverNamesAgentic(t *testing.T) {
 	for _, endpoint := range []string{"https://mcp.notion.com/mcp", "https://example.com/mcp/v1", "https://gmailmcp.googleapis.com.evil.invalid/mcp/v1"} {
 		got := mcpInspectionDiagnostic("x", endpoint, &mcpHTTPStatusError{Status: 403, Err: errors.New("x")})
-		if got.Code != "" || strings.Contains(got.Message, "agent") {
+		// A public host gets the plain remote reason (remoteDiagnostic), never Google's agentic-client code.
+		if got.Code != "remote_forbidden" || strings.Contains(got.Message, "agent") {
 			t.Fatalf("%s: %+v", endpoint, got)
 		}
 	}

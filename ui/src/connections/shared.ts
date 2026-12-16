@@ -30,7 +30,7 @@ export const message = (e: unknown) => {
   if (text === "OAuth metadata destination changed; re-enter or remove the saved client secret before saving") return i18n.t("extensions:error.metadata_changed_secret");
   return text;
 };
-/** A diagnostic as a person reads it: a LAN reason (a service on their own network) in their language, else the plain sentence. */
+/** A diagnostic as a person reads it: a LAN or remote reason (from the status or error type) in their language, else the plain sentence. */
 export const diagnosticText = (item: { message: string; code?: string }) => {
   switch (item.code) {
     case "lan_mdns_unresolved": return i18n.t("extensions:lan.mdns_unresolved");
@@ -41,6 +41,14 @@ export const diagnosticText = (item: { message: string; code?: string }) => {
     case "lan_unauthorized": return i18n.t("extensions:lan.unauthorized");
     case "lan_forbidden": return i18n.t("extensions:lan.forbidden");
     case "lan_not_found": return i18n.t("extensions:lan.not_found");
+    case "remote_unauthorized": return i18n.t("extensions:remote.unauthorized");
+    case "remote_forbidden": return i18n.t("extensions:remote.forbidden");
+    case "remote_not_found": return i18n.t("extensions:remote.not_found");
+    case "remote_server_error": return i18n.t("extensions:remote.server_error");
+    case "remote_host_not_found": return i18n.t("extensions:remote.host_not_found");
+    case "remote_connection_refused": return i18n.t("extensions:remote.connection_refused");
+    case "remote_tls": return i18n.t("extensions:remote.tls");
+    case "remote_timeout": return i18n.t("extensions:remote.timeout");
     case "endpoint_not_allowed": return i18n.t("extensions:error.endpoint_not_allowed");
     default: return message(item.message);
   }

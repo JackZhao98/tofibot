@@ -933,7 +933,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     await badTracker.waitFor({timeout: 15000});
     assert.match((await badTracker.locator(".mcp-service-status").textContent()).trim(), /^Connected/, "starts from the cached state");
     await bad.page.waitForFunction(() => document.querySelector('.mcp-service[aria-label="acme_tracker"]')?.getAttribute("data-state") === "error", null, {timeout: 12000});
-    assert.match(await badTracker.locator(".mcp-service-status").textContent(), /Can.t connect/);
+    assert.match(await badTracker.locator(".mcp-service-status").textContent(), /Connection failed/);
     assert.ok((await badTracker.locator(".mcp-service-error").textContent()).trim().length > 5, "a named reason is shown");
     assert.equal(requested.filter(line => /acme_tracker\/test$/.test(line)).length - before, 2, "one quiet retry before showing the problem");
     assert.equal(await bad.page.locator(motion).count(), 0);

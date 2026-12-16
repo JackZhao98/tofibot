@@ -561,7 +561,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       const {page, close} = await open({fail: "google-gmail"});
       await page.waitForFunction(() => document.querySelector('.mcp-service[aria-label="Google Gmail"]')?.getAttribute("data-state") === "error", null, {timeout: 12000});
       const google = row(page, "Google Gmail");
-      assert.match(await google.locator(".mcp-service-status").innerText(), /Can.t connect/);
+      assert.match(await google.locator(".mcp-service-status").innerText(), /Connection failed/);
       assert.match(await google.locator(".mcp-service-error").innerText(), /API 未启用|not enabled/i, "the named reason is shown");
       assert.equal(await google.locator(".mcp-google-setup").count(), 0, "the row carries no setup help");
       assert.equal(await google.getByRole("button", {name: "Retry"}).count(), 1, "one primary action: Retry");
@@ -607,7 +607,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await page.waitForTimeout(600);
       const status = detail.locator('section[data-section="status"]');
       assert.match(await status.innerText(), /Not connected/);
-      assert.doesNotMatch(await status.innerText(), /502|Request failed|Can.t connect|Account:|Retry/, "no probe error, no stale account line, no Retry");
+      assert.doesNotMatch(await status.innerText(), /502|Request failed|Connection failed|Account:|Retry/, "no probe error, no stale account line, no Retry");
       assert.equal(await status.getByRole("button", {name: "Connect"}).count(), 1, "the one primary action is Connect");
       assert.equal(await detail.locator(".mcp-tool").count(), 0, "no tools are listed without an account");
       assert.match(await detail.locator('section[data-section="tools"]').innerText(), /unavailable until Google is connected/);

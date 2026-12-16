@@ -158,7 +158,7 @@
   "error": {
     "auth_incomplete": "授權未完成，請重新連線。",
     "auth_timeout": "授權尚未完成，請再試一次。",
-    "discovery_failed": "無法讀取工具，請檢查服務網址與憑證後再試一次。",
+    "discovery_failed": "無法取得工具清單。請核對服務網址與憑證後再試一次。",
     "endpoint_changed_headers": "服務網址已變更，請重新輸入或移除已儲存的請求標頭憑證後再儲存。",
     "endpoint_changed_oauth": "服務網址已變更，請為新網址重新填寫 OAuth 設定後再儲存。",
     "invalid_auth_url": "授權網址無效",
@@ -168,7 +168,7 @@
     "oauth_start_failed": "暫時無法開始授權，請檢查服務網址後再試一次。",
     "offline": "無法連線至伺服器，請再試一次。",
     "redirect_needs_https": "授權需要 HTTPS 網址，或透過 localhost 通道連線至 Tofi。內部網路的 HTTP 網址無法完成重新導向。",
-    "tools_failed": "無法讀取工具，請再試一次。",
+    "tools_failed": "無法取得工具清單，請再試一次。",
     "endpoint_not_allowed": "此伺服器不允許連線到該位址。只有伺服器管理員（Admin）可以使用私有或本機位址；否則需由維運人員在伺服器環境中設定 TOFI_ALLOW_PRIVATE_ENDPOINTS=1 並重新啟動。中繼資料與連結本機位址一律不允許。"
   },
   "form": {
@@ -254,6 +254,16 @@
     "token_link": "開啟安全性頁面",
     "address_hint": "如果你的位址不同，請修改。如果 homeassistant.local 無法使用，請改用裝置的 IP 位址，例如 http://192.168.1.20:8123/api/mcp：.local 名稱在 Tofi 執行的容器內往往無法解析。",
     "add_test": "儲存並測試"
+  },
+  "remote": {
+    "unauthorized": "服務端拒絕了未授權的請求（HTTP 401）。請登入授權，或提供存取權杖。",
+    "forbidden": "服務端拒絕存取（HTTP 403）。目前的憑證無權呼叫此服務。",
+    "not_found": "此網址未提供 MCP 服務（HTTP 404）。請核對服務網址與路徑。",
+    "server_error": "服務端內部錯誤（HTTP 5xx）。請稍後再試，或聯絡服務提供者。",
+    "host_not_found": "無法解析服務網址中的網域名稱，請核對網址。",
+    "connection_refused": "目標伺服器拒絕連線。請核對網址與連接埠，並確認服務已啟動。",
+    "tls": "服務端 TLS 憑證無效或不受信任。",
+    "timeout": "連線逾時：服務端未在時限內回應。"
   },
   "local": {
     "custom": {
@@ -454,7 +464,7 @@
     "authorizing": "正在開啟授權…",
     "checked": "{{when}}已檢查",
     "checking": "正在檢查…",
-    "failed": "連不上",
+    "failed": "連線失敗",
     "needs_auth": "需要登入",
     "removing": "處理中…",
     "waiting": "等待授權",

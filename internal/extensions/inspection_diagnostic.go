@@ -2,6 +2,8 @@ package extensions
 
 import (
 	"context"
+	"crypto/tls"
+	"crypto/x509"
 	"errors"
 	"net"
 	"net/http"
@@ -37,6 +39,9 @@ func mcpInspectionDiagnostic(name, endpoint string, err error) Diagnostic {
 		}
 	}
 	if !isGoogleWorkspaceMCPEndpoint(endpoint) {
+		if code, message := remoteDiagnostic(err); code != "" {
+			d.Code, d.Message = code, message
+		}
 		return d
 	}
 	if err == nil {
@@ -183,4 +188,43 @@ func lanDiagnostic(endpoint string, err error) (string, string) {
 func isNetTimeout(err error) bool {
 	var ne net.Error
 	return errors.As(err, &ne) && ne.Timeout()
+}
+
+// remoteDiagnostic names why a service on the internet failed, from the HTTP status the transport saw or the error
+// type, never from wording (owner 2026-12-16: "Can't connect" with "check the address and credentials" for every
+// failure read as unprofessional and did not say which). Empty when the cause is not one of these.
+func remoteDiagnostic(err error) (string, string) {
+	if err == nil {
+		return "", ""
+	}
+	var httpErr *mcpHTTPStatusError
+	if errors.As(err, &httpErr) {
+		switch {
+		case httpErr.Status == http.StatusUnauthorized:
+			return "remote_unauthorized", "The service refused the request without valid credentials (HTTP 401). Sign in, or provide an access token."
+		case httpErr.Status == http.StatusForbidden:
+			return "remote_forbidden", "The service refused access (HTTP 403). The credentials in use are not allowed to call it."
+		case httpErr.Status == http.StatusNotFound:
+			return "remote_not_found", "There is no MCP endpoint at this address (HTTP 404). Check the URL and its path."
+		case httpErr.Status >= 500:
+			return "remote_server_error", "The service failed with a server error (HTTP 5xx). Try again later or contact its provider."
+		}
+		return "", ""
+	}
+	var dns *net.DNSError
+	var unknownCA x509.UnknownAuthorityError
+	var hostname x509.HostnameError
+	var invalid x509.CertificateInvalidError
+	var verify *tls.CertificateVerificationError
+	switch {
+	case errors.As(err, &dns) && dns.IsNotFound:
+		return "remote_host_not_found", "The host name in the URL could not be resolved. Check the address."
+	case errors.Is(err, syscall.ECONNREFUSED):
+		return "remote_connection_refused", "The server refused the connection. Check the address and port, and that the service is running."
+	case errors.As(err, &unknownCA), errors.As(err, &hostname), errors.As(err, &invalid), errors.As(err, &verify):
+		return "remote_tls", "The service's TLS certificate is invalid or not trusted."
+	case errors.Is(err, context.DeadlineExceeded), isNetTimeout(err):
+		return "remote_timeout", "The service did not respond in time."
+	}
+	return "", ""
 }
