@@ -18,7 +18,8 @@ export const normalizeTiers = (value: Partial<ToolTierList> | null | undefined):
 
 /** Turns a raw failure into the sentence a person can act on; unknown text passes through. */
 export const message = (e: unknown) => {
-  const text = e instanceof Error ? e.message : String(e);
+  // The desktop app's own reasons arrive wrapped as "Error invoking remote method '…': Error: <reason>".
+  const text = (e instanceof Error ? e.message : String(e)).replace(/^Error invoking remote method '[^']*': (?:Error: )?/, "").trim();
   if (text === "Failed to fetch") return i18n.t("extensions:error.offline");
   if (text === "MCP server connection or discovery failed") return i18n.t("extensions:error.discovery_failed");
   if (text.includes("HTTP redirects must use localhost")) return i18n.t("extensions:error.redirect_needs_https");

@@ -16,7 +16,7 @@ import { googleAPIEnableURL, googleAudienceURL, getIntegrationPreset, type Integ
 import { PasteBackDialog } from "./connections/PasteBackDialog";
 import { mcpOAuthRoute, type OAuthOptions } from "./mcpOAuthRoute";
 import { mcpTokenHeaders } from "./mcpTokenHeaders";
-import { diagnosticText } from "./connections/shared";
+import { diagnosticText, message as connectionMessage } from "./connections/shared";
 import { useTranslation } from "./i18n";
 import { VMOAuthDialog, type VMOAuthSession } from "./VMOAuthDialog";
 
@@ -195,7 +195,7 @@ function ServiceConnect({ lead, preset, last, existing, botId, refreshServers, o
   const route = mcpOAuthRoute(window.location.protocol, isDesktop, Boolean(window.tofiDesktop?.authorizeMCP), options, preset.oauthRedirect === "loopback");
   const google = Boolean(preset.googleAPIs);
   const name = preset.id;
-  const fail = (cause: unknown, id: number) => { if (alive.current && op.current === id) { setPhase("error"); setError(cause instanceof Error && cause.message ? cause.message : t("onboarding.connect_failed", { name: preset.name })); } };
+  const fail = (cause: unknown, id: number) => { if (alive.current && op.current === id) { setPhase("error"); setError((cause instanceof Error && cause.message && connectionMessage(cause)) || t("onboarding.connect_failed", { name: preset.name })); } };
 
   async function save(id: number) {
     const headers = preset.auth === "token" ? mcpTokenHeaders("{}", token, preset) : {};

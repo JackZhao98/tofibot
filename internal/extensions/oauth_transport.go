@@ -184,8 +184,12 @@ func (h *OAuthHandler) config(ctx context.Context) (*oauth2.Config, error) {
 	if err != nil {
 		return nil, err
 	}
+	// A public client (no secret, registered with token_endpoint_auth_method
+	// "none") must name itself with client_id in the body. Basic auth with an
+	// empty password is rejected by servers that list only client_secret_basic
+	// (Frappe/ERPNext answers 401).
 	style := oauth2.AuthStyleInParams
-	if contains(md.TokenEndpointAuthMethodsSupported, "client_secret_basic") && !contains(md.TokenEndpointAuthMethodsSupported, "client_secret_post") {
+	if h.cfg.ClientSecret != "" && contains(md.TokenEndpointAuthMethodsSupported, "client_secret_basic") && !contains(md.TokenEndpointAuthMethodsSupported, "client_secret_post") {
 		style = oauth2.AuthStyleInHeader
 	}
 	return &oauth2.Config{ClientID: h.cfg.ClientID, ClientSecret: h.cfg.ClientSecret, RedirectURL: h.cfg.RedirectURI, Scopes: h.cfg.Scopes, Endpoint: oauth2.Endpoint{AuthURL: md.AuthorizationEndpoint, TokenURL: md.TokenEndpoint, AuthStyle: style}}, nil

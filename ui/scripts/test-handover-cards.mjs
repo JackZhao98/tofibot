@@ -259,7 +259,8 @@ try {
     const from = await c.locator(".tb-device-screen").boundingBox();
     await press(c, "Take over").click();
     await page.getByRole("dialog").waitFor();
-    await page.waitForFunction(() => !document.querySelector(".takeover-stage")?.getAttribute("style")?.includes("transform"), null, { timeout: 5000 });
+    // A wait for the animation to end, not a speed check: under queue load animation frames run late.
+    await page.waitForFunction(() => !document.querySelector(".takeover-stage")?.getAttribute("style")?.includes("transform"), null, { timeout: 15000 });
     const to = await page.locator(".takeover-stage .tb-device-screen").boundingBox();
     assert.ok(to.width > from.width * 1.5 && Math.abs(to.width / to.height - 1.6) < 0.02, "the screen grew to the large device");
     results.push("FLIP settles with no transform left");
