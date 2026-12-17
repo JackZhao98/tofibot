@@ -254,7 +254,7 @@ function useConnect(name: string, botId: string, onConnected: () => void, onBloc
     if (route.mode === "desktop") {
       setPhase("waiting");
       try { await window.tofiDesktop!.authorizeMCP!(name); if (alive.current && id === operation.current) { setPhase("idle"); connected.current(); } }
-      catch { if (alive.current && id === operation.current) { setPhase("idle"); setError(t("handover.connection.error.incomplete")); } }
+      catch (cause) { if (alive.current && id === operation.current) { setPhase("idle"); setError(desktopAuthError(cause) || t("handover.connection.error.incomplete")); } }
       return;
     }
     if (route.mode === "vm") {
@@ -292,6 +292,12 @@ function useConnect(name: string, botId: string, onConnected: () => void, onBloc
     else if (status !== "cancelled") setError(detail || t("handover.connection.error.incomplete"));
   };
   return { phase, error, vm, paste, pastePopup, start, finishVM, finishPaste, ready: options !== null, setError };
+}
+
+/** The desktop app's own reason (already in the person's words) without Electron's "Error invoking remote method …: Error:" prefix. */
+function desktopAuthError(cause: unknown) {
+  const text = cause instanceof Error ? cause.message : "";
+  return text.replace(/^Error invoking remote method '[^']*': (?:Error: )?/, "").trim();
 }
 
 export function ConnectionCard({ item, bot, group, archived, onChanged }: CardProps) {

@@ -23,6 +23,18 @@ for (const mac of [true, false]) for (const width of widths) {
     addEventListener("DOMContentLoaded", () => { const d = document.createElement("div"); d.style.cssText = "position:fixed;left:22px;top:18px;display:flex;gap:8px;z-index:2147483647;pointer-events:none";
       for (const c of ["#ff5f57", "#febc2e", "#28c840"]) { const i = document.createElement("i"); i.style.cssText = "display:block;width:12px;height:12px;border-radius:50%;background:" + c; d.append(i); } document.body.append(d); });
   });
+  if (process.env.USAGE) {
+    const row = (bot, input, output, requests, usd) => ({ bot_id: bot, bot_name: "Milo", input_tokens: input, output_tokens: output, requests, equivalent_usd: usd, unpriced_requests: 0 });
+    const periods = { "24h": [row("bot-synthetic", 120403, 1197, 9, 0.18)], "7d": [row("bot-synthetic", 1276403, 4197, 49, 1.18)], "30d": [row("bot-synthetic", 11276403, 41197, 491, 11.18)] };
+    const review = { "24h": [], "7d": [row("bot-synthetic", 1511, 328, 1, 0.004)], "30d": [row("bot-synthetic", 1511, 328, 1, 0.004)] };
+    await page.route(/\/api\/usage$/, route => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify({ contexts: [], agents: [{ bot_id: "bot-synthetic", bot_name: "Milo", runs: 49 }], periods, review_periods: review, calls: [], price_source: "", price_as_of: "", note: "" }) }));
+    await page.goto(origin + "/settings/usage");
+    await page.locator(".usage-summary").scrollIntoViewIfNeeded();
+    await page.waitForTimeout(2600);
+    await page.screenshot({ path: resolve(out, `${tag}-usage-${mac ? "mac" : "web"}-${width}@2x.png`), fullPage: false });
+    await context.close();
+    continue;
+  }
   await page.goto(origin + "/settings/general");
   if (process.env.MEMORY) {
     const memories = [

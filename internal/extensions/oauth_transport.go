@@ -106,6 +106,7 @@ func (h *OAuthHandler) GetServerMetadata(ctx context.Context) (*AuthServerMetada
 		}
 		metadataURL = resolved
 	}
+	metadataURL = upgradeSameHostHTTP(metadataURL, h.baseURL)
 	var md AuthServerMetadata
 	var raw json.RawMessage
 	status, err := fetchOAuthJSON(ctx, metadataURL, &raw)
@@ -126,6 +127,10 @@ func (h *OAuthHandler) GetServerMetadata(ctx context.Context) (*AuthServerMetada
 	if md.AuthorizationEndpoint == "" || md.TokenEndpoint == "" {
 		return nil, errors.New("OAuth metadata missing endpoints")
 	}
+	md.AuthorizationEndpoint = upgradeSameHostHTTP(md.AuthorizationEndpoint, h.baseURL)
+	md.TokenEndpoint = upgradeSameHostHTTP(md.TokenEndpoint, h.baseURL)
+	md.RegistrationEndpoint = upgradeSameHostHTTP(md.RegistrationEndpoint, h.baseURL)
+	md.RevocationEndpoint = upgradeSameHostHTTP(md.RevocationEndpoint, h.baseURL)
 	for _, endpoint := range []string{metadataURL, md.AuthorizationEndpoint, md.TokenEndpoint, md.RegistrationEndpoint, md.RevocationEndpoint} {
 		if endpoint != "" {
 			if err := ValidateRedirectURI(endpoint); err != nil {
@@ -294,4 +299,21 @@ func (h *OAuthHandler) GetAuthorizationHeader(ctx context.Context) (string, erro
 		kind = "Bearer"
 	}
 	return kind + " " + token.AccessToken, nil
+}
+
+// upgradeSameHostHTTP turns an http:// URL on the same host as an https:// MCP endpoint into https://. A server behind a TLS proxy
+// often does not know its public scheme and advertises http:// in its OAuth metadata (Frappe/ERPNext without host_name set): the
+// browser then signs in over a plain-text URL, and the desktop app refuses it outright (owner 2026-12-16, erp.oakferrygoods.com).
+// Only an upgrade on the very host the person already reaches over TLS; any other host or scheme is left as advertised.
+func upgradeSameHostHTTP(raw, base string) string {
+	if raw == "" || base == "" {
+		return raw
+	}
+	u, err := url.Parse(raw)
+	b, berr := url.Parse(base)
+	if err != nil || berr != nil || u.Scheme != "http" || b.Scheme != "https" || !strings.EqualFold(u.Hostname(), b.Hostname()) || (u.Port() != "" && u.Port() != "80") {
+		return raw
+	}
+	u.Scheme, u.Host = "https", b.Host
+	return u.String()
 }

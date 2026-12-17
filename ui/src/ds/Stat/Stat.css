@@ -7,9 +7,12 @@
 .tb-stat-spark { display: flex; align-items: flex-end; gap: 3px; height: 34px; }
 .tb-stat-spark span { flex: 1; background: var(--teal); border: var(--border-1) solid var(--line); border-radius: 2px 2px 0 0; }
 /* reel: the digits are columns one line high; each strip slides to its face on --ease-settle, later columns first-to-land last (the Usage numbers). */
+/* Each column is as wide as the digit it lands on (the hidden face), so a 1 sits as close as in plain text; a strip of ten faces sized
+   the column to its widest digit and opened gaps around every 1 (owner 2026-12-16). Only the top and bottom are clipped. */
 .tb-reel { display: inline-flex; }
-.tb-reel-col { display: block; height: 1.1em; overflow: hidden; }
-.tb-reel-strip { display: flex; flex-direction: column; transform: translateY(calc(var(--d) * -1.1em)); }
+.tb-reel-col { position: relative; display: block; height: 1.1em; clip-path: inset(0 -0.5em); }
+.tb-reel-face { display: block; height: 1.1em; line-height: 1.1em; visibility: hidden; }
+.tb-reel-strip { position: absolute; top: 0; left: 50%; display: flex; flex-direction: column; align-items: center; transform: translate(-50%, calc(var(--d) * -1.1em)); }
 .tb-reel.is-rolled .tb-reel-strip { transition: transform 1400ms var(--ease-settle) var(--delay); }
 .tb-reel-strip > span { display: block; height: 1.1em; line-height: 1.1em; }
 @media (prefers-reduced-motion: reduce) { .tb-reel.is-rolled .tb-reel-strip { transition: none; } }

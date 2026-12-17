@@ -40,7 +40,9 @@
 @media(max-width:700px) { .workspace .usage-layout { display:block; } .workspace .usage-agents { flex-direction:row; gap:6px; overflow:auto; margin-bottom:18px; padding:0 0 10px; border-right:0; border-bottom:1px solid var(--line); } .workspace .usage-agents button { width:auto; flex:none; max-width:170px; } }
 /* The seven-day bars, from real request rows: they rise once, when the page scrolls in. The odometer is the kit Stat reel. */
 .workspace .usage-ranges{margin:0 0 18px}
-.workspace .usage-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px}
+/* Four numbers as two by two: the detail column is about 430px beside the Bot list, where three in a row cut a seven-digit count and left the fourth alone on a line (owner 2026-12-16). */
+.workspace .usage-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}
+.workspace .usage-stats .tb-stat{min-width:0}
 .workspace .usage-review .usage-stats .tb-stat-value{font-size:22px}
 .workspace .usage-context-meter{margin:0}
 .web-usage-chart h4{margin-bottom:12px}

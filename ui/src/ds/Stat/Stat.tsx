@@ -24,7 +24,7 @@ const FACES = Array.from("01234567890123456789");
 /** The digits of a number as columns on a reel. The whole text is the accessible name; the columns are decoration. */
 function Reel({ text, rolled }: { text: string; rolled: boolean }) {
   return <span className={cx("tb-reel", rolled && "is-rolled")} aria-label={text}>{Array.from(text).map((char, index) => /\d/.test(char)
-    ? <span className="tb-reel-col" aria-hidden="true" key={index}><span className="tb-reel-strip" style={{ "--d": rolled ? Number(char) + 10 : 0, "--delay": `${(text.length - index) * 45}ms` } as CSSProperties}>{FACES.map((face, at) => <span key={at}>{face}</span>)}</span></span>
+    ? <span className="tb-reel-col" aria-hidden="true" key={index}><span className="tb-reel-face">{char}</span><span className="tb-reel-strip" style={{ "--d": rolled ? Number(char) + 10 : 0, "--delay": `${(text.length - index) * 45}ms` } as CSSProperties}>{FACES.map((face, at) => <span key={at}>{face}</span>)}</span></span>
     : <span aria-hidden="true" key={index}>{char}</span>)}</span>;
 }
 
