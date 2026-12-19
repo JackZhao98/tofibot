@@ -18,11 +18,12 @@ import (
 	"sync/atomic"
 	"time"
 
-	"github.com/google/uuid"
 	"github.com/JackZhao98/tofibot/internal/codexauth"
 	"github.com/JackZhao98/tofibot/internal/computer"
 	"github.com/JackZhao98/tofibot/internal/extensions"
 	"github.com/JackZhao98/tofibot/internal/runtime"
+	"github.com/JackZhao98/tofibot/internal/tooloutcome"
+	"github.com/google/uuid"
 	_ "modernc.org/sqlite"
 )
 
@@ -116,6 +117,8 @@ type Run struct {
 	scheduleTask *Message
 }
 type Memory struct {
+	Title          string `json:"title,omitempty"`
+	Description    string `json:"description,omitempty"`
 	ID             string `json:"id"`
 	ConversationID string `json:"conversation_id"`
 	BotID          string `json:"bot_id,omitempty"`
@@ -357,7 +360,7 @@ func insertRecoveryEvent(tx *sql.Tx, conversationID, typ string, value any, crea
 }
 
 func interruptToolActivitiesTx(tx *sql.Tx, runID, t string) error {
-	rows, err := tx.Query(`SELECT conversation_id,bot_id,run_id,call_id,name,arguments,result,status,truncated,started_at,updated_at FROM tool_activities WHERE run_id=? AND status IN ('queued','running')`, runID)
+	rows, err := tx.Query(`SELECT conversation_id,bot_id,run_id,call_id,name,arguments,result,status,truncated,started_at,updated_at,outcome_json FROM tool_activities WHERE run_id=? AND status IN ('queued','running')`, runID)
 	if err != nil {
 		return err
 	}
@@ -380,7 +383,7 @@ func interruptToolActivitiesTx(tx *sql.Tx, runID, t string) error {
 }
 
 func interruptOrphanToolActivitiesTx(tx *sql.Tx, t string) error {
-	rows, err := tx.Query(`SELECT a.conversation_id,a.bot_id,a.run_id,a.call_id,a.name,a.arguments,a.result,a.status,a.truncated,a.started_at,a.updated_at
+	rows, err := tx.Query(`SELECT a.conversation_id,a.bot_id,a.run_id,a.call_id,a.name,a.arguments,a.result,a.status,a.truncated,a.started_at,a.updated_at,a.outcome_json
 FROM tool_activities a
 WHERE a.status IN ('queued','running')
   AND NOT EXISTS (SELECT 1 FROM runs r WHERE r.id=a.run_id AND (r.status IN ('running','queued')
@@ -406,16 +409,23 @@ WHERE a.status IN ('queued','running')
 	return nil
 }
 
+func scanToolActivity(row interface{ Scan(...any) error }) (ToolActivity, error) {
+	var a ToolActivity
+	var truncated int
+	var outcome string
+	err := row.Scan(&a.ConversationID, &a.BotID, &a.RunID, &a.CallID, &a.Name, &a.Arguments, &a.Result, &a.Status, &truncated, &a.StartedAt, &a.UpdatedAt, &outcome)
+	a.Truncated = truncated != 0
+	a.Outcome = tooloutcome.Parse(outcome)
+	return a, err
+}
 func scanToolActivities(rows *sql.Rows) ([]ToolActivity, error) {
 	var activities []ToolActivity
 	for rows.Next() {
-		var activity ToolActivity
-		var truncated int
-		if err := rows.Scan(&activity.ConversationID, &activity.BotID, &activity.RunID, &activity.CallID, &activity.Name, &activity.Arguments, &activity.Result, &activity.Status, &truncated, &activity.StartedAt, &activity.UpdatedAt); err != nil {
+		a, err := scanToolActivity(rows)
+		if err != nil {
 			return nil, err
 		}
-		activity.Truncated = truncated != 0
-		activities = append(activities, activity)
+		activities = append(activities, a)
 	}
 	return activities, rows.Err()
 }
@@ -477,6 +487,14 @@ CREATE INDEX IF NOT EXISTS events_conversation ON events(conversation_id,id);`)
 		{"notice_data", `ALTER TABLE messages ADD COLUMN notice_data TEXT`},
 	} {
 		if err = ensureColumn(s.db, "messages", col.name, col.ddl); err != nil {
+			return err
+		}
+	}
+	for _, col := range []struct{ name, ddl string }{
+		{"title", `ALTER TABLE memories ADD COLUMN title TEXT NOT NULL DEFAULT ''`},
+		{"description", `ALTER TABLE memories ADD COLUMN description TEXT NOT NULL DEFAULT ''`},
+	} {
+		if err = ensureColumn(s.db, "memories", col.name, col.ddl); err != nil {
 			return err
 		}
 	}
@@ -643,7 +661,7 @@ func scanRun(r interface{ Scan(...any) error }) (Run, error) {
 func scanMemory(r interface{ Scan(...any) error }) (Memory, error) {
 	var m Memory
 	var b sql.NullString
-	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Revision, &m.CreatedAt, &m.UpdatedAt)
+	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Title, &m.Description, &m.Revision, &m.CreatedAt, &m.UpdatedAt)
 	m.BotID = b.String
 	return m, err
 }
@@ -1154,14 +1172,25 @@ func (s *Store) Search(conv, q string, limit int) ([]Message, error) {
 	return out, s.hydrateDeletedSenders(out)
 }
 func (s *Store) AddMemory(conv, bot, content string) (Memory, error) {
+	return s.AddMemoryWithMetadata(conv, bot, MemoryInput{Content: content})
+}
+
+func (s *Store) AddMemoryWithMetadata(conv, bot string, input MemoryInput) (Memory, error) {
+	title, description, err := normalizeDisplayMetadata(input.Title, input.Description, false)
+	if err != nil {
+		return Memory{}, err
+	}
+	if strings.TrimSpace(input.Content) == "" {
+		return Memory{}, errors.New("content required")
+	}
 	t := now()
-	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: content, Revision: 1, CreatedAt: t, UpdatedAt: t}
+	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: input.Content, Title: title, Description: description, Revision: 1, CreatedAt: t, UpdatedAt: t}
 	tx, e := s.db.Begin()
 	if e != nil {
 		return Memory{}, e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), content, 1, t, t); e != nil {
+	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at) VALUES(?,?,?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), m.Content, m.Title, m.Description, 1, t, t); e != nil {
 		return Memory{}, e
 	}
 	if e = insertEventTx(tx, conv, "memory", m, t); e != nil {
@@ -1173,7 +1202,7 @@ func (s *Store) AddMemory(conv, bot, content string) (Memory, error) {
 	return m, nil
 }
 func (s *Store) Memories(conv, bot string) ([]Memory, error) {
-	q := `SELECT id,conversation_id,bot_id,content,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND (bot_id IS NULL OR bot_id=?) ORDER BY created_at,id`
+	q := `SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND (bot_id IS NULL OR bot_id=?) ORDER BY created_at,id`
 	rows, e := s.db.Query(q, conv, bot)
 	if e != nil {
 		return nil, e
@@ -1193,7 +1222,7 @@ func (s *Store) MemoriesForConversation(id string, c Conversation) ([]Memory, er
 	if c.Kind == "dm" {
 		return s.Memories(id, c.BotID)
 	}
-	rows, e := s.db.Query(`SELECT id,conversation_id,bot_id,content,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND bot_id IS NULL ORDER BY created_at,id`, id)
+	rows, e := s.db.Query(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE conversation_id=? AND bot_id IS NULL ORDER BY created_at,id`, id)
 	if e != nil {
 		return nil, e
 	}
@@ -1209,22 +1238,49 @@ func (s *Store) MemoriesForConversation(id string, c Conversation) ([]Memory, er
 	return out, rows.Err()
 }
 func (s *Store) GetMemory(id string) (Memory, error) {
-	return scanMemory(s.db.QueryRow(`SELECT id,conversation_id,bot_id,content,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	return scanMemory(s.db.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
 }
 func (s *Store) UpdateMemory(id, content string) (Memory, error) {
+	return s.PatchMemory(id, MemoryPatch{Content: &content})
+}
+
+func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
+	if patch.Title == nil && patch.Description == nil && patch.Content == nil {
+		return Memory{}, errors.New("provide title, description or content")
+	}
+	if err := validateMetadataPatch(patch.Title, patch.Description); err != nil {
+		return Memory{}, err
+	}
+	if err := validateEditExpectation(patch.Expected, patch.Title, patch.Description, patch.Content); err != nil {
+		return Memory{}, err
+	}
+	if patch.Content != nil && strings.TrimSpace(*patch.Content) == "" {
+		return Memory{}, errors.New("content required")
+	}
 	tx, e := s.db.Begin()
 	if e != nil {
 		return Memory{}, e
 	}
 	defer tx.Rollback()
-	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
 	if e != nil {
 		return Memory{}, e
 	}
-	m.Content = content
+	if e = checkEditExpectation(patch.Expected, patch.Title, patch.Description, patch.Content, m.Title, m.Description, m.Content); e != nil {
+		return Memory{}, e
+	}
+	if patch.Content != nil {
+		m.Content = *patch.Content
+	}
+	if patch.Title != nil {
+		m.Title = compactWhitespace(*patch.Title)
+	}
+	if patch.Description != nil {
+		m.Description = compactWhitespace(*patch.Description)
+	}
 	m.Revision++
 	m.UpdatedAt = now()
-	if _, e = tx.Exec(`UPDATE memories SET content=?,revision=?,updated_at=? WHERE id=?`, m.Content, m.Revision, m.UpdatedAt, id); e != nil {
+	if _, e = tx.Exec(`UPDATE memories SET content=?,title=?,description=?,revision=?,updated_at=? WHERE id=?`, m.Content, m.Title, m.Description, m.Revision, m.UpdatedAt, id); e != nil {
 		return Memory{}, e
 	}
 	if e = insertEventTx(tx, m.ConversationID, "memory", m, m.UpdatedAt); e != nil {
@@ -1241,7 +1297,7 @@ func (s *Store) DeleteMemory(id string) error {
 		return e
 	}
 	defer tx.Rollback()
-	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,revision,created_at,updated_at FROM memories WHERE id=?`, id))
+	m, e := scanMemory(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at FROM memories WHERE id=?`, id))
 	if e != nil {
 		return e
 	}
@@ -1674,6 +1730,17 @@ func (s *Store) FinishRun(id, conv, bot, content string) (Message, bool, error) 
 	return s.finishRun(id, conv, bot, content, false)
 }
 func (s *Store) finishRun(id, conv, bot, content string, silent bool) (Message, bool, error) {
+	return s.finishRunState(id, conv, bot, content, silent, "")
+}
+
+// Partial output and the terminal budget failure commit in one transaction.
+func (s *Store) finishRunBudget(id, conv, bot, content, reason string) (Message, bool, error) {
+	if reason == "" {
+		reason = "active run budget exhausted"
+	}
+	return s.finishRunState(id, conv, bot, content, false, "budget exhausted: "+reason)
+}
+func (s *Store) finishRunState(id, conv, bot, content string, silent bool, failure string) (Message, bool, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return Message{}, false, err
@@ -1746,7 +1813,11 @@ func (s *Store) finishRun(id, conv, bot, content string, silent bool) (Message, 
 	} else {
 		m = Message{}
 	}
-	if _, err = tx.Exec(`UPDATE runs SET status='done',error=NULL,updated_at=? WHERE id=? AND status='running'`, t, id); err != nil {
+	terminal := "done"
+	if failure != "" {
+		terminal = "failed"
+	}
+	if _, err = tx.Exec(`UPDATE runs SET status=?,error=?,updated_at=? WHERE id=? AND status='running'`, terminal, nullString(failure), t, id); err != nil {
 		return Message{}, false, err
 	}
 	if draftID != "" {
@@ -1773,8 +1844,10 @@ func (s *Store) finishRun(id, conv, bot, content string, silent bool) (Message, 
 	done.Kind = kind
 	done.OriginConversationID = origin.String
 	done.TriggerMessageID = trigger.String
-	if _, _, err = scheduleGroupFollowupTx(tx, done, m); err != nil {
-		return Message{}, false, err
+	if failure == "" {
+		if _, _, err = scheduleGroupFollowupTx(tx, done, m); err != nil {
+			return Message{}, false, err
+		}
 	}
 	runData, _ := json.Marshal(done)
 	if _, err = tx.Exec(`INSERT INTO events(conversation_id,type,data,created_at) VALUES(?,?,?,?)`, conv, "run", string(runData), t); err != nil {
@@ -1784,7 +1857,7 @@ func (s *Store) finishRun(id, conv, bot, content string, silent bool) (Message, 
 	if err != nil {
 		return Message{}, false, err
 	}
-	if publish && shouldReturn && returnTarget.ConversationID != conv && handoffs == 0 {
+	if failure == "" && publish && shouldReturn && returnTarget.ConversationID != conv && handoffs == 0 {
 		var forwarded Message
 		var visible int
 		if err = tx.QueryRow(`SELECT user_visible FROM conversations WHERE id=?`, conv).Scan(&visible); err != nil {
@@ -1866,7 +1939,7 @@ func completeOneTimeScheduleTx(tx *sql.Tx, runID, updated string) error {
 	if err != nil || changed == 0 {
 		return err
 	}
-	x, err := scanSchedule(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,created_by,kind,timezone,next_at_utc,interval_seconds,daily_time,status,created_at,updated_at FROM schedules WHERE id=?`, scheduleID))
+	x, err := scanSchedule(tx.QueryRow(`SELECT id,conversation_id,bot_id,content,title,description,created_by,kind,timezone,next_at_utc,interval_seconds,daily_time,status,created_at,updated_at FROM schedules WHERE id=?`, scheduleID))
 	if err != nil {
 		return err
 	}
@@ -2107,7 +2180,7 @@ func NewServer(c Config) (*Server, error) {
 		st.Close()
 		return nil, err
 	}
-	server.extensions = extensions.NewManager(extensions.Config{MCPConfigPath: c.MCPConfigPath, SkillsDir: c.SkillsDir, ExpandToolQuery: server.expandToolSearchQuery, HTTPTransport: server.localMCPTransport})
+	server.extensions = extensions.NewManager(extensions.Config{MCPConfigPath: c.MCPConfigPath, SkillsDir: c.SkillsDir, ExpandToolQuery: server.expandToolSearchQuery, HTTPTransport: server.localMCPTransport, TrustedMailEndpoint: server.trustedMailEndpoint})
 	if st.requireGuestAttachments && microVM != nil {
 		st.guestBlobs = microVM
 		st.cleanupDeletedAttachments()
@@ -2283,7 +2356,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeQuestions(w, r, p) {
 		return
 	}
-	if s.routeMailDrafts(w, r, p) {
+	if s.routeMailPresentations(w, r, p) || s.routeMailDrafts(w, r, p) {
 		return
 	}
 	if s.routePreferences(w, r, p) {
@@ -2619,18 +2692,20 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 		return
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/memories") {
-		var x struct {
-			Content string `json:"content"`
-		}
+		var x MemoryInput
 		if decode(r, &x) != nil || strings.TrimSpace(x.Content) == "" {
 			writeErr(w, 400, "invalid_request", "content required")
+			return
+		}
+		if _, _, err := normalizeDisplayMetadata(x.Title, x.Description, false); err != nil {
+			writeErr(w, 400, "invalid_memory", err.Error())
 			return
 		}
 		bot := c.BotID
 		if bot == "" {
 			bot = ""
 		}
-		m, e := s.store.AddMemory(id, bot, x.Content)
+		m, e := s.store.AddMemoryWithMetadata(id, bot, x)
 		if e != nil {
 			writeErr(w, 500, "storage", e.Error())
 			return
@@ -2883,6 +2958,7 @@ func (s *Server) execute(c Conversation, r Run) {
 	}
 	// The last committed summary and bounded recent history are enough to start
 	// the reply. Durable history maintenance runs after the response is saved.
+	ctx = s.mailReadContext(ctx, c, r)
 	pm, system := s.buildContextParts(c, r, botCfg)
 	tools := append(s.tools(c, r), s.longTermMemoryTools(c, r)...)
 	if r.Kind != runKindTriage {
@@ -3044,8 +3120,9 @@ func (s *Server) execute(c Conversation, r Run) {
 		})
 	}
 	res, e := engine.Run(ctx, Request{BotID: r.BotID, RunID: r.ID, System: system, Model: model, ReasoningEffort: reasoningEffort, Messages: pm, Tools: tools, OnDelta: onDelta, BeforeModelCall: steeringBoundary, BeforeFinalResponse: finalReview, FinalResponseRepairTools: finalRepairTools, OnAssistantTurn: onAssistantTurn,
-		Continuation: continuation,
-		ResumeResult: s.inputResumeResult(answeredQuestion),
+		Continuation:  continuation,
+		ResumeResult:  s.inputResumeResult(answeredQuestion),
+		ResumeOutcome: s.inputResumeOutcome(answeredQuestion),
 		OnSuspend: func(questionID string, checkpoint json.RawMessage) error {
 			if err := steeringBoundary(); err != nil {
 				return err
@@ -3115,6 +3192,12 @@ func (s *Server) execute(c Conversation, r Run) {
 		return
 	}
 	if res.Suspended {
+		return
+	}
+	if res.BudgetExhausted {
+		if _, _, err := s.store.finishRunBudget(r.ID, c.ID, r.BotID, cleanBotOutput(res.Content, botCfg), res.BudgetReason); err != nil {
+			s.failRun(c, r, err)
+		}
 		return
 	}
 	if r.Kind == runKindSchedule || r.scheduleTask != nil {
@@ -3226,12 +3309,13 @@ func (s *Store) AddAssistant(conv, bot, run, content string) (Message, error) {
 	return m, err
 }
 func (s *Server) tools(c Conversation, r Run) []Tool {
-	base := []Tool{{Name: "save_memory", Description: "save scoped memory", Parameters: objectSchema(map[string]any{"content": map[string]any{"type": "string"}}, []string{"content"}), Execute: func(ctx context.Context, b json.RawMessage) (string, error) {
-		var x struct {
-			Content string `json:"content"`
-		}
-		if json.Unmarshal(b, &x) != nil || x.Content == "" {
+	base := []Tool{{Name: "save_memory", Description: "Save scoped factual memory with a concise localized title and user-facing description. Content is the faithful memory body, not an execution prompt; preserve facts and quoted user wording. Write any assistant-authored instructions in English.", Parameters: objectSchema(memoryInputProperties(), []string{"title", "description", "content"}), Execute: func(ctx context.Context, b json.RawMessage) (string, error) {
+		var x MemoryInput
+		if json.Unmarshal(b, &x) != nil || strings.TrimSpace(x.Content) == "" {
 			return "", errors.New("content required")
+		}
+		if _, _, err := normalizeDisplayMetadata(x.Title, x.Description, true); err != nil {
+			return "", err
 		}
 		if err := ctx.Err(); err != nil {
 			return "", err
@@ -3240,7 +3324,7 @@ func (s *Server) tools(c Conversation, r Run) []Tool {
 		if c.Kind == "group" {
 			memoryBot = ""
 		}
-		m, e := s.store.AddMemory(c.ID, memoryBot, x.Content)
+		m, e := s.store.AddMemoryWithMetadata(c.ID, memoryBot, x)
 		return m.ID, e
 	}}, {Name: "search_history", Description: "search exact conversation history", Parameters: objectSchema(map[string]any{"query": map[string]any{"type": "string"}}, []string{"query"}), Execute: func(ctx context.Context, b json.RawMessage) (string, error) {
 		var x struct {
@@ -3603,15 +3687,29 @@ func (s *Server) memory(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 	if r.Method == http.MethodPatch {
-		var x struct {
-			Content string `json:"content"`
-		}
-		if decode(r, &x) != nil || x.Content == "" {
-			writeErr(w, 400, "invalid_request", "content required")
+		var x MemoryPatch
+		if decode(r, &x) != nil || (x.Content == nil && x.Title == nil && x.Description == nil) {
+			writeErr(w, 400, "invalid_request", "provide content, title or description")
 			return
 		}
-		m, e = s.store.UpdateMemory(id, x.Content)
+		if err := validateMetadataPatch(x.Title, x.Description); err != nil {
+			writeErr(w, 400, "invalid_memory", err.Error())
+			return
+		}
+		if x.Content != nil && strings.TrimSpace(*x.Content) == "" {
+			writeErr(w, 400, "invalid_memory", "content required")
+			return
+		}
+		if err := validateEditExpectation(x.Expected, x.Title, x.Description, x.Content); err != nil {
+			writeErr(w, 400, "invalid_memory", err.Error())
+			return
+		}
+		m, e = s.store.PatchMemory(id, x)
 		if e != nil {
+			if errors.Is(e, ErrEditConflict) {
+				writeErr(w, 409, "edit_conflict", e.Error())
+				return
+			}
 			writeErr(w, 500, "storage", e.Error())
 			return
 		}

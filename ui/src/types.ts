@@ -71,13 +71,23 @@ export interface Conversation {
   user_visible?: boolean;
 }
 
+export interface PresentedEmail {
+  key: string; message_id: string; account?: string; provider: string;
+  connection: string;
+  from: string; to?: string; subject: string; received_at?: string; retrieved_at: string;
+  summary?: string; tag?: string; priority?: boolean;
+  source: { run_id: string; call_id: string; message_id: string; digest: string };
+}
+export interface MailPresentation { revision: number; emails: PresentedEmail[]; selected_key?: string }
+export interface MailDetail { email: PresentedEmail; body: string; body_available: boolean; source_url?: string; attachments: { name: string; url?: string }[] }
+
 export interface Message {
   id: string;
   conversation_id: string;
   seq: number;
   role: MessageRole;
   kind?: "notice" | "forward_result" | "message_ref" | "user_message" | "scheduled_task" | "ui_card" | "progress" | "segment";
-  card?: { type: "text" | "mail"; title?: string; body: string; from?: string; to?: string; subject?: string; summary?: string; received_at?: string; source?: string };
+  card?: { type: "text" | "mail" | "mail_list"; mail?: MailPresentation; title?: string; body: string; from?: string; to?: string; subject?: string; summary?: string; received_at?: string; source?: string };
   sender_bot_id?: string;
   sender_bot_name?: string;
   run_id?: string;
@@ -134,6 +144,7 @@ export type ScheduleStatus = "active" | "paused" | "completed" | "deleted";
 export interface Schedule {
   id: string;
   title?: string;
+  description?: string;
   created_by?: "user" | "bot";
   conversation_id: string;
   bot_id: string;
@@ -199,6 +210,7 @@ export interface ToolActivity {
   name: string;
   arguments: string;
   result: string;
+  outcome?: { status: string; code: string; execution_certainty: string; message: string; next_action: string; attempts?: number; retry_limit?: number; repair_limit?: number };
   status: ToolActivityStatus;
   truncated: boolean;
   started_at: string;
@@ -229,7 +241,7 @@ export interface Run {
   bot_id: string;
   status: RunStatus;
   error?: string;
-  failure?: { code: "connection_interrupted" | "execution_failed"; source: "runtime"; message: string };
+  failure?: { code: "connection_interrupted" | "execution_failed" | "budget_exhausted"; source: "runtime"; message: string };
   parent_run_id?: string;
   model?: string;
   kind?: string;
@@ -240,8 +252,13 @@ export interface Run {
   updated_at: string;
 }
 
+export interface MemoryInput { title: string; description: string; content: string; }
+export type ContentPatch = Partial<MemoryInput> & { expected?: Partial<MemoryInput> };
+
 export interface Memory {
   id: string;
+  title?: string;
+  description?: string;
   conversation_id: string;
   bot_id?: string;
   content: string;
