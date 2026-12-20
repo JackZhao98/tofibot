@@ -24,7 +24,7 @@ import { desktopState, updateDesktopState, isDesktop, type DesktopCommand } from
 import { useUserTimezone } from "../UserTimezone";
 import { browserNotifier, type DeliveryItem } from "../attentionNotifier";
 import "../MessageAttachment";
-import { FilePreviewHost } from "../FileViewer";
+import "../file-preview.css";
 import "../MessageReactions";
 import { applyUserReaction } from "../reactionState";
 import { applyMessageTask } from "../messageLink";
@@ -124,6 +124,8 @@ const BotBrowserPanel = lazy(() => import("../BotBrowserPanel").then(m => ({defa
 /** The Mac app's narrow window (it is never under 820 px): the sidebar is a capsule that opens over the chat. */
 const MAC_NARROW = "(min-width:768px) and (max-width:1023px)";
 const WorkspaceToast = lazy(() => import("../WorkspaceToast").then(module => ({ default: module.WorkspaceToast })));
+// Load the viewer alongside the workspace without blocking first paint. The preview stack retains early clicks.
+const FilePreviewHost = lazy(() => import("../FileViewer").then(module => ({ default: module.FilePreviewHost })));
 /** The sidebar a `?side=` address names opens with the page; widgets and covers never come from the address. */
 const initialSurfaces = (): Surfaces => {
   const rawSide = readSideParam(window.location.search);
@@ -2623,7 +2625,7 @@ export function Workspace() {
       {deleteTarget && <Suspense fallback={null}><DeleteConversationDialog target={deleteTarget} bots={bots} onDelete={deleteConversation} onClose={() => setDeleteTarget(null)} returnFocus={dialogOpener.current} /></Suspense>}
       {hidePrimaryTarget && <Suspense fallback={null}><ReassignPrimaryDialog bot={hidePrimaryTarget} bots={bots} onConfirm={async (successorId) => { await api.setBotArchived(hidePrimaryTarget.id, true, successorId); setSidebarContextMenu(null); await refreshIndex(); }} onClose={() => setHidePrimaryTarget(null)} returnFocus={dialogOpener.current} /></Suspense>}
       {viewOnlyChat && <Suspense fallback={null}><ViewOnlyChat target={viewOnlyChat} bots={bots} returnFocus={viewOnlyChatTriggerRef.current} onClose={() => setViewOnlyChat(null)} /></Suspense>}
-      <FilePreviewHost />
+      <Suspense fallback={null}><FilePreviewHost /></Suspense>
     </div>
   );
 }

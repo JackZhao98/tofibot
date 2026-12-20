@@ -53,7 +53,7 @@ for (const engine of [chromium, webkit]) {
       assert.equal(await page.locator(".sidebar-app-update").count(), 0);
       const avatar = await page.locator(".sidebar-account-monogram").boundingBox();
       // One quiet account row (owner 2026-12-15): no separate Settings row; a small avatar, the name, and a chevron for its menu.
-      assert.equal(await page.locator(".sidebar-account-settings").count(), 0, "Settings lives in the account menu, not in its own row");
+      assert.equal(await page.locator(".sidebar-account .tb-srow").count(), 1, "The account menu is the only sidebar row in the account area");
       const identity = await page.locator(".sidebar-account-identity").boundingBox();
       assert.ok(identity.height <= 40.5, `the account row is one compact line (${identity.height})`);
       assert.equal(Math.round(avatar.width), 24, "the avatar is small");
