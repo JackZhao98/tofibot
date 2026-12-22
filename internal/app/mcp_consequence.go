@@ -1,7 +1,6 @@
 package app
 
 import (
-	"bytes"
 	"encoding/json"
 	"strings"
 	"unicode/utf8"
@@ -49,11 +48,16 @@ func validAutoAllowLevel(v string) bool {
 }
 
 func parseMCPConsequence(raw json.RawMessage) (*MCPConsequence, bool) {
-	dec := json.NewDecoder(bytes.NewReader(raw))
-	dec.DisallowUnknownFields()
 	var c MCPConsequence
-	if dec.Decode(&c) != nil || c.Reversible == nil || c.Outward == nil {
+	var amount *string
+	if !decodeReviewFields(raw, map[string]any{
+		"summary": &c.Summary, "recipient": &c.Recipient, "amount": &amount, "affects": &c.Affects,
+		"reversible": &c.Reversible, "outward": &c.Outward, "scope": &c.Scope, "destructive": &c.Destructive, "access": &c.Access,
+	}) || c.Reversible == nil || c.Outward == nil {
 		return nil, false
+	}
+	if amount != nil {
+		c.Amount = *amount
 	}
 	for _, f := range []struct {
 		v   *string
@@ -69,6 +73,11 @@ func parseMCPConsequence(raw json.RawMessage) (*MCPConsequence, bool) {
 	}
 	if c.Scope != "" && c.Scope != "one" && c.Scope != "many" && c.Scope != "all" {
 		return nil, false
+	}
+	if amount == nil {
+		// Missing is not an explicit statement that no money is involved.
+		// Leave the decision to the person, as for an absent consequence.
+		return nil, true
 	}
 	return &c, true
 }

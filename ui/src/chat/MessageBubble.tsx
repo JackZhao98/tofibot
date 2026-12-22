@@ -276,7 +276,7 @@ export const MessageRow = memo(function MessageRow({ model: m, h, stream }: { mo
     </div>
     {unsentMenu && failedHere && message.client_message_id && <Suspense fallback={null}><UnsentMenu x={unsentMenu.x} y={unsentMenu.y} t={t} onEdit={() => h.editUnsent(message.client_message_id!)} onDelete={() => h.deleteUnsent(message.client_message_id!)} close={() => setUnsentMenu(null)} /></Suspense>}
     {m.canReact && <MessageReactions message={message} botNames={m.botNames} onReply={m.hasBar && m.canReply ? () => h.reply(message) : undefined} onCopy={m.copyText ? () => void writeClipboard(m.copyText!) : undefined} menuPosition={m.menuPosition} onCloseMenu={h.closeMenu} onActivity={m.activityToggle && m.activityRunId ? () => h.toggleActivity(m.activityRunId!) : undefined} activityOpen={m.activityOpen} onSet={(emoji, present) => h.setReaction(message, emoji, present)} />}
-    {m.run?.status === "cancelled" && message.role !== "user" && message.run_id === m.run.id && message.content.trim() !== "" && <StoppedNote />}
+    {m.run?.status === "cancelled" && !m.run.stop_state && message.role !== "user" && message.run_id === m.run.id && message.content.trim() !== "" && <StoppedNote />}
     {m.traceRun && <div className="message-work-trace"><Suspense fallback={null}><WorkTrace run={m.traceRun} /></Suspense></div>}
     {m.ownerNodes}
     {m.memoryRunId && <MemoryMarker runId={m.memoryRunId} />}

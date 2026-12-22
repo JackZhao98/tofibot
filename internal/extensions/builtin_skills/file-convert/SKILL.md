@@ -29,7 +29,7 @@ This Skill changes the format of an existing file. Writing a new report belongs 
 - Images between formats: `convert in.png out.jpg`; HEIC, WebP, TIFF and GIF are read by ImageMagick. A multi-page TIFF or GIF writes one file per frame with `out-%d.png`.
 - Spreadsheets to CSV: `soffice --headless --convert-to csv in.xlsx` writes the first sheet only; list the sheets and convert each with openpyxl when more than one matters. Formulas become their values; formatting is lost.
 - HTML to text or Markdown: `pandoc in.html -t gfm --wrap=none -o out.md`.
-- Archives: `python3 -m zipfile -c out.zip folder/` (the Bot computer has unzip and no zip command), `unzip -l in.zip` lists, `unzip in.zip -d out/` extracts, `tar -czf out.tar.gz folder/`, `tar -tzf in.tar.gz` lists, `tar -xzf in.tar.gz -C out/` extracts. Converting a zip to a tar means extracting into a new folder and packing that folder again. Names with Chinese characters stay readable in zip made on this computer.
+- Create archives with `zip -r out.zip folder/` when available or `python3 -m zipfile -c out.zip folder/` on older images. List entries with `unzip -l in.zip` and extract with `unzip in.zip -d out/`. For tar use `tar -czf out.tar.gz folder/`, `tar -tzf in.tar.gz` and `tar -xzf in.tar.gz -C out/`. To convert a zip to a tar, extract into a new folder and pack that folder again. Verify non-ASCII names after extraction.
 - A format no tool here reads is reported as unsupported with the nearest option.
 
 ## What conversion loses

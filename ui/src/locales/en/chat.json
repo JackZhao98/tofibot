@@ -12,6 +12,7 @@
     "model_unconfigured": "No model is set up. Connect Codex or add an API key in Settings › Models.",
     "no_active_members": "This group has no active members. After restoring it, add at least one Bot.",
     "no_step_in_flight": "The Bot is thinking and no step is running to stop. Use Stop all to end the run.",
+    "steer_target_changed": "The original task can no longer receive this message. Choose Edit to send it again.",
     "run_not_running": "That run is no longer running."
   },
   "attachment": {
@@ -74,6 +75,9 @@
     "style": "Style"
   },
   "botSettings": {
+    "edit_history": "Earlier versions since opening settings",
+    "restore_draft": "Restore as draft",
+    "empty_instructions": "Empty instructions",
     "nav": "Bot settings sections",
     "avatar_title": "Avatar",
     "avatar_hint": "How this cat looks in the list and in chat.",
@@ -89,7 +93,9 @@
     "delete_hint": "Removes this Bot and its chat. This can't be undone.",
     "section": {
       "identity": "Profile",
-      "role": "Role and model",
+      "role": "Personality",
+      "memory": "Long-term memory",
+      "model": "Model",
       "tools": "Tools",
       "secrets": "Secrets",
       "export": "Export",
@@ -97,7 +103,9 @@
     },
     "desc": {
       "identity": "Avatar, name and Primary Assistant.",
-      "role": "What this Bot does and what runs it.",
+      "role": "Describe how this Bot should work, communicate and make decisions.",
+      "memory": "Only this Bot’s own memories appear here. Shared memories are managed separately.",
+      "model": "Choose a model and its reasoning effort.",
       "tools": "Connections, tool permissions and Skills for this Bot.",
       "secrets": "Secrets this Bot keeps.",
       "export": "Share file, data export and system prompt.",

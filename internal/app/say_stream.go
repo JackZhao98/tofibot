@@ -96,10 +96,16 @@ func (st *sayStreamer) Delta(d runtime.ToolCallDelta) {
 	st.state.write(callID, text)
 }
 
-// Reset drops decoder state when the model call is retried.
+// Reset drops decoder state when the model call is retried or steered.
 func (st *sayStreamer) Reset() {
 	st.mu.Lock()
-	defer st.mu.Unlock()
 	st.calls = map[int]*sayStreamCall{}
 	st.toolWork = false
+	st.mu.Unlock()
+
+	// A replacement request may reuse a tool call ID. The old draft no
+	// longer exists, so a whole-response replacement must write its text.
+	st.state.mu.Lock()
+	st.state.owner = ""
+	st.state.mu.Unlock()
 }

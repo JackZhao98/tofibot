@@ -84,6 +84,13 @@ func TestParseMCPReviewConsequence(t *testing.T) {
 	if _, _, err := parseMCPReview(reply("allow", good), digest); err == nil {
 		t.Error("consequence on allow accepted")
 	}
+	delete(good, "amount")
+	if _, _, err := parseMCPReview(reply("allow", good), digest); err == nil {
+		t.Error("incomplete consequence on allow accepted")
+	}
+	if out, _, err := parseMCPReview(reply("needs_human", good), digest); err != nil || mcpConsequenceTier(out, autoAllowBalanced) != mcpTierApproval {
+		t.Fatalf("missing amount must keep the approval card: %+v %v", out, err)
+	}
 }
 
 func TestAutoAllowLevelStoredAndInvalidates(t *testing.T) {
@@ -157,5 +164,19 @@ func TestHandsOffAutoAllowsOnlyLightNeedsHuman(t *testing.T) {
 				t.Fatalf("decision source: %+v", q)
 			}
 		})
+	}
+}
+
+func TestMCPConsequenceNeverInfersNoCharge(t *testing.T) {
+	const base = `{"summary":"Update","recipient":"","affects":"record","reversible":true,"outward":false,"scope":"one","destructive":false,"access":false`
+	for _, tail := range []string{`}`, `,"amount":null}`, `,"amount":"5","amount":""}`, `,"amount":"","Outward":false}`, `,"amount":"","outward":false}`} {
+		c, ok := parseMCPConsequence(json.RawMessage(base + tail))
+		if ok && mcpConsequenceSafe(c) {
+			t.Fatalf("ambiguous fields cleared automatic execution: %s", tail)
+		}
+	}
+	c, ok := parseMCPConsequence(json.RawMessage(base + `,"amount":""}`))
+	if !ok || !mcpConsequenceSafe(c) {
+		t.Fatal("fully assessed low-impact call lost automatic eligibility")
 	}
 }

@@ -54,6 +54,7 @@
      natively and rewraps when its scrollbar appears, so every textarea holds the gutter too. */
   :where(
     .tb-scroll, .message-scroll, .view-only-chat-body, .contact-section, .detail-pane, .computer-detail, .computer-output, .mention-menu,
+    .bs-preview, .takeover-sheet, .takeover-ask, .computer-session[data-large="true"] .computer-session-frame,
     .cover-body, .sidebar-layer, textarea, .bs-scroll, .bs-nav, .bot-style-pop, .gs-scroll, .gs-members, .new-group-dialog, .settings-page-body, .settings-leave-dialog,
     .tb-settings-rail, .tb-dialog, .tb-menu, .tb-table-wrap, .search-palette-list, .memories-scroll, .project-scroll, .onb-body, .permission-coach, .plan-steps,
     .resource-restart-dialog, .env-config-body, .ag-pick, .fp-body, .fp-code, .fp-table,

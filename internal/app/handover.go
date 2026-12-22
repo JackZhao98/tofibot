@@ -15,6 +15,8 @@ package app
 
 import (
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"sort"
@@ -153,7 +155,13 @@ func (s *Server) takeoverTool(c Conversation, r Run) Tool {
 		if s.store.takeoverHandbacks(r.ID) >= maxTakeoverHandbacks {
 			return "", tooloutcome.New(tooloutcome.Permanent, "takeover_limit", "not_executed", "The person already handed back this run's computer twice and the step is still blocked. Do not ask again; report what is still blocked so they can decide.", "explain_blocker").Err()
 		}
-		s.handoverSnapshot(ctx, r)
+		in.takeoverBinding = s.bindHandover(ctx, r, in.SourceURL)
+		if in.takeoverBinding == "" {
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			return "", tooloutcome.New(tooloutcome.Permanent, "handover_page_changed", "not_executed", "The focused browser page could not be verified for this site. No handover was opened. Reinspect the page and its site before requesting control again. If verification is unavailable, report the blocker.", "inspect_state").Err()
+		}
 		return s.postHandoverCard(ctx, c, r, in)
 	}}
 }
@@ -162,25 +170,56 @@ func (s *Server) takeoverTool(c Conversation, r Run) Tool {
 // requested; the takeover card shows the newest one taken before it.
 const handoverActionSnapshot = "handover.snapshot"
 
-// handoverSnapshot keeps a picture of the Bot computer's page as the Bot leaves
-// it, so the takeover card shows where the person's step begins. It goes
-// through the work trace: the trace setting, the private-website list, the
-// secret-input window and the per-run limit decide as for any other picture.
-// It is taken before the card exists, so nothing the person does is in it. The
-// picture is never returned to the model. A failure only leaves the card
-// without a picture.
-func (s *Server) handoverSnapshot(ctx context.Context, r Run) {
-	if s.store == nil || r.ID == "" || !s.autoBool(autoWorkTrace) {
-		return
+// A tab ID survives navigation. Bind the document and location as well, so
+// a reload or an in-page route change invalidates the old request. Never
+// persist a raw browser ID, URL path, fragment or query in a handover.
+func (f runBrowserPreviewFrame) handoverBinding(runID, origin string) string {
+	page, err := formSourceURL(f.URL)
+	if err != nil || formOrigin(page) != origin || f.TargetID == "" || f.DocumentID == "" {
+		return ""
 	}
-	bg, cancel := context.WithTimeout(ctx, 10*time.Second)
+	key, _ := json.Marshal([]string{runID, origin, f.TargetID, f.DocumentID, f.URL, f.Fragment})
+	sum := sha256.Sum256(key)
+	return hex.EncodeToString(sum[:])
+}
+
+// Bind even when the trace is off or this site is private. Only the optional
+// poster uses the viewer's image path, before the card exists and only if
+// it still shows the exact document verified by the metadata request.
+func (s *Server) bindHandover(ctx context.Context, r Run, origin string) string {
+	if s.store == nil || r.ID == "" {
+		return ""
+	}
+	lease := s.computerLease(r.BotID)
+	wait, cancel := context.WithTimeout(ctx, 3*time.Second)
 	defer cancel()
-	out, err := s.microVMActionFromSource(bg, r, "browser.snapshot", json.RawMessage(`{}`), "viewer")
-	if err != nil {
-		return
+	if lockComputerLease(wait, lease) != nil {
+		return ""
 	}
-	pageURL := pageURLFromResult(out)
-	s.recordTraceLabeled(bg, r, "computer_browser", handoverActionSnapshot, "takeover", "", pageURL, pageURL != "", out, "background")
+	if !s.ownsComputer(r) {
+		if !s.claimComputerOwner(r.BotID, r.ID) {
+			lease.Unlock()
+			return ""
+		}
+		defer s.releaseComputerOwner(r.BotID, r.ID)
+	}
+	frame, ok := s.browserPreviewLocked(ctx, r, true)
+	lease.Unlock()
+	if !ok || !s.ownsComputer(r) {
+		return ""
+	}
+	current, err := s.store.GetRun(r.ID)
+	if err != nil || current.BotID != r.BotID || current.Status != "running" || current.ConversationID != r.ConversationID {
+		return ""
+	}
+	binding := frame.handoverBinding(r.ID, origin)
+	if binding != "" && s.autoBool(autoWorkTrace) && s.traceRedaction(frame.URL, true) == "" {
+		if shot, ok := s.runBrowserFrame(ctx, current); ok && shot.handoverBinding(r.ID, origin) == binding {
+			out, _ := json.Marshal(map[string]string{"image_url": shot.ImageURL})
+			s.recordTraceLabeled(ctx, r, "computer_browser", handoverActionSnapshot, "takeover", "", shot.URL, true, string(out), "background")
+		}
+	}
+	return binding
 }
 
 func (s *Server) connectionTool(c Conversation, r Run) Tool {
@@ -285,36 +324,50 @@ func (s *Server) connectionEstablished(name string) bool {
 	return err == nil && oauth && connected
 }
 
-// handoverOpen says whether the takeover card is still waiting for the person
-// and belongs to this Bot.
-func (s *Server) handoverOpen(questionID, botID string) bool {
-	q, err := s.store.GetQuestion(questionID)
-	if err != nil || q.Type != questionTakeover || q.Status != questionPending || q.BotID != botID {
-		return false
+type handoverPage struct {
+	runID, origin, binding string
+	preparing              bool
+}
+
+// A pending question alone is insufficient. Only the exact input wait of
+// the suspended run may grant or renew control, including after a restart.
+// A card can be visible briefly before its checkpoint commits. During that
+// interval return preparing=true, ok=false so the UI can offer a retry.
+func (s *Server) pendingHandover(questionID, botID string) (handoverPage, bool) {
+	var page handoverPage
+	var expires string
+	err := s.store.db.QueryRow(`SELECT q.run_id,q.source_url,COALESCE(q.handover_target,''),COALESCE(q.expires_at,''),r.status='running'
+		FROM questions q JOIN runs r ON r.id=q.run_id AND r.bot_id=q.bot_id AND r.conversation_id=q.conversation_id
+		LEFT JOIN run_input_waits w ON w.run_id=r.id AND w.question_id=q.id
+		WHERE q.id=? AND q.bot_id=? AND q.type=? AND q.status=?
+		AND (r.status='running' OR (r.status='waiting' AND w.state='waiting'))`,
+		questionID, botID, questionTakeover, questionPending).Scan(&page.runID, &page.origin, &page.binding, &expires, &page.preparing)
+	if err != nil {
+		return handoverPage{}, false
 	}
-	if q.ExpiresAt != "" {
-		if t, e := time.Parse(time.RFC3339Nano, q.ExpiresAt); e == nil && !time.Now().UTC().Before(t) {
-			return false
+	if expires != "" {
+		if t, e := time.Parse(time.RFC3339Nano, expires); e != nil || !time.Now().UTC().Before(t) {
+			return handoverPage{}, false
 		}
 	}
-	return true
+	return page, !page.preparing
 }
 
 // endHandoverControl releases the person's hold on the desktop once their
 // takeover card has ended, so the resumed run never queues behind it.
-func (s *Server) endHandoverControl(q Question) {
+func (s *Server) endHandoverControl(q Question) bool {
 	if q.Type != questionTakeover || q.ID == "" {
-		return
+		return true
 	}
 	s.computerOwnerMu.Lock()
 	c := s.computerControls[q.BotID]
 	s.computerOwnerMu.Unlock()
 	if c == nil || c.handover != q.ID {
-		return
+		return true
 	}
 	c.mu.Lock()
-	s.releaseControl(c)
-	c.mu.Unlock()
+	defer c.mu.Unlock()
+	return s.releaseControl(c)
 }
 
 // maxTakeoverHandbacks bounds how often one run asks the person to step in

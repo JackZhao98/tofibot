@@ -12,6 +12,6 @@ export function EnvironmentFeatures({features, kind}: {features: EnvironmentFeat
   if (!groups.length) return null;
   return <span className="env-line env-features">{groups.map(group => <StatusBadge key={group.status} state={group.badge}>
     <span className="env-feature-group" data-status={group.status}>{t(`environments.feature_status.${group.status}`)}{t("environments.feature_colon")}{group.items.map((feature, index) =>
-      <span key={feature.key} data-feature={feature.key} data-status={feature.status}>{index ? t("environments.feature_sep") : ""}{t(kind === "mac" ? `environments.feature.${feature.key}` : `environments.feature_bot.${feature.key}`)}</span>)}</span>
+      <span key={feature.key} data-feature={feature.key} data-status={feature.status}>{index ? t("environments.feature_sep") : ""}{t(feature.key === "codex" || feature.key === "claude" ? `devices.cap.${feature.key}` : kind === "mac" ? `environments.feature.${feature.key}` : `environments.feature_bot.${feature.key}`)}</span>)}</span>
   </StatusBadge>)}</span>;
 }

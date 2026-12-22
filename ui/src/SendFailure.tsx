@@ -11,11 +11,13 @@ export function SendFailure({ receipt, onRetry, onEdit, onDelete }: { receipt: R
   const { t } = useTranslation("chat");
   if (receipt.state === "failed") {
     // Network and server trouble say so, and promise one automatic try when the connection is back (only while that is true).
-    const hint = receipt.reason === "offline" ? t("receipt.hint_offline") : receipt.reason === "network" ? t("receipt.hint_network") : receipt.reason === "server" ? t("receipt.hint_server") : "";
-    const promise = hint && !receipt.auto && onRetry ? ` ${t("receipt.will_retry")}` : "";
+    const changed = receipt.reason === "steer_target_changed";
+    const retry = changed ? undefined : onRetry;
+    const hint = changed ? t("apiError.steer_target_changed") : receipt.reason === "offline" ? t("receipt.hint_offline") : receipt.reason === "network" ? t("receipt.hint_network") : receipt.reason === "server" ? t("receipt.hint_server") : "";
+    const promise = hint && !receipt.auto && retry ? ` ${t("receipt.will_retry")}` : "";
     return <div className="send-receipt is-failed" data-state="failed" data-reason={receipt.reason}>
-      {onRetry && <button type="button" className="send-receipt-retry" title={receipt.error} aria-label={`${t("receipt.failed")}. ${t("receipt.retry_label")}`} onClick={onRetry}>{t("receipt.failed")} · {t("receipt.retry")}</button>}
-      {!onRetry && <span className="send-receipt-text" title={receipt.error}>{t("receipt.failed")}</span>}
+      {retry && <button type="button" className="send-receipt-retry" title={receipt.error} aria-label={`${t("receipt.failed")}. ${t("receipt.retry_label")}`} onClick={retry}>{t("receipt.failed")} · {t("receipt.retry")}</button>}
+      {!retry && <span className="send-receipt-text" title={changed ? hint : receipt.error}>{t("receipt.failed")}</span>}
       {onEdit && <button type="button" className="send-receipt-action send-receipt-edit" aria-label={t("receipt.edit_label")} onClick={onEdit}>{t("receipt.edit")}</button>}
       {onDelete && <button type="button" className="send-receipt-action send-receipt-delete" aria-label={t("receipt.delete_label")} onClick={onDelete}>{t("receipt.delete")}</button>}
       {hint && <span className="send-receipt-hint" role="status">{hint}{promise}</span>}

@@ -1,7 +1,7 @@
 #!/bin/bash
 # Smoke test for the Bot computer image's office tooling. Run it inside the
 # image as the guest user:
-#   docker run --rm -u 1000:1000 -v "$PWD/deploy/microvm/smoke-office.sh:/smoke.sh:ro" <image> bash /smoke.sh
+#   docker run --rm -u 1000:1000 -v "$PWD/deploy/microvm/smoke-office.sh:/smoke.sh:ro" --entrypoint /bin/bash <image> /smoke.sh
 # It never uses root, the network is needed only for the language-pack step
 # (set SMOKE_ALLOW_OFFLINE=1 to turn that one step into a loud skip).
 set -euo pipefail
@@ -111,4 +111,37 @@ import matplotlib.pyplot as plt
 plt.plot([1, 2, 3], [3, 1, 2]); plt.savefig("chart.png")
 PY
 test -s chart.png; pdftoppm -v >/dev/null 2>&1; ok chart-and-poppler
+
+# 7. Read a local HTML table, render Markdown, query JSON and SQLite, and
+# package the result. No live HTTP request or system write is required.
+python3 - <<'PY'
+import json, requests, yaml, xlrd
+from bs4 import BeautifulSoup
+import pandas as pd
+page = "<table><tr><th>total</th></tr><tr><td>42</td></tr></table>"
+table = BeautifulSoup(page, "html.parser").select_one("table")
+row = {table.th.text: int(table.td.text)}
+assert "42" in pd.DataFrame([row]).to_markdown(index=False)
+with open("row.json", "w") as output:
+    json.dump(row, output)
+PY
+jq -e '.total == 42' row.json >/dev/null
+sqlite3 report.db "CREATE TABLE report AS SELECT json_extract(CAST(readfile('row.json') AS TEXT), '$.total') AS total;"
+[[ $(sqlite3 report.db 'SELECT total FROM report;') == 42 ]]
+zip -q report.zip report.db row.json
+unzip -tq report.zip
+ok data-and-archive
+
+# 8. Convert SVG to a real bitmap and PDF without relying on ImageMagick's
+# PDF policy or enabling additional coders.
+printf '%s' '<svg xmlns="http://www.w3.org/2000/svg" width="120" height="80"><rect width="120" height="80" fill="red"/></svg>' > drawing.svg
+rsvg-convert -o drawing.png drawing.svg
+img2pdf -o drawing.pdf drawing.png
+python3 - <<'PY'
+from PIL import Image
+from pypdf import PdfReader
+assert Image.open("drawing.png").convert("RGB").getpixel((45, 25)) == (255, 0, 0)
+assert len(PdfReader("drawing.pdf").pages) == 1
+PY
+ok vector-to-pdf
 echo "ALL PASS"

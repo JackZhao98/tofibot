@@ -102,6 +102,8 @@
   "bot_sections": [
     "identity",
     "role",
+    "memory",
+    "model",
     "tools",
     "secrets",
     "export",
@@ -323,8 +325,8 @@
       "risk": {
         "self": "confirm"
       },
-      "link": "/b/{bot}/settings#role",
-      "manual": "bot-settings/role",
+      "link": "/b/{bot}/settings#model",
+      "manual": "bot-settings/model",
       "label_key": "settings:model.label",
       "audit": true
     },
@@ -335,8 +337,8 @@
       "risk": {
         "self": "confirm"
       },
-      "link": "/b/{bot}/settings#role",
-      "manual": "bot-settings/role",
+      "link": "/b/{bot}/settings#model",
+      "manual": "bot-settings/model",
       "label_key": "settings:model.effort_label",
       "audit": true
     },

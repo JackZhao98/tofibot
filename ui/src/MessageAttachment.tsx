@@ -1,6 +1,5 @@
 import { FileGlyph, type FileKind as KitFileKind } from "./ds/FileTile/parts";
 import "./ds/FileTile/FileTile.css";
-import Lightbox from "./AttachmentLightbox";
 import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { isDesktop, type NativeFile } from "./desktop";
 import type { Attachment } from "./types";
@@ -12,6 +11,8 @@ import { galleryColumns, hasPreview, imageSize, rememberImageSize, singleBox, th
 import "./message-attachment.css";
 
 /** Loaded the first time a download reports a problem; most messages never need it. */
+const loadLightbox = () => import("./AttachmentLightbox");
+const Lightbox = lazy(loadLightbox);
 const AttachmentNotice = lazy(() => import("./AttachmentNotice").then(module => ({ default: module.AttachmentNotice })));
 
 /** V3 3.7: the product's file kinds on the kit glyph's hues. */
@@ -99,7 +100,7 @@ function ImageGallery({ images }: { images: Attachment[] }) {
       {hasPreview(a.id) ? <img src={thumbnailUrl(a.id)} alt="" width={box?.width ?? 160} height={box?.height ?? 160} decoding="async" draggable={false} /> : <FileTile name={a.name} kind="image" size={32} />}
       <UploadProgress pending={a.pending} name={a.name} ring />
     </div>;
-    return <button type="button" key={a.clientKey ?? a.id} ref={node => { tiles.current[index] = node; }} className="attachment-thumb" onClick={() => setZoom(index)} aria-label={t("attachment.zoom_image", { name: a.name })}>
+    return <button type="button" key={a.clientKey ?? a.id} ref={node => { tiles.current[index] = node; }} className="attachment-thumb" onPointerEnter={() => void loadLightbox()} onFocus={() => void loadLightbox()} onClick={() => setZoom(index)} aria-label={t("attachment.zoom_image", { name: a.name })}>
       <img src={thumbnailUrl(a.id)} alt={a.name} width={box?.width ?? 160} height={box?.height ?? 160} loading="lazy" decoding="async" draggable={false}
         onLoad={event => { const img = event.currentTarget; if (!imageSize(a.id)) rememberImageSize(a.id, img.naturalWidth, img.naturalHeight); }}
         onError={() => setFailed(current => new Set(current).add(a.id))} />

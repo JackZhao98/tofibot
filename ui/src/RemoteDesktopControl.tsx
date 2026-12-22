@@ -6,14 +6,15 @@ import { Button } from "./ds/Button/Button";
 import { Note } from "./ds/Notice/Notice";
 
 type InputEvent = { type: string; [key: string]: unknown };
-export type RemoteControlHandle = { release: () => Promise<void>; acquire: () => Promise<void> };
-type Props = { botId: string; enabled: boolean; blocked?: boolean; takeoverRun?: { id: string; name: string; botId?: string }; handoverQuestion?: string; expanded: boolean; onExpand?: () => void; waiting?: boolean; onControlChange: (owned: boolean) => void; controlRef: React.RefObject<RemoteControlHandle | null>; children: ReactNode };
+export type RemoteControlHandle = { release: (options?: { throwOnFailure?: boolean }) => Promise<void>; acquire: () => Promise<void> };
+export type HandoverFailure = "page_changed" | "closed" | "unavailable";
+type Props = { onHandoverFailure?: (failure: HandoverFailure) => void; botId: string; enabled: boolean; blocked?: boolean; takeoverRun?: { id: string; name: string; botId?: string }; handoverQuestion?: string; expanded: boolean; onExpand?: () => void; waiting?: boolean; onControlChange: (owned: boolean) => void; controlRef: React.RefObject<RemoteControlHandle | null>; children: ReactNode };
 // Mac Command shortcuts intentionally map to Linux Control (Cmd+A/L/T/C/V).
 const keys: Record<string, string> = { Enter: "Return", Escape: "Escape", Backspace: "BackSpace", Delete: "Delete", Tab: "Tab", ArrowLeft: "Left", ArrowRight: "Right", ArrowUp: "Up", ArrowDown: "Down", Home: "Home", End: "End", PageUp: "Prior", PageDown: "Next", Control: "Control_L", Meta: "Control_L", Alt: "Alt_L", Shift: "Shift_L", " ": "space" };
 
 // Input ownership is separate from watching video. One ordered queue delivers
 // edges/text; only adjacent pointer moves may be coalesced.
-export function RemoteDesktopControl({ botId, enabled, blocked = false, takeoverRun, handoverQuestion, expanded, onExpand, waiting = false, onControlChange, controlRef, children }: Props) {
+export function RemoteDesktopControl({ botId, enabled, blocked = false, takeoverRun, handoverQuestion, onHandoverFailure, expanded, onExpand, waiting = false, onControlChange, controlRef, children }: Props) {
   const { t } = useTranslation("computer");
   const touchInput = useRef(false);
   const activePointer = useRef<number | null>(null);
@@ -29,6 +30,8 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
   const surface = useRef<HTMLDivElement>(null);
   const input = useRef<HTMLTextAreaElement>(null);
   const session = useRef("");
+  const releaseFlight = useRef<Promise<void> | null>(null);
+  const retryRelease = useRef("");
   const epoch = useRef(0);
   const seq = useRef(0);
   const queue = useRef<InputEvent[]>([]);
@@ -45,8 +48,10 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
     if (!response.ok) throw new Error(response.error || t("remote.error.control_failed"));
     return response.result ?? {};
   };
-  async function release() {
-    const id = session.current;
+  async function release(options: { throwOnFailure?: boolean } = {}) {
+    // Stop forwarding input immediately, including on blur/unmount. The
+    // epoch also invalidates an acquire whose response is still in flight.
+    const id = session.current || retryRelease.current;
     session.current = "";
     epoch.current++;
     queue.current = [];
@@ -64,12 +69,22 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
     setPending(false);
     setNotice("");
     if (input.current) input.current.value = "";
-    if (id) await call("release", { control_id: id }, true).catch(() => {});
+    if (!id) return;
+    // A blur and a handback can race. Both must observe the same server
+    // acknowledgement. Only the handover dialog keeps a failed ID to retry.
+    if (!releaseFlight.current) {
+      if (handoverQuestion) retryRelease.current = id;
+      releaseFlight.current = call("release", { control_id: id }, true)
+        .then(() => { retryRelease.current = ""; })
+        .finally(() => { releaseFlight.current = null; });
+    }
+    try { await releaseFlight.current; }
+    catch (cause) { if (options.throwOnFailure) throw cause; }
   }
   const acquireRef = useRef<() => Promise<void>>(async () => {});
   acquireRef.current = acquire;
   async function acquire() {
-    if (!enabled || (blocked && !takeoverRun) || !expanded || session.current || acquiring.current) return;
+    if (!enabled || (blocked && !takeoverRun) || !expanded || session.current || acquiring.current || releaseFlight.current) return;
     const version = ++epoch.current;
     acquiring.current = true;
     setPending(true); setError(""); setNotice(takeoverRun ? t("remote.notice.waiting_current") : "");
@@ -78,13 +93,19 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
       const result = await call("acquire", { ...(takeoverRun ? { expected_owner: takeoverRun.id } : {}), ...(handoverQuestion ? { handover_question: handoverQuestion } : {}) });
       const id = String(result.control_id ?? "");
       if (!id) throw new Error(t("remote.error.no_control"));
-      if (epoch.current !== version) { void call("release", { control_id: id }, true); return; }
+      if (epoch.current !== version) { void call("release", { control_id: id }, true).catch(() => {}); return; }
+      retryRelease.current = "";
       session.current = id; lastActivity.current = Date.now(); seq.current = 0; sending.current = false;
       setOwned(true);
       setNotice("");
       if (!touchMode && !touchInput.current) input.current?.focus({ preventScroll: true });
     } catch (cause) {
       if (epoch.current !== version) return;
+      if (handoverQuestion && onHandoverFailure) {
+        const code = cause instanceof ApiError ? cause.code : undefined;
+        onHandoverFailure(code === "handover_page_changed" ? "page_changed" : code === "handover_closed" ? "closed" : "unavailable");
+        return;
+      }
       if (cause instanceof ApiError && (cause.status === 409 || cause.code === "computer_busy")) {
         setNotice(t("remote.notice.switching"));
         setError("");
@@ -117,7 +138,13 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
         else if (isCurrent() && events.some(event => event.type === "text")) setError("");
       }
     }
-    catch (cause) { if (isCurrent()) { setError(cause instanceof Error ? cause.message : t("remote.error.interrupted")); release(); } }
+    catch (cause) {
+      if (isCurrent()) {
+        if (handoverQuestion && cause instanceof ApiError && cause.code === "handover_closed") onHandoverFailure?.("closed");
+        else setError(cause instanceof Error ? cause.message : t("remote.error.interrupted"));
+        void release();
+      }
+    }
     finally { if (isCurrent()) { sending.current = false; sendingActivity.current = false; if (queue.current.length) void flush(); } }
   }
   function enqueue(event: InputEvent) {
@@ -135,18 +162,25 @@ export function RemoteDesktopControl({ botId, enabled, blocked = false, takeover
       const id = session.current;
       const version = epoch.current;
       if (id) void call("renew", { control_id: id, interacting: Date.now() - lastActivity.current < 15000 || composing.current || pressed.current.size > 0 || activePointer.current !== null || queue.current.some(event => event.type !== "move") || sendingActivity.current }).then(result => {
-        if (session.current === id && epoch.current === version && result.released === true) { void release(); setNotice(t("remote.notice.handed_to_bot")); }
+        if (session.current === id && epoch.current === version && result.released === true) {
+          void release();
+          if (handoverQuestion && result.reason === "handover_ended") onHandoverFailure?.("closed");
+          else setNotice(t("remote.notice.handed_to_bot"));
+        }
       }).catch(() => { if (session.current === id && epoch.current === version) { setError(t("remote.error.disconnected")); release(); } });
     }, 5000);
-    const lostFocus = () => release();
-    const visibility = () => { if (document.hidden) release(); };
+    const lostFocus = () => {
+      if (handoverQuestion && acquiring.current) onHandoverFailure?.("unavailable");
+      void release();
+    };
+    const visibility = () => { if (document.hidden) lostFocus(); };
     window.addEventListener("blur", lostFocus);
     window.addEventListener("pagehide", lostFocus);
     document.addEventListener("visibilitychange", visibility);
     return () => { controlRef.current = null; clearInterval(heartbeat); clearTimeout(timer.current); window.removeEventListener("blur", lostFocus); window.removeEventListener("pagehide", lostFocus); document.removeEventListener("visibilitychange", visibility); void release(); };
   // Each mounted identity owns its own lease and cleanup closure.
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [botId]);
+  }, [botId, handoverQuestion, onHandoverFailure]);
   useEffect(() => { if (!enabled || !expanded) release(); }, [enabled, expanded]);
   useEffect(() => {
     const element = surface.current;

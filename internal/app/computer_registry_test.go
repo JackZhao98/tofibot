@@ -203,15 +203,13 @@ func TestOneLockPerComputer(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	run1, run2 := Run{ID: "run-1", BotID: "bot-1"}, Run{ID: "run-2", BotID: "bot-2"}
+	run1, run2 := activeComputerRun(t, s), activeComputerRun(t, s)
 	first := make(chan error, 1)
 	go func() {
-		_, err := s.computerActionOn(context.Background(), run1, "mac-a", "shell.exec", shellArgs())
+		_, err := s.computerActionOn(t.Context(), run1, "mac-a", "shell.exec", shellArgs())
 		first <- err
 	}()
-	for a.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	a.waitInFlight(t, 1)
 	// Another Bot, same computer: refused while the first Bot's call is running.
 	short, cancel := context.WithTimeout(context.Background(), 80*time.Millisecond)
 	_, err := s.computerActionOn(short, run2, "mac-a", "files.list", shellArgs())
@@ -242,6 +240,30 @@ func TestOneLockPerComputer(t *testing.T) {
 	}
 }
 
+// A rejected action never reaches the fake. Bound both waits so a gate
+// regression fails this test instead of hanging the entire package.
+func (f *fakeComputer) waitInFlight(t *testing.T, want int32) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for f.inFlight.Load() != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s: %d calls in flight, want %d", f.id, f.inFlight.Load(), want)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
+func waitComputerQueue(t *testing.T, slot *computerSlot, want int) {
+	t.Helper()
+	deadline := time.Now().Add(3 * time.Second)
+	for queued(slot) != want {
+		if time.Now().After(deadline) {
+			t.Fatalf("%s: %d waiting, want %d", slot.id, queued(slot), want)
+		}
+		time.Sleep(2 * time.Millisecond)
+	}
+}
+
 func queued(slot *computerSlot) int {
 	slot.mu.Lock()
 	defer slot.mu.Unlock()
@@ -258,29 +280,23 @@ func TestComputerLeaseIsFairAcrossBots(t *testing.T) {
 		t.Fatal(err)
 	}
 	slot := s.slotFor("mac-a")
-	runs := []Run{{ID: "run-1", BotID: "bot-1"}, {ID: "run-2", BotID: "bot-2"}, {ID: "run-3", BotID: "bot-3"}}
+	runs := []Run{activeComputerRun(t, s), activeComputerRun(t, s), activeComputerRun(t, s)}
 	var wg sync.WaitGroup
 	call := func(r Run, action string) {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := s.computerActionOn(context.Background(), r, "mac-a", action, shellArgs()); err != nil {
+			if _, err := s.computerActionOn(t.Context(), r, "mac-a", action, shellArgs()); err != nil {
 				t.Errorf("%s %s: %v", r.BotID, action, err)
 			}
 		}()
 	}
 	call(runs[0], "shell.exec") // holds the computer, blocked in the call
-	for mac.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	mac.waitInFlight(t, 1)
 	call(runs[1], "files.list")
-	for queued(slot) != 1 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	waitComputerQueue(t, slot, 1)
 	call(runs[2], "files.list")
-	for queued(slot) != 2 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	waitComputerQueue(t, slot, 2)
 	close(mac.release) // bot-1's call ends
 	wg.Wait()
 	// bot-1 asks again straight away, after the other two have had their turn.
@@ -290,7 +306,7 @@ func TestComputerLeaseIsFairAcrossBots(t *testing.T) {
 	mac.mu.Lock()
 	order := strings.Join(mac.order, ",")
 	mac.mu.Unlock()
-	if order != "bot-1,bot-2,bot-3,bot-1" {
+	if order != strings.Join([]string{runs[0].BotID, runs[1].BotID, runs[2].BotID, runs[0].BotID}, ",") {
 		t.Fatalf("calls reached the computer in order %s", order)
 	}
 	if slot.holder() != "" || queued(slot) != 0 {
@@ -308,30 +324,25 @@ func TestComputerLeaseSkipsAWaiterThatGaveUp(t *testing.T) {
 	}
 	slot := s.slotFor("mac-a")
 	done := make(chan error, 1)
+	run := activeComputerRun(t, s)
 	go func() {
-		_, err := s.computerActionOn(context.Background(), Run{ID: "run-1", BotID: "bot-1"}, "mac-a", "shell.exec", shellArgs())
+		_, err := s.computerActionOn(t.Context(), run, "mac-a", "shell.exec", shellArgs())
 		done <- err
 	}()
-	for mac.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	mac.waitInFlight(t, 1)
 	quitter, cancel := context.WithCancel(context.Background())
 	gone := make(chan error, 1)
 	go func() {
 		_, err := s.computerActionOn(quitter, Run{ID: "run-2", BotID: "bot-2"}, "mac-a", "files.list", shellArgs())
 		gone <- err
 	}()
-	for queued(slot) != 1 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	waitComputerQueue(t, slot, 1)
 	late := make(chan error, 1)
 	go func() {
 		_, err := s.computerActionOn(context.Background(), Run{ID: "run-3", BotID: "bot-3"}, "mac-a", "files.list", shellArgs())
 		late <- err
 	}()
-	for queued(slot) != 2 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	waitComputerQueue(t, slot, 2)
 	cancel()
 	if err := <-gone; toolCode(err) != codeComputerBusy {
 		t.Fatalf("the Bot that gave up: %v", err)
@@ -357,21 +368,19 @@ func TestComputerLeaseIsSharedByParallelCallsOfOneRun(t *testing.T) {
 		t.Fatal(err)
 	}
 	slot := s.slotFor("mac-a")
-	run := Run{ID: "run-1", BotID: "bot-1"}
+	run := activeComputerRun(t, s)
 	var wg sync.WaitGroup
 	for i := 0; i < 2; i++ {
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			if _, err := s.computerActionOn(context.Background(), run, "mac-a", "shell.exec", shellArgs()); err != nil {
+			if _, err := s.computerActionOn(t.Context(), run, "mac-a", "shell.exec", shellArgs()); err != nil {
 				t.Error(err)
 			}
 		}()
 	}
-	for mac.inFlight.Load() != 2 {
-		time.Sleep(2 * time.Millisecond)
-	}
-	if slot.holder() != "bot-1" {
+	mac.waitInFlight(t, 2)
+	if slot.holder() != run.BotID {
 		t.Fatalf("holder %q", slot.holder())
 	}
 	close(mac.release)
@@ -412,15 +421,13 @@ func TestUncleanLossReleasesTheLock(t *testing.T) {
 	if err := s.RegisterComputer(mac, "Mac", ""); err != nil {
 		t.Fatal(err)
 	}
-	holder := Run{ID: "run-1", BotID: "bot-1"}
+	holder := activeComputerRun(t, s)
 	result := make(chan error, 1)
 	go func() {
-		_, err := s.computerActionOn(context.Background(), holder, "mac-a", "shell.exec", shellArgs())
+		_, err := s.computerActionOn(t.Context(), holder, "mac-a", "shell.exec", shellArgs())
 		result <- err
 	}()
-	for mac.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	mac.waitInFlight(t, 1)
 	mac.setSeen(time.Now().Add(-2 * time.Minute))
 	s.sweepComputerHeartbeats(time.Now())
 	select {
@@ -538,9 +545,7 @@ func TestDetachMidCallReturnsComputerDetached(t *testing.T) {
 		_, err := s.microVMAction(context.Background(), run, "shell.exec", shellArgs())
 		result <- err
 	}()
-	for vm.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	vm.waitInFlight(t, 1)
 	start := time.Now()
 	report, err := s.DetachVM(context.Background(), 150*time.Millisecond)
 	if err != nil || report.Drained || report.Interrupted != 1 {
@@ -573,9 +578,7 @@ func TestDetachWaitsForIdle(t *testing.T) {
 		_, err := s.microVMAction(context.Background(), Run{ID: "run-1", BotID: "bot-1"}, "shell.exec", shellArgs())
 		done <- err
 	}()
-	for vm.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	vm.waitInFlight(t, 1)
 	go func() {
 		time.Sleep(100 * time.Millisecond)
 		close(vm.release)
@@ -725,21 +728,18 @@ func TestQueuedBotIsRefusedWhenTheComputerIsLost(t *testing.T) {
 	}
 	slot := s.slotFor("mac-a")
 	holder := make(chan error, 1)
+	run := activeComputerRun(t, s)
 	go func() {
-		_, err := s.computerActionOn(context.Background(), Run{ID: "run-1", BotID: "bot-1"}, "mac-a", "shell.exec", shellArgs())
+		_, err := s.computerActionOn(t.Context(), run, "mac-a", "shell.exec", shellArgs())
 		holder <- err
 	}()
-	for mac.inFlight.Load() == 0 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	mac.waitInFlight(t, 1)
 	waiter := make(chan error, 1)
 	go func() {
 		_, err := s.computerActionOn(context.Background(), Run{ID: "run-2", BotID: "bot-2"}, "mac-a", "files.list", shellArgs())
 		waiter <- err
 	}()
-	for queued(slot) != 1 {
-		time.Sleep(2 * time.Millisecond)
-	}
+	waitComputerQueue(t, slot, 1)
 	mac.setSeen(time.Now().Add(-2 * time.Minute))
 	s.sweepComputerHeartbeats(time.Now())
 	for name, ch := range map[string]chan error{"holder": holder, "waiter": waiter} {

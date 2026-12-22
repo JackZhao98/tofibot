@@ -62,6 +62,11 @@ http GET /v1/info "$token"
 action shell.exec '{"command":"echo ok","timeout_sec":20}'
 [[ $code == 200 && $body == *'"ok":true'* && $body == *'"stdout":"ok'* ]]; check "shell.exec echo ok" $?
 
+# Check the real shell's PATH and Python environment after the E2B startup
+# script drops privileges. A successful action can still have a nonzero exit.
+action shell.exec '{"command":"set -e; test $(id -u) = 1000; for tool in jq sqlite3 zip img2pdf rsvg-convert; do command -v $tool >/dev/null || exit 1; done; python3 -c \"import requests, bs4, soupsieve, yaml, tabulate, xlrd\"; echo ready","timeout_sec":20}'
+[[ $code == 200 && $body == *'"ok":true'* && $body == *'"stdout":"ready'* ]]; check "guest data and conversion tools" $?
+
 action desktop.start '{}'
 [[ $code == 200 && $body == *'"ok":true'* ]]; check "desktop.start" $?
 sleep 3

@@ -155,6 +155,18 @@ func ActivateTools(ctx context.Context, names ...string) []string {
 	return agent.ActivateTools(ctx, names...)
 }
 
+// ToolWaitSignal closes on verified steering. Only select on it during
+// waits before dispatch. Running actions keep their original context.
+func ToolWaitSignal(ctx context.Context) <-chan struct{} {
+	return agent.ToolWaitSignal(ctx)
+}
+
+// ToolWaitYielded records an unexecuted call just like its skipped siblings.
+func ToolWaitYielded() error {
+	return tooloutcome.New(tooloutcome.Permanent, "batch_skipped", "not_executed",
+		"New input arrived while waiting. Nothing was dispatched. Reassess the request before continuing.", "replan_after_input").Err()
+}
+
 type endTurnContextKey struct{}
 
 // EndTurn asks the loop to stop once the executing tool's result is recorded.
@@ -316,6 +328,14 @@ func isExplicitLocalProvider(name, baseURL string) bool {
 }
 
 func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
+	result, err := e.run(ctx, req)
+	if req.Hooks != nil && req.Hooks.OnFinish != nil && !result.Suspended {
+		req.Hooks.finish(ctx, result, err)
+	}
+	return result, err
+}
+
+func (e *engine) run(ctx context.Context, req Request) (Result, error) {
 	if ctx == nil {
 		return Result{}, errors.New("run context is required")
 	}
@@ -343,19 +363,21 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 	}
 	runCtx, cancelRun := context.WithCancel(ctx)
 	defer cancelRun()
-	var turnEnded atomic.Bool
+	turnEnded := false
 	runCtx, userWait := withUserWaitBudget(runCtx)
 	runCtx = withSuspensionControl(runCtx, req.OnSuspend != nil)
 	extraTools := make([]agent.ExtraBuiltinTool, 0, len(req.Tools))
 	tracker := newToolEventTracker(func(ev ToolEvent) error {
-		if req.OnToolEvent == nil {
-			return nil
+		if req.OnToolEvent != nil {
+			if err := req.OnToolEvent(ev); err != nil {
+				cancelRun()
+				return err
+			}
 		}
-		err := req.OnToolEvent(ev)
-		if err != nil {
-			cancelRun()
+		if req.Hooks != nil && req.Hooks.AfterTool != nil && (ev.Status == "completed" || ev.Status == "failed") {
+			req.Hooks.afterTool(runCtx, ev)
 		}
-		return err
+		return nil
 	})
 	resolveIdentity := func(name, args string) tooloutcome.Identity {
 		for _, t := range req.Tools {
@@ -425,6 +447,12 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 				if err := tooloutcome.CheckBoundary(toolCtx, identity); err != nil {
 					return "", err
 				}
+				if req.Hooks != nil && req.Hooks.BeforeTool != nil {
+					ev := ToolEvent{CallID: callID, Name: rawTool.Name, Arguments: string(encoded), Status: "running", Risk: identity.Risk}
+					if err := req.Hooks.beforeTool(toolCtx, ev); err != nil {
+						return "", err
+					}
+				}
 				// The call runs in a context of its own, so "Stop current step" can end
 				// this call without ending the run.
 				stepCtx, cancelStep := context.WithCancelCause(toolCtx)
@@ -435,10 +463,15 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 				}
 				executionCtx := tooloutcome.WithExecutionIdentity(stepCtx, identity)
 				executionCtx = context.WithValue(executionCtx, toolCallIDContextKey{}, callID)
-				executionCtx = context.WithValue(executionCtx, endTurnContextKey{}, func() { turnEnded.Store(true) })
+				// A timed-out executor can outlive this call. Its late EndTurn
+				// must never terminate another step. An intentional refusal can
+				// end a turn too (e.g. an answer after a handoff).
+				var endRequested atomic.Bool
+				executionCtx = context.WithValue(executionCtx, endTurnContextKey{}, func() { endRequested.Store(true) })
 				result, executeErr := executeWithDeadline(executionCtx, rawTool.Name, EffectiveToolTimeout(rawTool), identity.Risk == tooloutcome.Observation, func(ctx context.Context) (string, error) {
 					return rawTool.Execute(ctx, encoded)
 				})
+				turnEnded = endRequested.Load()
 				if executeErr != nil && toolCtx.Err() == nil && errors.Is(context.Cause(stepCtx), ErrStepInterrupted) {
 					return "", StepInterruptedOutcome(rawTool.Name, identity.Risk == tooloutcome.Observation).Err()
 				}
@@ -573,14 +606,11 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 		EndOnEmptyFinal:          req.EndOnEmptyFinal,
 		BeforeFinalResponse:      req.BeforeFinalResponse,
 		DrainInbox:               req.DrainInbox,
+		Steer:                    req.Steer,
+		SteerPending:             req.SteerPending,
+		TurnEnded:                func() bool { return turnEnded },
 		FinalResponseRepairTools: append([]string(nil), req.FinalResponseRepairTools...),
 		BeforeModelCall: func() error {
-			if turnEnded.Load() {
-				// A tool ended the turn and its result is recorded: a message
-				// that arrived since must not cancel what was just delivered.
-				cancelRun()
-				return context.Canceled
-			}
 			if req.BeforeModelCall == nil {
 				return nil
 			}
@@ -612,26 +642,9 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 				if tracker.Err() != nil {
 					cancelRun()
 				}
-				// A tool that ended the turn has its result recorded now; stop
-				// before the loop spends another model call or runs a later
-				// tool of the same batch.
-				if turnEnded.Load() {
-					cancelRun()
-				}
 			}
 		},
 	}, execCtx)
-	if turnEnded.Load() && ctx.Err() == nil && tracker.Err() == nil {
-		// The loop stopped because a tool ended the turn: it surfaces as a
-		// cancelled state, or as the cancellation error of a later tool in
-		// the same batch.
-		if err == nil && result != nil && result.Cancelled {
-			return Result{TurnEnded: true, InputTokens: result.TotalUsage.InputTokens, OutputTokens: result.TotalUsage.OutputTokens}, nil
-		}
-		if errors.Is(err, context.Canceled) {
-			return Result{TurnEnded: true}, nil
-		}
-	}
 	if callbackErr := tracker.Err(); callbackErr != nil {
 		return Result{}, callbackErr
 	}
@@ -686,7 +699,11 @@ func (e *engine) Run(ctx context.Context, req Request) (Result, error) {
 		}
 		return Result{}, context.Canceled
 	}
+	if turnEnded && ctx.Err() != nil {
+		return Result{}, ctx.Err()
+	}
 	return Result{
+		TurnEnded:       turnEnded,
 		Content:         result.Content,
 		BudgetExhausted: result.BudgetExhausted, BudgetReason: result.BudgetReason,
 		InputTokens:  result.TotalUsage.InputTokens,

@@ -106,7 +106,7 @@ for (const theme of themes) {
     await openCover(page);
     await page.locator(".bot-settings").waitFor();
     await shot("bs-1-identity", 900);
-    for (const [index, id] of [[2, "role"], [3, "tools"], [4, "secrets"], [5, "export"], [6, "danger"]]) {
+    for (const [index, id] of [[2, "role"], ["2b", "memory"], ["2c", "model"], [3, "tools"], [4, "secrets"], [5, "export"], [6, "danger"]]) {
       await page.locator(`.bs-nav-item[data-tab="${id}"]`).click();
       await shot(`bs-${index}-${id}`, 600);
     }

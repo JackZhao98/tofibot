@@ -81,7 +81,7 @@ import { useGreetingPlayback } from "../onboardingGreeting";
 import { onboardingMode, parseOnboardingState, resumeStep, type OnboardingState, type OnboardingStep } from "../onboardingFlow";
 import "../FileTile";
 import { preloadSendFailure } from "../SendReceipt";
-import { applyInbox } from "../messageDelivery";
+import { applyInbox, clearReadRunSignal, expectedSteerRun } from "../messageDelivery";
 import { runsByTrigger } from "../sendReceipts";
 import { activeBotRuns, botRecentlyActive, latestBotWorkTime, latestHumanMessageTime } from "../botActivity";
 import { reconcileToolActivity, activeToolForRun, buildToolRunAnchors, buildToolSummaryAnchors, buildToolTimeline, compareActivityTime, toolActionLabel } from "../toolTimeline";
@@ -99,6 +99,7 @@ import { adoptPreview, dropPreview, registerPreview } from "../attachmentImages"
 import { observeVisualViewport, visualViewportMetrics } from "../visualViewport";
 import type { Attachment, Bot, ComputerHealth, Config, Conversation, EventEnvelope, Memory, Message, Run, StreamDraft, ToolActivity, ToolActivityRunSummary, WorkItem, WorkspaceEventEnvelope } from "../types";
 import { MOTION, EASE } from "../motion";
+import { computerSessions } from "../chat/computerSessions";
 import { useWidgetAutomation } from "../useWidgetAutomation";
 import { autoOpenWidget, closeAll, closeCover, closeSidebar, closeWidget, emptySurfaces, enterConversation, foldWidget, forgetWidgets, isEmpty, openCover, openPage, openSidebar, openWidget, stashWidgets, toggleSidebar, toggleSidebarExpanded, toggleWidget, type CoverId, type SidebarId, type Surfaces, type WidgetId, type WidgetsByConversation } from "../surfaces";
 import { useSurfaceEscape } from "../useSurfaceEscape";
@@ -277,7 +278,7 @@ export function Workspace() {
   const [conversations, setConversations] = useState<Conversation[]>([]);
   const [config, setConfig] = useState<Config | null>(null);
   const indexInitialized = useRef(false);
-  const { activeId, selectConversation, historyVersion, routeUnavailable } = useConversationNavigation(bots, conversations, indexInitialized.current);
+  const { activeId, selectConversation, returnAfterBotDeletion, historyVersion, routeUnavailable } = useConversationNavigation(bots, conversations, indexInitialized.current);
   const [taskFocus, setTaskFocus] = useState<{ conversationId: string; kind: "question" | "draft" | "message" | "run"; id: string } | null>(null);
   const arrivalIDs = useRef(new Set<string>());
   /** What each unacknowledged outgoing message needs to go out again, files included (in memory; the outbox keeps the rest on disk). */
@@ -1190,7 +1191,7 @@ export function Workspace() {
   // Ownership is only worth a 1 s poll while a computer is ready or the desktop panel is open.
   const desktopPresence = useDesktopPresence(Boolean(activeId) && !noComputer && (computerShown || (computerInfo ? computerInfo.state === "ready" : desktopReady)));
   const currentDesktopOwner = desktopPresence.ownership?.owner;
-    const activeDesktopOwner = !desktopPresence.unavailable && currentDesktopOwner?.kind === "bot" && currentDesktopOwner.conversation_id === active?.id ? currentDesktopOwner : null;
+  const activeDesktopOwner = !noComputer && !desktopPresence.unavailable && currentDesktopOwner?.kind === "bot" && currentDesktopOwner.conversation_id === active?.id ? currentDesktopOwner : null;
   useEffect(() => {
     if (computerShown && !chosenSource) {
       // The Mac app shows a Mac browser in its native panel, so the widget only ever holds the Bot computer there.
@@ -1199,7 +1200,10 @@ export function Workspace() {
     }
   }, [computerShown, chosenSource, automaticMac, desktopBot, panelBridge]);
   const computerOn = computerInfo ? computerInfo.state === "ready" : desktopReady;
-  widgetNotes.current = useWidgetAutomation({ activeId: activeId ?? undefined, ready: loadedId === activeId && !loadingMessages, messages: messageRecords, columnMode, hasComputer: observable, externalComputer: Boolean(macSource), surfaces, setSurfaces, botRunId: macSource ? (macSource.activity?.conversation_id === activeId ? macSource.activity.run_id : undefined) : activeDesktopOwner?.run_id, phoneSheet: desktopSheet, holderKind: macSource ? (macSource.state === "human" ? "human" : macSource.activity ? "bot" : undefined) : currentDesktopOwner?.kind, bigComputer: desktopExpanded, memory: widgetMemory });
+  const sessions = useMemo(() => computerSessions(!noComputer && loadedId === activeId ? activeId ?? undefined : undefined, runs, toolActivities, activeDesktopOwner), [activeId, loadedId, noComputer, runs, toolActivities, activeDesktopOwner]);
+  const liveSession = sessions.find(session => session.live);
+  const automation = useWidgetAutomation({ activeId: activeId ?? undefined, ready: loadedId === activeId && !loadingMessages, messages: messageRecords, runs, columnMode, hasComputer: observable, externalComputer: Boolean(macSource), surfaces, setSurfaces, botRunId: macSource ? (macSource.activity?.conversation_id === activeId ? macSource.activity.run_id : undefined) : liveSession?.mode === "desktop" ? liveSession.run.id : undefined, browserLive: liveSession?.mode === "browser", phoneSheet: desktopSheet, holderKind: macSource ? (macSource.state === "human" ? "human" : macSource.activity ? "bot" : undefined) : currentDesktopOwner?.kind, bigComputer: desktopExpanded, memory: widgetMemory });
+  widgetNotes.current = automation;
   // Escape closes one surface at a time, in the order of useSurfaceEscape.ts.
   useSurfaceEscape({ surfaces: surfacesRef, bigComputer: desktopExpanded, phoneSheet: desktopSheet, shrinkComputer: () => setDesktopSize("small"), closeWidget: closeWidgetId, closeSidebar: closeSidebarPanel, closeSettings: () => {
     // The Settings shell answers with preventDefault (it asks about unsaved edits first); the frame shown while its code loads has no listener, so that one closes here.
@@ -1646,6 +1650,7 @@ export function Workspace() {
       setMessages(current => applyMessageTask(current, data));
     } else if (type === "inbox") {
       setMessages(current => applyInbox(current, data));
+      setRunSignals(current => clearReadRunSignal(current, data));
     } else if (type === "run_plan") {
       setRuns(current => applyRunPlan(current, data));
     } else if (type === "reaction") {
@@ -1963,7 +1968,10 @@ export function Workspace() {
 
   const saveOutbox = () => { if (outboxKey.current) writeOutbox(outboxKey.current, outbox.current); };
   const outboxPut = (entry: OutboxEntry) => { outbox.current = [...outbox.current.filter(item => item.clientMessageId !== entry.clientMessageId), entry]; saveOutbox(); };
-  const canRetrySend = (clientMessageId: string) => sendPayloads.current.has(clientMessageId) || Boolean(outbox.current.find(item => item.clientMessageId === clientMessageId) && !outbox.current.find(item => item.clientMessageId === clientMessageId)!.attachments.some(a => !a.id));
+  const canRetrySend = (clientMessageId: string) => {
+    const entry = outbox.current.find(item => item.clientMessageId === clientMessageId);
+    return entry?.reason !== "steer_target_changed" && (sendPayloads.current.has(clientMessageId) || Boolean(entry && entry.attachments.every(a => a.id)));
+  };
 
   // Everything after the bubble is on screen (upload, post, retry, edit, delete, restore) is the lazy outbox controller.
   const outboxContext = useRef<OutboxContext>(null as unknown as OutboxContext);
@@ -2037,10 +2045,11 @@ export function Workspace() {
     const text = content.trim();
     const stamp = new Date().toISOString();
     const attachments = files.map(file => ({ ...file }));
-    sendPayloads.current.set(clientMessageId, { conversationId, content: text, plain, reply, attachments, createdAt: stamp, inFlight: false, auto: false });
+    const expectedRunId = expectedSteerRun(active, runs);
+    sendPayloads.current.set(clientMessageId, { conversationId, expectedRunId, content: text, plain, reply, attachments, createdAt: stamp, inFlight: false, auto: false });
     // Lazy parts a failure needs (its actions, the controller) are fetched now too, while the connection still works.
     void preloadSendFailure().catch(() => {}); void outboxController().catch(() => {});
-    outboxPut({ clientMessageId, conversationId, content: text, plain, reply, attachments: attachments.map(({ file: _file, ...rest }) => rest), createdAt: stamp });
+    outboxPut({ clientMessageId, conversationId, expectedRunId, content: text, plain, reply, attachments: attachments.map(({ file: _file, ...rest }) => rest), createdAt: stamp });
     await Promise.all(attachments.map(file => file.file && !file.id ? registerPreview(`local:${file.key}`, file.file) : undefined));
     const shown: Attachment[] = attachments.map(file => ({ id: file.id ?? `local:${file.key}`, conversation_id: conversationId, name: file.name, mime: file.type, size: file.size, created_at: stamp, clientKey: file.key, ...(file.id ? {} : { pending: { progress: 0 } }) }));
     const key = `cm:${clientMessageId}`;
@@ -2283,7 +2292,8 @@ export function Workspace() {
   const hoverExitTimer = useRef<number | undefined>(undefined);
   useEffect(() => () => window.clearTimeout(hoverExitTimer.current), []);
   // A tap focuses the message block, and WebKit with a touch screen may report that focus as :focus-visible: a focus right after a touch is not the keyboard.
-  const lastTouchAt = useRef(0);
+  // Before the first touch, keyboard focus should work even during startup.
+  const lastTouchAt = useRef(-Infinity);
   const onMessageListPointerOver = (event: React.PointerEvent<HTMLElement>) => {
     if (event.pointerType === "touch") { lastTouchAt.current = performance.now(); return; }
     // A screen with nothing that hovers (a touch phone; WebKit's touch emulation reports a tap as a mouse) never raises the bar by hover.
@@ -2408,6 +2418,7 @@ export function Workspace() {
     }
     snapshotGeneration.current += 1;
     if (target.kind === "bot") {
+      returnAfterBotDeletion(target.id, target.conversationId);
       knownBotNames.current.set(target.id, target.name);
       setBots(current => current.filter(bot => bot.id !== target.id));
       setMessages(current => current.map(message => message.sender_bot_id === target.id ? { ...message, sender_bot_name: target.name } : message));
@@ -2574,7 +2585,10 @@ export function Workspace() {
   // layout the sidebar stays and re-scopes to the new conversation (the Archive stays as it is).
   const openFromPanel = (id: string) => { selectConversation(id); setMobileList(false); setSurfaces(state => closeCover(columnMode ? state : closeSidebar(state))); };
   const surfaceCtx: SurfaceCtx = {
-    active, activeBot, desktopBot, bots, conversations, botById, memoriesReady: loadedId === activeId, memoriesError: snapshotError, retryMemories: () => snapshotRetryNow.current?.(), memories, setMemories, terminalBotId, activityView: (owner => owner ? drawPlacement({ owner, key: `activity:${owner.key}` } as OwnerPlacement, true) : null)(activityRunId ? taskOwners.find(item => item.family.attempts.some(attempt => attempt.id === activityRunId)) : undefined), viewOnlyChat, setViewOnlyChat, refreshToken: scheduleRefresh, lastMessageId: messages.at(-1)?.id,
+    active, activeBot, desktopBot, bots, conversations, botById, memoriesReady: loadedId === activeId, memoriesError: snapshotError, retryMemories: () => snapshotRetryNow.current?.(), memories,
+    // A late response from a closed panel must not populate the next chat.
+    setMemories: update => { if (activeIdRef.current === activeId) setMemories(update); },
+    terminalBotId, activityView: (owner => owner ? drawPlacement({ owner, key: `activity:${owner.key}` } as OwnerPlacement, true) : null)(activityRunId ? taskOwners.find(item => item.family.attempts.some(attempt => attempt.id === activityRunId)) : undefined), viewOnlyChat, setViewOnlyChat, refreshToken: scheduleRefresh, lastMessageId: messages.at(-1)?.id,
     botCard: active?.kind === "dm" && activeBot ? { runs, activities: toolActivities, asked: new Set(questions.items.filter(question => question.status === "pending").map(question => question.run_id)), asleep: conversationMotion(active, activeBot.id) === "sleeping",
       computerState: computerStateLabel, memoryCount: memories.length, taskCount: taskItems.filter(task => task.bot_id === activeBot.id && !["done", "failed", "cancelled"].includes(task.status)).length,
       openComputer: desktopBot ? () => chooseComputer({ kind: "bot_computer", bot_id: desktopBot.id }) : undefined, openMemory: () => openSidebarId("memory"), openTasks: () => openSidebarId("tasks") } : undefined,
@@ -2604,7 +2618,7 @@ export function Workspace() {
           shared: () => { setOpenProject(folderMenu.project.id); openCoverPanel("project"); },
           removed: id => { snapshotGeneration.current += 1; setConversations(current => current.map(item => item.project_id === id ? { ...item, project_id: "" } : item)); } }} />}
 
-        <MemoryMarkContext.Provider value={memoryMarks}><ChatPane coveredByPage={cover === "project"} runLiveStatus={runLiveStatus} header={atTop => active ? <ChatHeader atTop={atTop} covered={!!cover} botCardOpen={columnWidgets.includes("bot")} openBotCard={openBotCard} cats={{ runs, activities: toolActivities, asked: new Set(questions.items.filter(question => question.status === "pending").map(question => question.run_id)), asleep: botId => active ? conversationMotion(active, botId) === "sleeping" : false }} chatHeaderRef={chatHeaderRef} setMobileList={setMobileList} t={t} active={active} columnMode={columnMode} toggleWidgetId={toggleWidgetId} openCoverPanel={openCoverPanel} botById={botById} computers={computers} artifactsOn={artifactsOn} setArtifactsMode={setArtifactsMode} toggleSidebarId={toggleSidebarId} headerMenuTriggerRef={headerMenuTriggerRef} headerMenuOpen={headerMenuOpen} setHeaderMenuOpen={setHeaderMenuOpen} desktopBot={desktopBot} openTerminalSurface={openTerminalSurface} openSidebarId={openSidebarId} openWidgetId={openWidgetId} openUsageSettings={openUsageSettings} copyConversationLink={copyConversationLink} confirmDelete={confirmDelete} /> : null} mobileList={mobileList} modalPanelOpen={modalPanelOpen} desktopExpanded={desktopExpanded} active={active} routeUnavailable={routeUnavailable} t={t} setMobileList={setMobileList} onboardingState={onboardingState} createNewBot={createNewBot} newBotBusy={newBotBusy} newBotError={newBotError} runs={runs} botById={botById} loadedId={loadedId} loadingMessages={loadingMessages} taskAnnouncements={taskAnnouncements} viewport={viewport} expiryFinishing={expiryFinishing} runStarts={runStarts} activityView={activityView} computerLook={computerLook} messageListRef={messageListRef} onMessageListPointerOver={onMessageListPointerOver} onMessageListPointerLeave={onMessageListPointerLeave} onMessageListFocus={onMessageListFocus} onMessageListBlur={onMessageListBlur} onMessageListKeyDown={onMessageListKeyDown} jumpLatest={jumpLatest} historyError={historyError} loadOlder={loadOlder} loadingOlder={loadingOlder} hasMore={hasMore} questions={questions} mailDrafts={mailDrafts} snapshotError={snapshotError} refreshTaskStatus={refreshTaskStatus} setSnapshotError={setSnapshotError} conversationItems={conversationItems} greeting={greeting} timelineFrom={timelineFrom} taskView={taskView} placementsAt={placementsAt} renderPlacement={renderPlacement} ownedBy={ownedBy} timezone={timezone} refreshConversations={refreshConversations} ownerAnchors={ownerAnchors} runById={runById} toolTimeline={toolTimeline} foldedProgress={foldedProgress} ownedRunIDs={ownedRunIDs} keepActivityRun={keepActivityRun} toolSummaryAnchors={toolSummaryAnchors} terminalToolSummaries={terminalToolSummaries} toolSummaryErrorAnchors={toolSummaryErrorAnchors} toolSummaryState={toolSummaryState} toolSummaryLoadingAnchors={toolSummaryLoadingAnchors} loadedToolActivities={loadedToolActivities} drafts={drafts} messageById={messageById} quoteTimeline={quoteTimeline} quoteIndexById={quoteIndexById} messageRecordIDs={messageRecordIDs} runHasActivity={runHasActivity} runsForMessage={runsForMessage} lastReplySeq={lastReplySeq} knownBotNames={knownBotNames} arrivalIDs={arrivalIDs} streamedIDs={streamedIDs} streamConnected={streamConnected} traceRunFor={traceRunFor} toolDetailState={toolDetailState} activeRunIds={activeRunIds} scheduleOccurrences={scheduleOccurrences} scheduleCardPending={scheduleCardPending} scheduleMetadata={scheduleMetadata} conversations={conversations} bots={bots} canRetrySend={canRetrySend} showActivity={showActivity} revealedRuns={activitySidebarRuns} botNames={botNames} reactionMenu={reactionMenu} placementDraws={placementDraws} placementSig={placementSig} rowHandlers={rowHandlers} draftStream={draftStream} activeBot={activeBot} messages={messages} updateComposerDraft={updateComposerDraft} openSidebarId={openSidebarId} loadToolDetails={loadToolDetails} pendingRuns={pendingRuns} error={error} proxyChallenged={proxyChallenged} openCoverPanel={openCoverPanel} openUsageSettings={openUsageSettings} taskItems={taskItems} openTasks={openTasks} conversationMotion={conversationMotion} toolActivities={toolActivities} runSignals={runSignals} stepRunIds={stepRunIds} setRuns={setRuns} setError={setError} avatarMention={avatarMention} composerDrafts={composerDrafts} send={send} config={config} connectModel={connectModel} composerDraftReady={composerDraftReady} /></MemoryMarkContext.Provider>
+        <MemoryMarkContext.Provider value={memoryMarks}><ChatPane sessions={sessions} computerAuto={automation.computerAuto} phoneSheet={desktopSheet} coverOpen={!!cover} coveredByPage={cover === "project"} runLiveStatus={runLiveStatus} header={atTop => active ? <ChatHeader atTop={atTop} covered={!!cover} botCardOpen={columnWidgets.includes("bot")} openBotCard={openBotCard} cats={{ runs, activities: toolActivities, asked: new Set(questions.items.filter(question => question.status === "pending").map(question => question.run_id)), asleep: botId => active ? conversationMotion(active, botId) === "sleeping" : false }} chatHeaderRef={chatHeaderRef} setMobileList={setMobileList} t={t} active={active} columnMode={columnMode} toggleWidgetId={toggleWidgetId} openCoverPanel={openCoverPanel} botById={botById} computers={computers} artifactsOn={artifactsOn} setArtifactsMode={setArtifactsMode} toggleSidebarId={toggleSidebarId} headerMenuTriggerRef={headerMenuTriggerRef} headerMenuOpen={headerMenuOpen} setHeaderMenuOpen={setHeaderMenuOpen} desktopBot={desktopBot} openTerminalSurface={openTerminalSurface} openSidebarId={openSidebarId} openWidgetId={openWidgetId} openUsageSettings={openUsageSettings} copyConversationLink={copyConversationLink} confirmDelete={confirmDelete} /> : null} mobileList={mobileList} modalPanelOpen={modalPanelOpen} desktopExpanded={desktopExpanded} active={active} routeUnavailable={routeUnavailable} t={t} setMobileList={setMobileList} onboardingState={onboardingState} createNewBot={createNewBot} newBotBusy={newBotBusy} newBotError={newBotError} runs={runs} botById={botById} loadedId={loadedId} loadingMessages={loadingMessages} taskAnnouncements={taskAnnouncements} viewport={viewport} expiryFinishing={expiryFinishing} runStarts={runStarts} activityView={activityView} computerLook={computerLook} messageListRef={messageListRef} onMessageListPointerOver={onMessageListPointerOver} onMessageListPointerLeave={onMessageListPointerLeave} onMessageListFocus={onMessageListFocus} onMessageListBlur={onMessageListBlur} onMessageListKeyDown={onMessageListKeyDown} jumpLatest={jumpLatest} historyError={historyError} loadOlder={loadOlder} loadingOlder={loadingOlder} hasMore={hasMore} questions={questions} mailDrafts={mailDrafts} snapshotError={snapshotError} refreshTaskStatus={refreshTaskStatus} setSnapshotError={setSnapshotError} conversationItems={conversationItems} greeting={greeting} timelineFrom={timelineFrom} taskView={taskView} placementsAt={placementsAt} renderPlacement={renderPlacement} ownedBy={ownedBy} timezone={timezone} refreshConversations={refreshConversations} ownerAnchors={ownerAnchors} runById={runById} toolTimeline={toolTimeline} foldedProgress={foldedProgress} ownedRunIDs={ownedRunIDs} keepActivityRun={keepActivityRun} toolSummaryAnchors={toolSummaryAnchors} terminalToolSummaries={terminalToolSummaries} toolSummaryErrorAnchors={toolSummaryErrorAnchors} toolSummaryState={toolSummaryState} toolSummaryLoadingAnchors={toolSummaryLoadingAnchors} loadedToolActivities={loadedToolActivities} drafts={drafts} messageById={messageById} quoteTimeline={quoteTimeline} quoteIndexById={quoteIndexById} messageRecordIDs={messageRecordIDs} runHasActivity={runHasActivity} runsForMessage={runsForMessage} lastReplySeq={lastReplySeq} knownBotNames={knownBotNames} arrivalIDs={arrivalIDs} streamedIDs={streamedIDs} streamConnected={streamConnected} traceRunFor={traceRunFor} toolDetailState={toolDetailState} activeRunIds={activeRunIds} scheduleOccurrences={scheduleOccurrences} scheduleCardPending={scheduleCardPending} scheduleMetadata={scheduleMetadata} conversations={conversations} bots={bots} canRetrySend={canRetrySend} showActivity={showActivity} revealedRuns={activitySidebarRuns} botNames={botNames} reactionMenu={reactionMenu} placementDraws={placementDraws} placementSig={placementSig} rowHandlers={rowHandlers} draftStream={draftStream} activeBot={activeBot} messages={messages} updateComposerDraft={updateComposerDraft} openSidebarId={openSidebarId} loadToolDetails={loadToolDetails} pendingRuns={pendingRuns} error={error} proxyChallenged={proxyChallenged} openCoverPanel={openCoverPanel} openUsageSettings={openUsageSettings} taskItems={taskItems} openTasks={openTasks} conversationMotion={conversationMotion} toolActivities={toolActivities} runSignals={runSignals} stepRunIds={stepRunIds} setRuns={setRuns} setError={setError} avatarMention={avatarMention} composerDrafts={composerDrafts} send={send} config={config} connectModel={connectModel} composerDraftReady={composerDraftReady} /></MemoryMarkContext.Provider>
 
         {modalPanelOpen && !settingsShown && <button type="button" className="detail-backdrop" aria-label={t("detail.close")} onClick={closeSidebarPanel} />}
         {columnMode && <Suspense fallback={null}><WidgetColumn ids={columnWidgets} folded={columnFolded} focus={surfaces.focus} covered={!!cover} onFold={foldWidgetId} onClose={closeWidgetId} render={(id, leaving) => id === "computer" ? desktopNode(leaving) : !active ? null : <WidgetView key={active.id} id={id} ctx={surfaceCtx} leaving={leaving} focusN={surfaces.focus.id === id ? surfaces.focus.n : 0} />} /></Suspense>}

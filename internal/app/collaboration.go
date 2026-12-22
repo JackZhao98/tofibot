@@ -65,6 +65,8 @@ func (q *conversationQueue) close()   { q.stopNow(); <-q.done }
 
 type runSpec struct {
 	BotID, Model, Kind, ParentRunID, OriginConversationID string
+	// A DM sent to a specific live run must not silently become a new turn.
+	ExpectedRunID string
 	// FollowUp (a bare triage request only) lets ingress queue the message for
 	// the member still working on the person's previous message.
 	FollowUp bool
@@ -216,6 +218,11 @@ func (s *Store) addUserRunsSteeringOrigin(conv, content, client string, specs []
 			if steerAt[i], err = steerTargetTx(tx, conv, spec.BotID); err != nil {
 				return Message{}, nil, nil, false, err
 			}
+		}
+		// Deduplication above wins even if the original run ended before a
+		// retry. Check fresh submissions before cancelling or writing anything.
+		if spec.ExpectedRunID != "" && spec.ExpectedRunID != steerAt[i] {
+			return Message{}, nil, nil, false, errSteerTargetChanged
 		}
 		if steerAt[i] == "" {
 			runSpecs = append(runSpecs, spec)
@@ -397,6 +404,18 @@ func (s *Store) addUserRunsSteeringOrigin(conv, content, client string, specs []
 	}
 	if err = tx.Commit(); err != nil {
 		return Message{}, nil, nil, false, err
+	}
+	// A wakeup can immediately trigger a boundary read. Publish only after
+	// both the new input and its task version are visible to that reader.
+	for _, id := range steerAt {
+		if id != "" {
+			s.wakeSteering(id)
+		}
+	}
+	for _, ids := range yielding {
+		for _, id := range ids {
+			s.wakeSteering(id)
+		}
 	}
 	return m, runs, deliveries, false, nil
 }
@@ -1471,7 +1490,7 @@ func interruptInTransaction(tx *sql.Tx, conv string, addressed ...string) error 
 // root started (sibling wakes included); co-addressed roots of the same
 // message are separate requests and keep running. It reports the runs it
 // cancelled, so the tasks and waits that belong to them can end with them.
-func cancelTreeCollect(tx *sql.Tx, seed string, args ...any) ([]string, error) {
+func cancelTreeCollect(tx *sql.Tx, stops stopBatch, seed string, args ...any) ([]string, error) {
 	rows, err := tx.Query(`WITH RECURSIVE seeds(id) AS (`+seed+`), ancestors(id,parent_run_id,kind,trigger_message_id) AS (
  SELECT r.id,r.parent_run_id,r.kind,r.trigger_message_id FROM runs r JOIN seeds ON seeds.id=r.id
  UNION SELECT r.id,r.parent_run_id,r.kind,r.trigger_message_id FROM runs r JOIN ancestors a ON a.parent_run_id=r.id
@@ -1498,12 +1517,12 @@ func cancelTreeCollect(tx *sql.Tx, seed string, args ...any) ([]string, error) {
 	if err != nil {
 		return nil, err
 	}
-	return cancelRunIDsTx(tx, ids)
+	return cancelRunIDsTx(tx, ids, stops)
 }
 
 // cancelRunsBelowCollect cancels the active runs picked by seed and their
 // descendants. It never walks up: the parents and the group root of a run stay.
-func cancelRunsBelowCollect(tx *sql.Tx, seed string, args ...any) ([]string, error) {
+func cancelRunsBelowCollect(tx *sql.Tx, stops stopBatch, seed string, args ...any) ([]string, error) {
 	rows, err := tx.Query(`WITH RECURSIVE affected(id) AS (`+seed+` UNION SELECT r.id FROM runs r JOIN affected a ON r.parent_run_id=a.id)
  SELECT id FROM runs WHERE id IN (SELECT id FROM affected) AND status IN ('queued','running','waiting')`, args...)
 	if err != nil {
@@ -1523,24 +1542,18 @@ func cancelRunsBelowCollect(tx *sql.Tx, seed string, args ...any) ([]string, err
 	if err != nil {
 		return nil, err
 	}
-	return cancelRunIDsTx(tx, ids)
+	return cancelRunIDsTx(tx, ids, stops)
 }
 
-func cancelRunIDsTx(tx *sql.Tx, ids []string) ([]string, error) {
-	var err error
+func cancelRunIDsTx(tx *sql.Tx, ids []string, stops stopBatch) ([]string, error) {
 	for _, id := range ids {
-		var parked bool
-		if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM run_input_waits WHERE run_id=? AND state='waiting')`, id).Scan(&parked); err != nil {
+		if err := stops.prepare(tx, id); err != nil {
 			return nil, err
 		}
-		if parked {
-			if err = interruptToolActivitiesTx(tx, id, now()); err != nil {
-				return nil, err
-			}
-			if _, err = tx.Exec(`UPDATE stream_drafts SET status='cancelled',updated_at=? WHERE run_id=? AND status='active'`, now(), id); err != nil {
-				return nil, err
-			}
+		if _, err := tx.Exec(`UPDATE stream_drafts SET status='cancelled',updated_at=? WHERE run_id=? AND status='active'`, now(), id); err != nil {
+			return nil, err
 		}
+		var err error
 		if _, err = tx.Exec(`UPDATE runs SET status='cancelled',error='stopped by user',updated_at=? WHERE id=?`, now(), id); err != nil {
 			return nil, err
 		}
@@ -1548,7 +1561,7 @@ func cancelRunIDsTx(tx *sql.Tx, ids []string) ([]string, error) {
 		if _, _, err = continueUnreadInboxTx(tx, id, "cancelled"); err != nil {
 			return nil, err
 		}
-		r, err := scanRun(tx.QueryRow(`SELECT id,conversation_id,bot_id,status,error,parent_run_id,model,kind,origin_conversation_id,trigger_message_id,queue_seq,created_at,updated_at FROM runs WHERE id=?`, id))
+		r, err := scanRunWithOrigin(tx.QueryRow(`SELECT `+runPageColumns+` FROM runs WHERE id=?`, id))
 		if err != nil {
 			return nil, err
 		}
@@ -1597,12 +1610,16 @@ func (s *Server) interruptConversation(conv string) error {
 }
 
 func (s *Store) CancelRunTree(id string) error {
+	return s.cancelRunTree(id, nil)
+}
+
+func (s *Store) cancelRunTree(id string, stops stopBatch) error {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback()
-	cancelled, err := cancelTreeCollect(tx, `SELECT id FROM runs WHERE id=?`, id)
+	cancelled, err := cancelTreeCollect(tx, stops, `SELECT id FROM runs WHERE id=?`, id)
 	if err != nil {
 		return err
 	}
@@ -1617,7 +1634,7 @@ func (s *Store) CancelRunTree(id string) error {
 	// be descendants of the stopped run).
 	stopped := append(cancelled, id)
 	if len(holders) > 0 {
-		below, err := cancelRunsBelowCollect(tx, `SELECT id FROM runs WHERE id IN (`+sqlMarks(len(holders))+`)`, anyArgs(holders)...)
+		below, err := cancelRunsBelowCollect(tx, stops, `SELECT id FROM runs WHERE id IN (`+sqlMarks(len(holders))+`)`, anyArgs(holders)...)
 		if err != nil {
 			return err
 		}

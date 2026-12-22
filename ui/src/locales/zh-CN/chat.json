@@ -12,6 +12,7 @@
     "model_unconfigured": "模型尚未配置，请在设置的「模型」页连接 Codex 或添加 API key。",
     "no_active_members": "这个群没有可用成员，恢复后请先添加至少一位 Bot。",
     "no_step_in_flight": "Bot 正在思考,没有可停止的步骤。要结束这次运行,请选择“全部停止”。",
+    "steer_target_changed": "原任务已无法接收这条消息。点“编辑”确认后重新发送。",
     "run_not_running": "该运行已不在进行中。"
   },
   "attachment": {
@@ -74,6 +75,9 @@
     "style": "样式"
   },
   "botSettings": {
+    "edit_history": "本次打开设置后的历史版本",
+    "restore_draft": "恢复为草稿",
+    "empty_instructions": "未填写指令",
     "nav": "Bot 设置分区",
     "avatar_title": "头像",
     "avatar_hint": "这只猫在列表和聊天里的样子。",
@@ -89,7 +93,9 @@
     "delete_hint": "删除这个 Bot 和它的聊天，无法撤销。",
     "section": {
       "identity": "资料",
-      "role": "职能与模型",
+      "role": "性格",
+      "memory": "长期记忆",
+      "model": "模型",
       "tools": "工具",
       "secrets": "密钥",
       "export": "导出",
@@ -97,7 +103,9 @@
     },
     "desc": {
       "identity": "头像、名称和主助理。",
-      "role": "这个 Bot 的职能与所用模型。",
+      "role": "写下这个 Bot 的做事方式、说话风格和判断原则。",
+      "memory": "这里只显示这个 Bot 的私人记忆。共享记忆可在全部记忆中管理。",
+      "model": "选择模型和推理强度。",
       "tools": "此 Bot 的连接、工具权限和技能。",
       "secrets": "这个 Bot 保存的密钥。",
       "export": "分享文件、数据导出和系统提示词。",

@@ -96,6 +96,7 @@
     "tool_rejected": "Vor der Ausführung abgelehnt, nichts geändert",
     "restart_interrupted": "Lief bei der Unterbrechung; kann gefahrlos wiederholt werden",
     "restart_interrupted_effect": "Lief bei der Unterbrechung; Wirkung nicht geprüft",
+    "batch_skipped_input": "Nach Eingang einer neuen Nachricht übersprungen",
     "batch_skipped_restart": "Nach dem Dienstneustart übersprungen",
     "tool_error": "Tool hat einen Fehler gemeldet",
     "tool_error_limit": "Tool meldet wiederholt Fehler"
@@ -148,6 +149,8 @@
     "records_incomplete": "Die Ausführungseinträge sind nicht vollständig geladen."
   },
   "phase": {
+    "stopping": "Wird gestoppt…",
+    "stop_unknown": "Das Ergebnis der letzten Aktion ist unklar. Prüfe es vor einem neuen Versuch.",
     "finishing": "Wird abgeschlossen",
     "needs_approval": "Freigabe offen",
     "needs_answer": "Antwort offen",
@@ -630,7 +633,13 @@
     "dialog": {
       "label": "{{site}} übernehmen",
       "close": "Zurück zum Chat",
-      "screen_alt": "Bot-Computer"
+      "screen_alt": "Bot-Computer",
+      "done": "Fertig, weiter",
+      "page_changed": "Der ursprüngliche Tab konnte nicht bestätigt werden. Wechsle zu ihm zurück und versuche es erneut oder lehne die Übernahme ab.",
+      "closed": "Diese Anfrage ist beendet. Kehre zum Chat zurück.",
+      "unavailable": "Übernahme fehlgeschlagen. Versuche es erneut.",
+      "retry": "Erneut versuchen",
+      "release_failed": "Steuerung konnte nicht zurückgegeben werden. Erneut versuchen."
     },
     "connection": {
       "connect": "Verbinden",

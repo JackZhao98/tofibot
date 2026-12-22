@@ -1,4 +1,28 @@
 {
+  "assistant": {
+    "pair": "配對本機 CLI 助手",
+    "run": "在 macOS 或 Linux 終端機進入 TOFI 儲存庫根目錄，執行以下指令。",
+    "server": "將 SERVER_URL 換成 TOFI 伺服器位址。請使用 HTTPS，只有本機位址可用 HTTP。",
+    "code": "依終端機提示輸入下方的一次性配對碼。配對碼在 5 分鐘內有效，請勿分享。",
+    "access": "請先安裝並登入 Codex 或 Claude Code。助手會從 PATH 尋找這些工具。",
+    "loading": "正在取得配對碼…",
+    "failed": "無法取得配對碼，請檢查連線後重試。",
+    "limit": "配對請求過多，請稍候幾分鐘再試。",
+    "expired": "配對碼已過期。",
+    "paired": "本機助手已配對。",
+    "offline": "暫時無法確認連線，正在重試…",
+    "refresh": "取得新配對碼",
+    "grant": "使用前需在終端機授權。問題會傳送給 CLI 服務商，可能產生費用。按 Ctrl+C 可停止助手並清除授權。",
+    "disconnect": "中斷後 Bot 將無法使用此裝置。重新連線需要再次配對。"
+  },
+  "session": {
+    "browser": "瀏覽器",
+    "desktop": "桌面",
+    "loading": "正在連線至網頁…",
+    "retry": "暫時無法預覽，正在重試…",
+    "fold": "收合",
+    "show": "預覽"
+  },
   "desktop": {
     "error": {
       "resource_limit_count_other": "共享桌面資源暫時無法使用（{{count}} 個使用中的工作階段），請稍後再試。",
@@ -773,7 +797,9 @@
       "folders": "資料夾",
       "on": "已開啟",
       "off": "未開啟",
-      "managed_there": "權限在該 Mac 的 Tofi 中管理。"
+      "managed_there": "權限在該 Mac 的 Tofi 中管理。",
+      "codex": "Codex",
+      "claude": "Claude Code"
     },
     "mac": {
       "no_access": "未授予權限",

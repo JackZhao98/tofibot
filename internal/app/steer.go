@@ -33,6 +33,35 @@ const (
 	inboxReadByNoRun = "-"
 )
 
+// watchSteering is installed before the first inbox read and removed when
+// this execution exits. An input that arrived earlier is already durable.
+// Never close the channel: a concurrent publisher can still hold it.
+func (s *Store) watchSteering(id string) (<-chan struct{}, func()) {
+	ch := make(chan struct{}, 1)
+	s.steerWakes.Store(id, ch)
+	return ch, func() { s.steerWakes.CompareAndDelete(id, ch) }
+}
+
+func (s *Store) wakeSteering(id string) {
+	if ch, ok := s.steerWakes.Load(id); ok {
+		select {
+		case ch.(chan struct{}) <- struct{}{}:
+		default:
+		}
+	}
+}
+
+// steerPending validates the hint without consuming input or touching the
+// draft. A concurrent read, withdrawal, final answer or Stop can win first.
+func (s *Store) steerPending(id string) bool {
+	var pending bool
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM runs r WHERE r.id=? AND r.status='running' AND (
+		EXISTS(SELECT 1 FROM run_steering l JOIN runs n ON n.id=l.new_run_id WHERE l.old_run_id=r.id AND n.status IN ('queued','running'))
+		OR (NOT EXISTS(SELECT 1 FROM run_say_answers a WHERE a.run_id=r.id)
+			AND EXISTS(SELECT 1 FROM bot_inbox i WHERE i.parent_run=r.id AND i.kind='user_message' AND i.consumed_at=''))))`, id).Scan(&pending)
+	return err == nil && pending
+}
+
 // steerTargetTx finds the run of bot that can take a person's message in conv
 // as inbox input: the Bot's running run in this conversation (or in work that
 // belongs to a task of this conversation), or its run parked on a question
@@ -136,9 +165,20 @@ func (s *Store) drainInboxForRun(r Run, userLimit int) ([]inboxRow, error) {
 		return nil, err
 	}
 	defer tx.Rollback()
-	rows, err := tx.Query(`SELECT `+inboxRowColumns+` FROM bot_inbox WHERE bot_id=? AND consumed_at='' AND via<>'mention' AND NOT `+unlockRowSQL+`
-		AND ((kind='user_message' AND parent_run=?) OR (kind<>'user_message' AND (conversation_id=? OR conversation_id='')))
-		ORDER BY created_at,id LIMIT ?`, r.BotID, r.ID, r.ConversationID, maxDrainRows+maxInjectionsPerRun)
+	// Give each source its own allowance before merging in arrival order.
+	// A backlog of blocked task updates must not hide the steering message
+	// that woke us, nor can a burst of messages crowd out a settled wait.
+	rows, err := tx.Query(`WITH people AS (
+		SELECT `+inboxRowColumns+` FROM bot_inbox WHERE bot_id=? AND consumed_at='' AND via<>'mention'
+			AND kind='user_message' AND parent_run=? ORDER BY created_at,id LIMIT ?
+	), background AS (
+		SELECT `+inboxRowColumns+` FROM bot_inbox WHERE bot_id=? AND consumed_at='' AND via<>'mention'
+			AND kind<>'user_message' AND (conversation_id=? OR conversation_id='') AND NOT `+unlockRowSQL+`
+			AND (after_run='' OR after_run=? OR NOT EXISTS (
+				SELECT 1 FROM runs WHERE id=bot_inbox.after_run AND status IN ('queued','running','waiting')))
+			ORDER BY created_at,id LIMIT ?
+	) SELECT * FROM people UNION ALL SELECT * FROM background ORDER BY created_at,id`,
+		r.BotID, r.ID, max(0, userLimit), r.BotID, r.ConversationID, r.ID, maxDrainRows)
 	if err != nil {
 		return nil, err
 	}
@@ -157,27 +197,9 @@ func (s *Store) drainInboxForRun(r Run, userLimit int) ([]inboxRow, error) {
 		return nil, err
 	}
 	var taken []inboxRow
-	users, others := 0, 0
+	users := 0
 	t := now()
 	for _, row := range all {
-		if row.Kind == inboxUserMessage {
-			if users >= userLimit {
-				continue
-			}
-		} else {
-			if others >= maxDrainRows {
-				continue
-			}
-			if row.AfterRun != "" && row.AfterRun != r.ID {
-				var active int
-				if err = tx.QueryRow(`SELECT COUNT(*) FROM runs WHERE id=? AND status IN ('queued','running','waiting')`, row.AfterRun).Scan(&active); err != nil {
-					return nil, err
-				}
-				if active > 0 {
-					continue
-				}
-			}
-		}
 		res, err := tx.Exec(`UPDATE bot_inbox SET consumed_by_run=?,consumed_at=?,drained=1 WHERE id=? AND consumed_at=''`, r.ID, t, row.ID)
 		if err != nil {
 			return nil, err
@@ -190,8 +212,6 @@ func (s *Store) drainInboxForRun(r Run, userLimit int) ([]inboxRow, error) {
 			if err = inboxReadEvent(tx, r.ConversationID, row.Anchor, r.ID, r.BotID); err != nil {
 				return nil, err
 			}
-		} else {
-			others++
 		}
 		taken = append(taken, row)
 	}
@@ -467,6 +487,7 @@ func (s *Store) steerTriagedMessage(triage Run, target string) (steerDelivery, b
 	if err = tx.Commit(); err != nil {
 		return steerDelivery{}, false, err
 	}
+	s.wakeSteering(runID)
 	return steerDelivery{BotID: target, RunID: runID, RowID: rowID}, true, nil
 }
 

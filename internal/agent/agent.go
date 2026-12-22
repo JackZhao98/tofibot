@@ -269,6 +269,14 @@ type AgentConfig struct {
 	// turnsLeft is how many assistant turns the run may still publish. It is not
 	// called while the run is closing.
 	DrainInbox func(turnsLeft int) (text string, refill bool, err error)
+	// Steer coalesces committed person input and successor notifications.
+	// SteerPending rechecks durable state after a wake (e.g. withdrawal).
+	// Neither callback consumes input or interrupts a dispatched tool.
+	Steer        <-chan struct{}
+	SteerPending func() bool
+	// TurnEnded is set by an executor that has already delivered its reply.
+	// Settle the queued tail without dispatch and stop before any more calls.
+	TurnEnded func() bool
 	// BeforeFinalResponse optionally reviews cleaned, non-empty text-only final
 	// content. An empty reminder accepts it; an error aborts. A non-empty reminder
 	// requests one continuation with the existing history, without emitting the
@@ -1180,6 +1188,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 	stepLimit := maxSteps // steps allowed since the last refill; a refill keeps it inside the turn cap
 	budgetWrapUp := false
 	var webFetchesUsed int64
+	reasoningReplayDisabled := false
 	finalResponseRepaired := false
 	finalRepairPending := false
 	finalRepairReserved := false
@@ -1197,11 +1206,19 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		state.TotalUsage = cfg.Continuation.TotalUsage
 		state.LLMCalls = cfg.Continuation.LLMCalls
 		state.Step = cfg.Continuation.Step
+		webFetchesUsed = cfg.Continuation.WebFetchesUsed
+		reasoningReplayDisabled = cfg.Continuation.ReasoningReplayDisabled
 		state.Tracker.RestoreModelBreakdown(cfg.Continuation.ModelUsage)
 		budgetCallsBase, budgetStepBase, budgetCostBase = cfg.Continuation.BudgetCallsBase, cfg.Continuation.BudgetStepBase, cfg.Continuation.BudgetCostBase
 		if cfg.Continuation.BudgetStepLimit > 0 {
 			stepLimit = cfg.Continuation.BudgetStepLimit
 		}
+	}
+	saveRunLimits := func(c *Continuation) {
+		c.BudgetCallsBase, c.BudgetStepBase, c.BudgetCostBase = budgetCallsBase, budgetStepBase, budgetCostBase
+		c.BudgetStepLimit = stepLimit
+		c.WebFetchesUsed = webFetchesUsed
+		c.ReasoningReplayDisabled = reasoningReplayDisabled
 	}
 	if cfg.ToolsOnly && cfg.OnCheckpoint != nil {
 		checkpoint = func(kind string, list []provider.Message) error {
@@ -1211,8 +1228,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				toolCallsSinceReport, toolCallsSinceReport >= cfg.MaxToolCallsBetweenReports && cfg.MaxToolCallsBetweenReports > 0,
 				recoveryLedger, recoveryEpoch,
 			)
-			c.BudgetCallsBase, c.BudgetStepBase, c.BudgetCostBase = budgetCallsBase, budgetStepBase, budgetCostBase
-			c.BudgetStepLimit = stepLimit
+			saveRunLimits(c)
 			if err := cfg.OnCheckpoint(kind, c); err != nil {
 				return fmt.Errorf("checkpoint %s: %w", kind, err)
 			}
@@ -1220,7 +1236,6 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		}
 	}
 
-	reasoningReplayDisabled := false
 	modelCallRecovered := false
 	transientProviderRetries := 0
 	promptFlagRetried := false
@@ -1256,10 +1271,45 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		}
 	}
 
+	recordResponseUsage := func(resp *provider.ChatResponse) {
+		// Even a superseded response can reject replay or spend page reads.
+		if resp.ReasoningReplayRejected && !reasoningReplayDisabled {
+			ctx.Log("[Agent] Provider rejected replayed reasoning; disabled for this run")
+			reasoningReplayDisabled = true
+			if cfg.OnReasoningReplayRejected != nil {
+				cfg.OnReasoningReplayRejected()
+			}
+		}
+		state = state.RecordAPICall(cfg.Model, resp.Usage)
+		if cfg.OnUsage != nil {
+			cfg.OnUsage(resp.Usage)
+		}
+		if cfg.OnWebSearches != nil && (len(resp.WebSearches) > 0 || resp.WebSearchRequests > 0) {
+			cfg.OnWebSearches(resp.WebSearches, resp.WebSearchRequests)
+		}
+		webFetchesUsed += resp.WebFetchRequests
+		if cfg.OnWebFetches != nil && (len(resp.WebFetches) > 0 || resp.WebFetchRequests > 0) {
+			cfg.OnWebFetches(resp.WebFetches, resp.WebFetchRequests)
+		}
+		if cfg.LiveUsage != nil {
+			*cfg.LiveUsage = state.TotalUsage
+		}
+	}
+	var retryFloor steerRetryFloor
 	resumedActivation := false
 	for !state.Phase.IsTerminal() {
 		if checkpointErr != nil {
 			return nil, checkpointErr
+		}
+		// Clear only the hint already covered by the forthcoming durable read.
+		// Closing runs leave unread messages for the existing continuation path.
+		steer := modelSteering{}
+		if cfg.DrainInbox != nil && !budgetWrapUp && !finalRepairPending && !finalRepairFinalPending {
+			steer = modelSteering{wake: cfg.Steer, pending: cfg.SteerPending}
+			select {
+			case <-steer.wake:
+			default:
+			}
 		}
 		if cfg.BeforeModelCall != nil {
 			if err := cfg.BeforeModelCall(); err != nil {
@@ -1302,6 +1352,13 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					return nil, checkpointErr
 				}
 			}
+		}
+		// Read and checkpoint corrections immediately even under a hard rate
+		// limit. No provider call (including compaction) may start early.
+		if delay := time.Until(retryFloor.until); delay > 0 && loopCtx.Err() == nil {
+			provider.ObserveRetry(loopCtx, retryFloor.attempt, retryFloor.err, delay)
+			steer.wait(loopCtx, delay)
+			continue
 		}
 		repairRequest := finalRepairPending && finalRepairReserved
 		finalRepairFinalRequest := finalRepairFinalPending
@@ -1401,6 +1458,13 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 			}
 		}
 
+		// A summary is only a replacement for its original prefix. Return to
+		// the inbox boundary before sampling if a correction arrived meanwhile.
+		if steer.ready() {
+			state.Step-- // no ordinary request was dispatched
+			continue
+		}
+
 		// Pre-API hook
 		if err := cfg.Hooks.callPreAPICall(state.Step, len(messages), estimatedInput); err != nil {
 			ctx.Log("[Agent] PreAPICall hook blocked: %v", err)
@@ -1477,6 +1541,10 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		var err error
 		// Cap one tool call's streamed arguments (degenerate generation).
 		callCtx, cancelCall := context.WithCancel(loopCtx)
+		if steer.wake != nil {
+			callCtx = retryFloor.observe(callCtx)
+		}
+		finishWatch := steer.watch(callCtx, cancelCall)
 		overlongArguments := false
 		overlongTool := ""
 		streamedContent := false
@@ -1544,20 +1612,23 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 			resp, err = cfg.Provider.Chat(callCtx, req)
 		}
 		cancelCall()
+		steered := finishWatch() && loopCtx.Err() == nil
+		if steered && !overlongArguments && steerableResponse(err) {
+			// The response belongs to the old instructions. Account for any
+			// usage the provider returned, but never dispatch its tool calls.
+			if deltaForwarded && cfg.OnStreamReset != nil {
+				cfg.OnStreamReset()
+			}
+			retryFloor.record(transientProviderRetries+1, err)
+			if resp != nil {
+				recordResponseUsage(resp)
+			}
+			continue
+		}
 		if err == nil && overlongArguments {
 			// Never execute or repair a call cut off by the argument cap.
 			if resp != nil {
-				state = state.RecordAPICall(cfg.Model, resp.Usage)
-				if cfg.OnUsage != nil {
-					cfg.OnUsage(resp.Usage)
-				}
-				if cfg.OnWebSearches != nil && (len(resp.WebSearches) > 0 || resp.WebSearchRequests > 0) {
-					cfg.OnWebSearches(resp.WebSearches, resp.WebSearchRequests)
-				}
-				webFetchesUsed += resp.WebFetchRequests
-				if cfg.OnWebFetches != nil && (len(resp.WebFetches) > 0 || resp.WebFetchRequests > 0) {
-					cfg.OnWebFetches(resp.WebFetches, resp.WebFetchRequests)
-				}
+				recordResponseUsage(resp)
 			}
 			resp, err = nil, errors.New("model call aborted: tool call arguments exceeded the size cap")
 		}
@@ -1580,10 +1651,8 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 			if cfg.OnStreamReset != nil {
 				cfg.OnStreamReset()
 			}
-			select {
-			case <-loopCtx.Done():
-			case <-time.After(delay):
-			}
+			retryFloor.record(transientProviderRetries, err)
+			steer.wait(loopCtx, delay)
 			if loopCtx.Err() == nil {
 				continue
 			}
@@ -1602,10 +1671,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				if streamedContent && cfg.OnStreamReset != nil {
 					cfg.OnStreamReset()
 				}
-				select {
-				case <-loopCtx.Done():
-				case <-time.After(promptFlagRetryDelay):
-				}
+				steer.wait(loopCtx, promptFlagRetryDelay)
 				if loopCtx.Err() == nil {
 					continue
 				}
@@ -1627,6 +1693,9 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				recoverNote = "Your previous attempt was aborted because it produced an over-long tool call. Keep tool arguments short; split large content into smaller steps."
 			case provider.IsStreamWatchdog(err), transientStreamFailure(err):
 			case provider.IsContextOverflow(err) && len(messages) > 4:
+				originalTokens := EstimateContextUsage(systemPrompt, messages, allTools)
+				originalCount := len(messages)
+				cfg.Hooks.callPreCompact(originalCount, originalTokens)
 				compacted, compactErr := compactFlattened(loopCtx, cfg.Provider, cfg.Model, cfg.ReasoningEffort, messages)
 				recordCompaction(compacted)
 				if compactErr != nil {
@@ -1634,11 +1703,11 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					recoverable = false
 					break
 				}
-				originalTokens := EstimateContextUsage(systemPrompt, messages, allTools)
-				originalCount := len(messages)
 				messages = compactAndRebuild(messages, compacted.Summary)
 				state = state.WithCompactedMessages(messages)
-				compactedTokens := EstimateContextUsage(systemPrompt, messages, allTools)
+				afterCompact := EstimateContextBreakdownReplay(systemPrompt, messages, allTools, !reasoningReplayDisabled)
+				cfg.reportContext(afterCompact)
+				compactedTokens := afterCompact.Total()
 				cfg.Hooks.callPostCompact(originalCount, len(messages), originalTokens, compactedTokens)
 				if cfg.OnCompact != nil {
 					cfg.OnCompact(originalTokens, compactedTokens)
@@ -1687,30 +1756,10 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 
 		modelCallRecovered = false
 		transientProviderRetries = 0
-		if resp.ReasoningReplayRejected && !reasoningReplayDisabled {
-			ctx.Log("[Agent] Provider rejected replayed reasoning; disabled for this run")
-			reasoningReplayDisabled = true
-			if cfg.OnReasoningReplayRejected != nil {
-				cfg.OnReasoningReplayRejected()
-			}
-		}
 		apiDuration := time.Since(apiStart)
-		state = state.RecordAPICall(cfg.Model, resp.Usage)
-		if cfg.OnUsage != nil {
-			cfg.OnUsage(resp.Usage)
-		}
-		if cfg.OnWebSearches != nil && (len(resp.WebSearches) > 0 || resp.WebSearchRequests > 0) {
-			cfg.OnWebSearches(resp.WebSearches, resp.WebSearchRequests)
-		}
-		webFetchesUsed += resp.WebFetchRequests
-		if cfg.OnWebFetches != nil && (len(resp.WebFetches) > 0 || resp.WebFetchRequests > 0) {
-			cfg.OnWebFetches(resp.WebFetches, resp.WebFetchRequests)
-		}
+		recordResponseUsage(resp)
 		state.Trace.RecordAPICall(state.Step, cfg.Model, resp.Usage, resp, apiDuration)
 		cfg.Hooks.callPostAPICall(state.Step, resp.Usage.InputTokens, resp.Usage.OutputTokens, resp.HasToolCalls())
-		if cfg.LiveUsage != nil {
-			*cfg.LiveUsage = state.TotalUsage
-		}
 		if stalledDiscoveryStop {
 			finalContent := strings.TrimSpace(stripThinkTags(resp.Content))
 			if resp.HasToolCalls() || finalContent == "" {
@@ -1931,7 +1980,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		}
 
 		// Execute Tools — try parallel path for concurrency-safe batches
-		if !repairRequest && !cfg.ToolsOnly && canExecuteInParallel(resp.ToolCalls) {
+		if !repairRequest && !cfg.ToolsOnly && cfg.TurnEnded == nil && steer.wake == nil && !cfg.Hooks.hasToolHooks() && canExecuteInParallel(resp.ToolCalls) {
 			ctx.Log("[Agent] Executing %d tools in parallel", len(resp.ToolCalls))
 			results := executeToolsParallel(resp.ToolCalls, func(tc provider.ToolCall) (string, error) {
 				var argsMap map[string]interface{}
@@ -1997,6 +2046,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		} else {
 			// Sequential execution (original path) for non-concurrent-safe tools
 			reservedReceiptAttempted := false
+			yieldBatch := false
 			for _, tc := range resp.ToolCalls {
 				if checkpointErr != nil {
 					return nil, checkpointErr
@@ -2004,6 +2054,19 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				fnName := tc.Name
 				fnArgs := tc.Arguments
 				callID := tc.ID
+				if cfg.TurnEnded != nil && cfg.TurnEnded() {
+					skipped := tooloutcome.New(tooloutcome.Permanent, "batch_skipped", "not_executed", "An earlier tool ended this turn. This call was not executed.", "stop")
+					messages = appendAndEmit(messages, provider.Message{Role: "tool", Content: skipped.JSON(), ToolCallID: callID, ToolName: fnName, ToolFailed: true, ToolOutcome: &skipped})
+					continue
+				}
+				// Never cancel a running effect on ordinary steering. Close the
+				// rest of this batch with a matching result for every call ID.
+				if yieldBatch || steer.ready() {
+					yieldBatch = true
+					skipped := tooloutcome.New(tooloutcome.Permanent, "batch_skipped", "not_executed", "New input arrived before dispatch. Reassess the remaining work using the new instructions.", "replan_after_input")
+					messages = appendAndEmit(messages, provider.Message{Role: "tool", Content: skipped.JSON(), ToolCallID: callID, ToolName: fnName, ToolFailed: true, ToolOutcome: &skipped})
+					continue
+				}
 				if repairRequest && (!finalRepairToolNames[fnName] || reservedReceiptAttempted) {
 					refusal := tooloutcome.New(tooloutcome.Permanent, "reserved_repair_refused", "not_executed", "Final review repair permits only one declared completion receipt attempt. This call was not executed.", "explain_blocker")
 					messages = appendAndEmit(messages, provider.Message{Role: "tool", Content: refusal.JSON(), ToolCallID: callID, ToolName: fnName, ToolFailed: true, ToolOutcome: &refusal})
@@ -2071,19 +2134,24 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					continue
 				}
 
-				// PreToolCall hook — can modify args or block execution
+				// ToolsOnly must dispatch exactly what was recorded. Detach
+				// nested arguments from a hook that retains or edits its input.
 				if modifiedArgs, hookErr := cfg.Hooks.callPreToolCall(fnName, argsMap); hookErr != nil {
-					errMsg := fmt.Sprintf("PreToolCall hook blocked %s: %v", fnName, hookErr)
+					blocked := tooloutcome.New(tooloutcome.Denied, "tool_hook_blocked", "not_executed", "A run policy blocked this call before execution. Do not repeat it.", "explain_blocker")
 					messages = appendAndEmit(messages, provider.Message{
-						Role: "tool", Content: errMsg, ToolCallID: callID, ToolName: fnName, ToolFailed: true,
+						Role: "tool", Content: blocked.JSON(), ToolCallID: callID, ToolName: fnName, ToolFailed: true, ToolOutcome: &blocked,
 					})
-					ctx.Log("[Hook] %s", errMsg)
 					continue
+				} else if cfg.ToolsOnly && cfg.Hooks != nil && cfg.Hooks.PreToolCall != nil {
+					argsMap = nil
+					if err := json.Unmarshal([]byte(fnArgs), &argsMap); err != nil {
+						return nil, err
+					}
 				} else {
 					argsMap = modifiedArgs
 				}
 
-				// Hooks may change execution arguments. Recheck the effective operation
+				// JSON normalization can change execution arguments. Recheck the effective operation
 				// immediately before dispatch and record this exact identity in the ledger.
 				dispatchArgs := fnArgs
 				if cfg.ToolsOnly {
@@ -2101,22 +2169,24 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					}
 				}
 
-				// markStepDone is a helper to update the step status after tool execution
+				// Preserve the actual tool name for policy and trace, even
+				// when a shell command is presented as a skill.
+				displayName := fnName
 				markStepDone := func(result string) {
 					durationMs := time.Since(toolStartTime).Milliseconds()
 					// PostToolCall hook — can modify output
 					if modified, hookErr := cfg.Hooks.callPostToolCall(fnName, argsMap, result); hookErr != nil {
-						ctx.Log("[Hook] PostToolCall error for %s: %v", fnName, hookErr)
+						ctx.Log("[Hook] PostToolCall failed for %s", fnName)
 					} else {
 						result = modified
 					}
 					// Record in trace
 					state.Trace.RecordToolExec(state.Step, fnName, fnArgs, result, true, time.Since(toolStartTime))
 					if fnName != "tofi_wait" && cfg.OnStepDone != nil {
-						cfg.OnStepDone(fnName, result, durationMs)
+						cfg.OnStepDone(displayName, result, durationMs)
 					}
 					if cfg.OnToolCall != nil {
-						cfg.OnToolCall(fnName, fnArgs, result, durationMs)
+						cfg.OnToolCall(displayName, fnArgs, result, durationMs)
 					}
 				}
 
@@ -2127,14 +2197,24 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 						secVal = s
 					}
 					ctx.Log("[Wait] Sleeping for %.1f seconds...", secVal)
-					time.Sleep(time.Duration(secVal * float64(time.Second)))
-
+					waitCtx, finishWait := steer.toolContext(loopCtx)
+					result := fmt.Sprintf("Waited for %.1f seconds.", secVal)
+					select {
+					case <-time.After(time.Duration(secVal * float64(time.Second))):
+					case <-ToolWaitSignal(waitCtx):
+						result = "The wait ended early because new input arrived."
+					case <-loopCtx.Done():
+						finishWait()
+						return state.WithMessages(messages).WithCancelled().ToResult(cfg.Model), nil
+					}
+					yieldBatch = finishWait()
 					messages = appendAndEmit(messages, provider.Message{
 						Role:       "tool",
-						Content:    fmt.Sprintf("Waited for %.1f seconds.", secVal),
+						Content:    result,
 						ToolCallID: callID,
 						ToolName:   fnName,
 					})
+					markStepDone(result)
 					continue
 				}
 
@@ -2143,18 +2223,8 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					command, _ := argsMap["command"].(string)
 
 					// Detect skill script in command → override display name for OnToolCall
-					if displayName := detectSkillFromCommand(command); displayName != "" {
-						origMarkStepDone := markStepDone
-						markStepDone = func(result string) {
-							durationMs := time.Since(toolStartTime).Milliseconds()
-							if cfg.OnStepDone != nil {
-								cfg.OnStepDone(displayName, result, durationMs)
-							}
-							if cfg.OnToolCall != nil {
-								cfg.OnToolCall(displayName, fnArgs, result, durationMs)
-							}
-						}
-						_ = origMarkStepDone // suppress unused warning
+					if skillName := detectSkillFromCommand(command); skillName != "" {
+						displayName = skillName
 					}
 
 					// Destructive command detection (AST-based)
@@ -2176,38 +2246,22 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 					timeout := classifyTimeout(command, requestedTimeout)
 
 					// Execute with auto-backgrounding for long commands
-					var shellResult ShellResult
 					execInstance := cfg.Executor
 					if execInstance == nil {
 						execInstance = executor.NewExecutor("")
 					}
 
-					if bgManager != nil {
-						shellResult = bgManager.RunWithAutoBackground(
-							loopCtx, execInstance,
-							cfg.SandboxDir, cfg.UserDir, command, timeout, cfg.SecretEnv,
-							func(status string) {
-								if cfg.OnProgress != nil {
-									cfg.OnProgress("running", 0, status)
-								}
-							},
-						)
-					} else {
-						// Direct execution (no background manager)
-						output, execErr := execInstance.Execute(loopCtx, cfg.SandboxDir, cfg.UserDir, command, timeout, cfg.SecretEnv)
-						shellResult = ShellResult{
-							Stdout:     output,
-							DurationMs: time.Since(toolStartTime).Milliseconds(),
-						}
-						if execErr != nil {
-							shellResult.Stderr = execErr.Error()
-							shellResult.ExitCode = 1
-							if strings.Contains(execErr.Error(), "timed out") {
-								shellResult.TimedOut = true
+					shellCtx, finishWait := steer.toolContext(loopCtx)
+					shellResult := bgManager.RunWithAutoBackground(
+						shellCtx, execInstance,
+						cfg.SandboxDir, cfg.UserDir, command, timeout, cfg.SecretEnv,
+						func(status string) {
+							if cfg.OnProgress != nil {
+								cfg.OnProgress("running", 0, status)
 							}
-						}
-						shellResult.Interpretation = interpretExitCode(command, shellResult.ExitCode)
-					}
+						},
+					)
+					yieldBatch = finishWait()
 
 					// Format result with smart truncation
 					resultMsg := shellResult.FormatForAgent()
@@ -2249,7 +2303,9 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 							recoveryEvidence[callID] = append(recoveryEvidence[callID], identity)
 						})
 					}
+					executionCtx, finishWait := steer.toolContext(executionCtx)
 					result, err := tool.Execute(executionCtx, argsMap)
+					yieldBatch = finishWait()
 					resultMsg := ""
 					var outcome *tooloutcome.Outcome
 					if err != nil {
@@ -2261,13 +2317,17 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 								questionID, tc, recoveryLedger,
 							)
 							parked.Continuation.RecoveryEpoch = recoveryEpoch
-							parked.Continuation.BudgetCallsBase, parked.Continuation.BudgetStepBase, parked.Continuation.BudgetCostBase = budgetCallsBase, budgetStepBase, budgetCostBase
-							parked.Continuation.BudgetStepLimit = stepLimit
+							saveRunLimits(parked.Continuation)
 							return parked, nil
 						}
 						resultMsg = tooloutcome.ModelResult(err)
 						if classified, ok := tooloutcome.FromError(err); ok {
 							outcome = &classified
+							// A pre-dispatch check can see durable input before its
+							// wakeup is published. Honor that refusal for the batch.
+							if classified.Code == "batch_skipped" && classified.Certainty == "not_executed" && classified.NextAction == "replan_after_input" {
+								yieldBatch = true
+							}
 						}
 					} else {
 						resultMsg = result
@@ -2436,6 +2496,9 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		if checkpointErr != nil {
 			return nil, checkpointErr
 		}
+		if cfg.TurnEnded != nil && cfg.TurnEnded() {
+			return state.WithMessages(messages).WithResult("").ToResult(cfg.Model), nil
+		}
 		if cfg.PlanReminder != "" && cfg.PlanReminderAfter > 0 && !planSeen && !planReminded {
 			// Searches and page reads the provider ran itself are work too.
 			planWorkCalls += len(resp.WebSearches) + len(resp.WebFetches)
@@ -2470,7 +2533,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 		}
 
 		// Post-call context compaction — use actual API-reported token count
-		if !repairRequest && !finalRepairFinalRequest && resp.Usage.InputTokens > int64(float64(state.Tracker.ContextWindow())*compactionThreshold(cfg.Model, cfg.ReasoningEffort, state.Tracker.ContextWindow())) && len(messages) > 4 {
+		if loopCtx.Err() == nil && !repairRequest && !finalRepairFinalRequest && resp.Usage.InputTokens > int64(float64(state.Tracker.ContextWindow())*compactionThreshold(cfg.Model, cfg.ReasoningEffort, state.Tracker.ContextWindow())) && len(messages) > 4 {
 			ctx.Log("[Agent] Post-call compaction triggered: %d tokens > %.0f%% of %d window", resp.Usage.InputTokens, compactionThreshold(cfg.Model, cfg.ReasoningEffort, state.Tracker.ContextWindow())*100, state.Tracker.ContextWindow())
 			originalTokens := int(resp.Usage.InputTokens)
 			cfg.Hooks.callPreCompact(len(messages), originalTokens)
@@ -2486,7 +2549,9 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				// Reset InitialMsgCount so NewMessages() tracks only post-compaction additions
 				state = state.WithCompactedMessages(messages)
 
-				compactedTokens := EstimateContextUsage(systemPrompt, messages, allTools)
+				afterCompact := EstimateContextBreakdownReplay(systemPrompt, messages, allTools, !reasoningReplayDisabled)
+				cfg.reportContext(afterCompact)
+				compactedTokens := afterCompact.Total()
 				cfg.Hooks.callPostCompact(originalCount, len(messages), originalTokens, compactedTokens)
 				if cfg.OnCompact != nil {
 					cfg.OnCompact(originalTokens, compactedTokens)
@@ -2607,6 +2672,9 @@ func compactTranscript(ctx context.Context, cfg *AgentConfig, system string, too
 			}
 		}
 	}
+	if err := ctx.Err(); err != nil {
+		return out, err
+	}
 	flat, err := compactFlattened(ctx, cfg.Provider, cfg.Model, cfg.ReasoningEffort, messages)
 	out.Calls = append(out.Calls, flat.Calls...)
 	out.Summary = flat.Summary
@@ -2628,7 +2696,12 @@ func compactFlattened(ctx context.Context, p provider.Provider, model, reasoning
 	if err != nil {
 		return compaction{}, err
 	}
-	return compaction{Summary: resp.Content, Calls: []provider.Usage{resp.Usage}}, nil
+	out := compaction{Calls: []provider.Usage{resp.Usage}}
+	if resp.HasToolCalls() || strings.TrimSpace(resp.Content) == "" {
+		return out, errors.New("summarizer returned no usable text summary")
+	}
+	out.Summary = resp.Content
+	return out, nil
 }
 
 func hasReasoningItems(messages []provider.Message) bool {
@@ -2641,11 +2714,8 @@ func hasReasoningItems(messages []provider.Message) bool {
 }
 
 func compactMessages(ctx context.Context, p provider.Provider, model, reasoningEffort string, messages []provider.Message) (string, error) {
-	resp, err := summarizeFlattened(ctx, p, model, reasoningEffort, messages)
-	if err != nil {
-		return "", err
-	}
-	return resp.Content, nil
+	out, err := compactFlattened(ctx, p, model, reasoningEffort, messages)
+	return out.Summary, err
 }
 
 func summarizeFlattened(ctx context.Context, p provider.Provider, model, reasoningEffort string, messages []provider.Message) (*provider.ChatResponse, error) {

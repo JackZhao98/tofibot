@@ -96,6 +96,7 @@
     "tool_rejected": "Refused before running; nothing changed",
     "restart_interrupted": "Was running at interruption; safe to repeat",
     "restart_interrupted_effect": "Was running at interruption; effect unverified",
+    "batch_skipped_input": "Skipped after a new message arrived",
     "batch_skipped_restart": "Skipped after service restart",
     "tool_error": "Tool returned an error",
     "tool_error_limit": "Tool kept returning errors"
@@ -148,6 +149,8 @@
     "records_incomplete": "Execution records are not fully loaded."
   },
   "phase": {
+    "stopping": "Stopping…",
+    "stop_unknown": "The last action’s outcome is unknown. Check it before retrying.",
     "finishing": "Finishing up",
     "needs_approval": "To approve",
     "needs_answer": "To answer",
@@ -630,7 +633,13 @@
     "dialog": {
       "label": "Take over {{site}}",
       "close": "Back to chat",
-      "screen_alt": "Bot computer"
+      "screen_alt": "Bot computer",
+      "done": "I’m done, continue",
+      "page_changed": "The original tab could not be verified. Switch back to it and try again, or choose “Can’t complete”.",
+      "closed": "This request has ended. Return to chat.",
+      "unavailable": "Couldn’t take control. Try again.",
+      "retry": "Try again",
+      "release_failed": "Couldn’t hand control back. Try again."
     },
     "connection": {
       "connect": "Connect",

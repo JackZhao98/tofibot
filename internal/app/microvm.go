@@ -167,14 +167,15 @@ func (s *Server) microVMEnvironmentPrompt(ctx context.Context, botID string, run
 	return fmt.Sprintf("\nBot computer (Linux VM), separate from the service host and Mac; work here is never host/Mac access. cwd=%s/bots/%s, HOME=/workspace/home; /workspace/shared, files, tools, Chrome profile and display are shared. Browser: %s. %s Attached files are on this Bot computer at the listed paths. %s Stop the desktop only on user intent. Private keys use Secret Input; return public keys only.", root, botID, browser, botComputerMeans(), computerBrowserEssentialsFor(s.browserEnginePlaywright() && s.browserBotFirst(r))+computerDesktopEssentialsFor(s.desktopEngineA11y())) + idle
 }
 
-// botComputerToolbox is what deploy/microvm/Dockerfile installs (the E2B image
-// is built from it). Each name is held to its packages there by
-// TestBotComputerToolboxIsInstalled, so the prompt cannot claim a program the
-// image lacks. The browser is not listed: info.Browser names it per image.
-var botComputerToolbox = []struct {
+// TestBotComputerToolboxIsInstalled checks both lists against the packages
+// in deploy/microvm/Dockerfile, the shared base for VMs and E2B templates.
+type computerProgram struct {
 	Name     string
 	Packages []string
-}{
+}
+
+// The browser is not listed here. info.Browser names it per image.
+var botComputerToolbox = []computerProgram{
 	{"Python 3 (pandas, matplotlib, Pillow, openpyxl, python-docx, python-pptx, reportlab, pypdf)", []string{"python3-venv", "python3-pandas", "python3-matplotlib", "python3-pil", "python3-openpyxl", "python3-docx", "python-pptx==", "python3-reportlab", "python3-pypdf"}},
 	{"Node.js 22 with npm", []string{"node:22"}},
 	{"ffmpeg", []string{"ffmpeg"}},
@@ -188,6 +189,25 @@ var botComputerToolbox = []struct {
 	{"wget", []string{"wget"}},
 }
 
+// Older VMs and custom E2B templates may lack these additions. Ask for a local
+// check when needed, without waking a computer to populate a system prompt.
+var imageDependentPrograms = []computerProgram{
+	{"jq", []string{"jq"}},
+	{"sqlite3", []string{"sqlite3"}},
+	{"zip", []string{"zip"}},
+	{"rsvg-convert", []string{"librsvg2-bin"}},
+	{"img2pdf", []string{"img2pdf"}},
+	{"Python requests, bs4, yaml, tabulate, xlrd", []string{"python3-requests", "python3-bs4", "python3-soupsieve", "python3-yaml", "python3-tabulate", "python3-xlrd"}},
+}
+
+func programNames(programs []computerProgram) string {
+	names := make([]string, len(programs))
+	for i, item := range programs {
+		names[i] = item.Name
+	}
+	return strings.Join(names, ", ")
+}
+
 // botComputerFontPackages back the fonts sentence of botComputerMeans.
 var botComputerFontPackages = []string{"fonts-liberation", "fonts-noto-cjk"}
 
@@ -196,11 +216,7 @@ var botComputerFontPackages = []string{"fonts-liberation", "fonts-noto-cjk"}
 // route for work no tool or Skill is made for. It is fixed text, so the system
 // prompt stays cache-stable.
 func botComputerMeans() string {
-	names := make([]string, len(botComputerToolbox))
-	for i, item := range botComputerToolbox {
-		names[i] = item.Name
-	}
-	return "Installed: " + strings.Join(names, ", ") + "; fonts for Latin and CJK scripts. The network is open. System directories are read-only (no sudo): install in user space, Python packages in a venv (skill: install-software), and fetch fonts or OCR data for other languages into user directories. Work that no tool or Skill is made for is done by writing and running programs here. What the person asks to see or to have reaches them as the thing itself, through send_message attachments: a file you made or downloaded into your own directory (path), a web address (url), or a screen capture by its capture_id."
+	return "Installed: " + programNames(botComputerToolbox) + ", Latin/CJK fonts. Check locally before using " + programNames(imageDependentPrograms) + ". Open network. Read-only system, no sudo. Install in user space (skill: install-software), Python packages in a venv, fonts and OCR data in user directories. Write and run programs for work no tool or Skill covers. Deliver requested items through send_message attachments: files in your own directory (path), web addresses (url), or screen captures (capture_id)."
 }
 
 // computerBrowserEssentials is the always-present browser recipe; computer_help
@@ -283,6 +299,12 @@ func (s *Server) microVMAction(ctx context.Context, r Run, name string, args jso
 
 	if actionNeedsObservation(name) && !s.desktopObservedFor(r) {
 		return "", tooloutcome.New(tooloutcome.Validation, tooloutcome.NeedsObservation, "not_executed", "needs_observation: the shared desktop changed since the last view. Call desktop.capture or browser.snapshot, then repeat this action. Nothing was changed.", "repair_arguments").Err()
+	}
+	if strings.HasPrefix(name, "browser.") {
+		// Even a failed navigation may change the focused page.
+		s.computerOwnerMu.Lock()
+		s.desktopPreviewRun = ""
+		s.computerOwnerMu.Unlock()
 	}
 	result, err := s.microVMActionOnLease(ctx, r, name, args)
 	if err == nil {
@@ -409,6 +431,9 @@ func (s *Server) claimComputerOwner(botID, runID string) bool {
 
 	if s.computerOwners == nil {
 		s.computerOwners = map[string]string{}
+	}
+	if s.computerOwners[botID] != runID {
+		s.desktopPreviewRun = ""
 	}
 	s.computerOwners[botID] = runID
 	s.desktopChangedLocked()

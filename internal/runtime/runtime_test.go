@@ -266,6 +266,56 @@ func TestRunUsesOnlyRequestToolsAndRunsThroughContext(t *testing.T) {
 	}
 }
 
+func TestSteerSettlesQueuedToolsBeforeReplanning(t *testing.T) {
+	paths.SetTofiHome(t.TempDir())
+	p := &batchedReportingProvider{}
+	e := &engine{provider: p, model: "test-model"}
+	wake := make(chan struct{}, 1)
+	executed, reads := 0, 0
+	pending := false
+	events := map[string][]string{}
+	result, err := e.Run(context.Background(), Request{
+		RunID: "steer-batch", BotID: "bot", Messages: []Message{{Role: "user", Content: "task"}},
+		Steer: wake, SteerPending: func() bool { return pending },
+		DrainInbox: func(int) (string, bool, error) {
+			if !pending {
+				return "", false, nil
+			}
+			pending = false
+			reads++
+			return "Change direction.", true, nil
+		},
+		Tools: []Tool{{Name: "tick", Parameters: map[string]any{"type": "object"}, Execute: func(ctx context.Context, _ json.RawMessage) (string, error) {
+			executed++
+			if executed == 1 {
+				pending = true
+				wake <- struct{}{}
+			}
+			return "ok", ctx.Err()
+		}}},
+		OnAssistantTurn: func(int, string) error { return nil },
+		OnToolEvent: func(ev ToolEvent) error {
+			events[ev.CallID] = append(events[ev.CallID], ev.Status)
+			if ev.Status == "failed" && (ev.Outcome == nil || ev.Outcome.Code != "batch_skipped" || ev.Outcome.Certainty != "not_executed") {
+				t.Fatalf("missing skipped receipt: %+v", ev)
+			}
+			return nil
+		},
+	})
+	if err != nil || result.Content != "Done." || executed != 2 || reads != 1 || len(events) != 18 {
+		t.Fatalf("err=%v executed=%d reads=%d events=%v", err, executed, reads, events)
+	}
+	for id, statuses := range events {
+		want := "queued,failed"
+		if id == "batch-0" || id == "after-report" {
+			want = "queued,running,completed"
+		}
+		if strings.Join(statuses, ",") != want {
+			t.Fatalf("call %s: %v, want %s", id, statuses, want)
+		}
+	}
+}
+
 func TestRunStopsAtBeforeModelBoundary(t *testing.T) {
 	paths.SetTofiHome(t.TempDir())
 	p := &scriptedProvider{}

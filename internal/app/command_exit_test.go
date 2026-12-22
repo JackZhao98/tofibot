@@ -17,11 +17,12 @@ import (
 // scriptedGuest answers terminal.list and terminal.read from a table the test
 // edits between polls, and records every action it was sent.
 type scriptedGuest struct {
-	mu        sync.Mutex
-	terminals []map[string]any
-	output    map[string][]byte
-	actions   []computer.Action
-	opened    string
+	mu          sync.Mutex
+	terminals   []map[string]any
+	output      map[string][]byte
+	actions     []computer.Action
+	opened      string
+	openSummary map[string]any
 }
 
 func (g *scriptedGuest) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -50,6 +51,9 @@ func (g *scriptedGuest) RoundTrip(r *http.Request) (*http.Response, error) {
 		from := min(int(in.Cursor), len(data))
 		return reply(map[string]any{"data_base64": base64.StdEncoding.EncodeToString(data[from:]), "next_cursor": len(data)})
 	case "terminal.open":
+		if g.openSummary != nil {
+			return reply(g.openSummary)
+		}
 		return reply(map[string]any{"id": g.opened, "terminal_id": g.opened})
 	}
 	return reply(map[string]any{})
@@ -378,6 +382,9 @@ func TestNotifyOnExitRegistersTheWaitAfterTheTerminalOpens(t *testing.T) {
 	if json.Unmarshal([]byte(out), &res) != nil || !res.Notify.Registered || res.Notify.Mode != waitModeAny {
 		t.Fatalf("result %q", out)
 	}
+	if g.calls("terminal.list") != 1 {
+		t.Fatal("the older guest returned only an id; its terminal must be looked up")
+	}
 	if f.count(`SELECT COUNT(*) FROM waits WHERE kind='command_exit' AND target='term-9' AND status='pending'`) != 1 || f.count(`SELECT COUNT(*) FROM waits WHERE kind='timer' AND status='pending'`) != 1 {
 		t.Fatal("the wait and its timer are not both open")
 	}
@@ -391,6 +398,51 @@ func TestNotifyOnExitRegistersTheWaitAfterTheTerminalOpens(t *testing.T) {
 	g.mu.Unlock()
 	if _, err := call(t, f.srv.terminalTool(r), map[string]any{"action": "read", "terminal_id": "term-9", "notify_on_exit": true}); err == nil {
 		t.Fatal("notify_on_exit accepted on read")
+	}
+}
+
+func TestNotifyOnExitYieldsToSteeringAndDeliversOnce(t *testing.T) {
+	f := newTaskFix(t)
+	g := f.withGuest()
+	r := f.running(f.g.ID, f.a)
+	g.openSummary = map[string]any{"id": "term-9", "terminal_id": "term-9", "bot_id": r.BotID, "run_id": r.ID, "command": "sleep 900", "exited": false, "closed": false}
+	out, err := call(t, f.srv.terminalTool(r), map[string]any{"action": "open", "command": "sleep 900", "notify_on_exit": true})
+	if err != nil || !strings.Contains(out, `"registered":true`) || g.calls("terminal.list") != 0 {
+		t.Fatalf("expected the open summary to register the wait directly: %q %v", out, err)
+	}
+	_, runs, queued := sendWhileWorking(t, f.srv, f.g, r, "Handle a different request first.", "steer-terminal")
+	if len(runs) != 0 || len(queued) != 1 || queued[0].RunID != r.ID {
+		t.Fatalf("steered runs=%+v queued=%+v", runs, queued)
+	}
+	rows, err := f.s.drainInboxForRun(r, maxInjectionsPerRun)
+	if err != nil || len(rows) != 1 || rows[0].Kind != inboxUserMessage || !f.s.runHasPendingWait(r.ID) {
+		t.Fatalf("the person should be heard while the command runs: %+v %v", rows, err)
+	}
+	g.set("term-9", map[string]any{"exited": true, "exit_code": 0}, "synthetic completion")
+	f.poll()
+	f.poll()
+	rows, err = f.s.drainInboxForRun(r, maxInjectionsPerRun)
+	if err != nil || len(rows) != 1 || rows[0].Kind != inboxWaitResult || !strings.Contains(rows[0].Body, "synthetic completion") {
+		t.Fatalf("the busy run should receive the result once: %+v %v", rows, err)
+	}
+	if len(f.resultBodies()) != 1 || f.count(`SELECT COUNT(*) FROM runs WHERE bot_id=?`, r.BotID) != 1 ||
+		g.calls("terminal.open") != 1 || g.calls("terminal.cancel_run") != 0 || g.calls("terminal.close") != 0 {
+		t.Fatal("steering cancelled or replayed the command, or started a competing wake")
+	}
+}
+
+func TestNotifyOnExitLateOpenAfterStopCannotRecreateWait(t *testing.T) {
+	f := newTaskFix(t)
+	g := f.withGuest()
+	r := f.running(f.g.ID, f.a)
+	if err := f.s.CancelRunTree(r.ID); err != nil {
+		t.Fatal(err)
+	}
+	result, _ := json.Marshal(map[string]any{"id": "term-9", "terminal_id": "term-9", "bot_id": r.BotID, "run_id": r.ID, "command": "sleep 900"})
+	out := f.srv.attachCommandWait(t.Context(), r, "open", nil, string(result))
+	if !strings.Contains(out, `"registered":false`) || !strings.Contains(out, `"terminal_id":"term-9"`) ||
+		g.calls("terminal.list") != 0 || f.count(`SELECT COUNT(*) FROM waits WHERE run_id=?`, r.ID) != 0 {
+		t.Fatalf("late open should preserve the action result without creating a wake: %q", out)
 	}
 }
 

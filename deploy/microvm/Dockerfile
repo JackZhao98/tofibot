@@ -65,6 +65,8 @@ RUN apt-get update && apt-get install -y --no-install-recommends python3-gi gir1
 RUN apt-get update && apt-get install -y --no-install-recommends \
     libreoffice-core libreoffice-writer libreoffice-calc libreoffice-impress \
     tesseract-ocr poppler-utils pandoc fontconfig \
+    jq sqlite3 zip librsvg2-bin img2pdf \
+    python3-requests python3-bs4 python3-soupsieve python3-yaml python3-tabulate python3-xlrd \
     python3-openpyxl python3-docx python3-matplotlib python3-pandas python3-reportlab python3-pypdf python3-pil \
     python3-lxml python3-xlsxwriter python3-typing-extensions \
     && rm -rf /var/lib/apt/lists/* \
@@ -73,6 +75,11 @@ RUN apt-get update && apt-get install -y --no-install-recommends \
     && rm -rf /tmp/pptx-venv \
     && printf '<?xml version="1.0"?>\n<!DOCTYPE fontconfig SYSTEM "fonts.dtd">\n<fontconfig>\n  <dir>~/.local/share/fonts</dir>\n</fontconfig>\n' > /etc/fonts/local.conf \
     && dpkg-query -W > /etc/tofi-image-packages
+# Both the VM rootfs and the E2B template use this layer. Check the distro
+# packages from the guest account, without user-installed tools or network.
+RUN setpriv --reuid=1000 --regid=1000 --clear-groups env HOME=/tmp \
+    sh -ec 'for tool in jq sqlite3 zip rsvg-convert img2pdf; do command -v "$tool"; done; \
+            python3 -IB -c "import requests, bs4, soupsieve, yaml, tabulate, xlrd"'
 COPY tofi-guest /usr/local/bin/tofi-guest
 COPY init.sh /sbin/tofi-init
 COPY assets/tofi-wallpaper.png /usr/share/backgrounds/tofi.png

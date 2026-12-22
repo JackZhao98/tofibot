@@ -96,6 +96,7 @@
     "tool_rejected": "実行前に拒否され、変更はありません",
     "restart_interrupted": "中断時に実行中でした。再実行しても安全です",
     "restart_interrupted_effect": "中断時に実行中でした。結果は未確認です",
+    "batch_skipped_input": "新しいメッセージを受信したためスキップ",
     "batch_skipped_restart": "サービスの再起動後にスキップ",
     "tool_error": "ツールがエラーを返しました",
     "tool_error_limit": "ツールがエラーを繰り返しました"
@@ -148,6 +149,8 @@
     "records_incomplete": "実行記録がすべて読み込まれていません。"
   },
   "phase": {
+    "stopping": "停止しています…",
+    "stop_unknown": "最後の操作の結果が不明です。再試行する前に確認してください。",
     "finishing": "仕上げ中",
     "needs_approval": "承認待ち",
     "needs_answer": "回答待ち",
@@ -624,7 +627,13 @@
     "dialog": {
       "label": "{{site}} を引き継ぐ",
       "close": "チャットに戻る",
-      "screen_alt": "Bot コンピューター"
+      "screen_alt": "Bot コンピューター",
+      "done": "完了しました。続けてください",
+      "page_changed": "元のタブを確認できません。元のタブに戻って再試行するか、引き継ぎを辞退してください。",
+      "closed": "この依頼は終了しました。チャットに戻ってください。",
+      "unavailable": "操作を引き継げませんでした。もう一度お試しください。",
+      "retry": "再試行",
+      "release_failed": "操作を返せませんでした。もう一度お試しください。"
     },
     "connection": {
       "connect": "接続",

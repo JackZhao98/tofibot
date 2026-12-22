@@ -90,6 +90,11 @@ func (s *Server) delegateParts(c Conversation, r Run, in []delegatePartInput) (s
 		parts = append(parts, delegatePart{Bot: p.BotID, Brief: p.Task, Title: p.Title, Checklist: p.Checklist, Deps: p.DependsOn, Attachments: attachments, Contract: contract})
 		recipients = append(recipients, p.BotID)
 	}
+	// A child may need the same desktop immediately. Release the parent's
+	// lease before publishing the fan-out, as the flat delegate path does.
+	if err := s.yieldComputerOwner(r); err != nil {
+		return "", fmt.Errorf("release desktop for parallel tasks: %w", err)
+	}
 	receipts, err := s.store.AddTasks(c.ID, r.BotID, r.ID, parts, s.store.sameGroupRecipients(c.ID, recipients))
 	if err != nil {
 		return "", err

@@ -77,7 +77,7 @@ func parseCommandResult(ref string) (commandResult, bool) {
 	return r, true
 }
 
-// guestTerminal is one row of the guest's terminal.list.
+// guestTerminal is the summary returned by terminal.open and terminal.list.
 type guestTerminal struct {
 	ID            string `json:"id"`
 	Command       string `json:"command"`
@@ -194,23 +194,22 @@ type commandExitRequest struct {
 	Seconds                 int
 }
 
-// registerCommandExit registers the wait on a terminal's command, the paired
-// timer, and the cached state, in one short transaction. The guest is asked
-// first, outside any transaction.
+// Explicit waits and writes need a fresh summary scoped to this Bot.
 func (s *Server) registerCommandExit(ctx context.Context, req commandExitRequest) (map[string]any, error) {
 	terminals, err := s.guestTerminals(ctx, req.Run.BotID)
 	if err != nil {
 		return nil, waitRefusal("terminal_unavailable", "The terminals of the Bot computer cannot be read now. Try again shortly.")
 	}
-	var term *guestTerminal
-	for i := range terminals {
-		if terminals[i].ID == req.TerminalID {
-			term = &terminals[i]
+	for _, term := range terminals {
+		if term.ID == req.TerminalID {
+			return s.registerTerminalWait(req, term)
 		}
 	}
-	if term == nil {
-		return nil, waitRefusal("terminal_not_found", "No terminal of yours has that id. Open a terminal first.")
-	}
+	return nil, waitRefusal("terminal_not_found", "No terminal of yours has that id. Open a terminal first.")
+}
+
+// Register the command, its paired timer and cached state together.
+func (s *Server) registerTerminalWait(req commandExitRequest, term guestTerminal) (map[string]any, error) {
 	if term.Exited || term.Closed {
 		if term.Exited {
 			return nil, waitRefusal("command_already_ended", fmt.Sprintf("The process in that terminal has ended with exit code %d. Read its output instead of waiting.", term.ExitCode))
@@ -231,6 +230,15 @@ func (s *Server) registerCommandExit(ctx context.Context, req commandExitRequest
 		return nil, err
 	}
 	defer tx.Rollback()
+	// Stop may have cancelled all waits while the guest was answering.
+	// A late success must not recreate a wake for the stopped run.
+	var active bool
+	if err = tx.QueryRow(`SELECT EXISTS(SELECT 1 FROM runs WHERE id=? AND bot_id=? AND conversation_id=? AND status='running')`, req.Run.ID, req.Run.BotID, req.ConversationID).Scan(&active); err != nil {
+		return nil, err
+	}
+	if !active {
+		return nil, waitRefusal("run_inactive", "The run has ended. No command wait was registered.")
+	}
 	// One watch per terminal: a second registration returns the first.
 	var existing string
 	err = tx.QueryRow(`SELECT id FROM waits WHERE bot_id=? AND kind=? AND target=? AND status='pending' ORDER BY created_at LIMIT 1`, req.Run.BotID, waitCommandExit, req.TerminalID).Scan(&existing)

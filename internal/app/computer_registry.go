@@ -29,6 +29,7 @@ import (
 	"time"
 
 	"github.com/JackZhao98/tofibot/internal/computer"
+	"github.com/JackZhao98/tofibot/internal/runtime"
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
@@ -165,7 +166,17 @@ type computerWaiter struct {
 // computer goes away. This is "one lock per computer".
 func (c *computerSlot) acquire(ctx context.Context, botID, runID string) (func(), error) {
 	var w *computerWaiter
-	granted := func() (func(), error) { return func() { c.release(botID, runID) }, nil }
+	var steer <-chan struct{}
+	granted := func() (func(), error) {
+		// If both signals were ready, hand this grant straight to the next Bot.
+		select {
+		case <-steer:
+			c.release(botID, runID)
+			return nil, runtime.ToolWaitYielded()
+		default:
+			return func() { c.release(botID, runID) }, nil
+		}
+	}
 	for {
 		c.mu.Lock()
 		if c.state != slotAttached {
@@ -202,17 +213,13 @@ func (c *computerSlot) acquire(ctx context.Context, botID, runID string) (func()
 		}
 		slotDone := c.ctx.Done()
 		c.mu.Unlock()
+		var waitErr error
+		steer = runtime.ToolWaitSignal(ctx)
 		select {
 		case <-ctx.Done():
-			c.mu.Lock()
-			if w.granted { // the lock arrived as the wait ended: pass it on
-				c.mu.Unlock()
-				c.release(botID, runID)
-			} else {
-				c.dequeueLocked(w)
-				c.mu.Unlock()
-			}
-			return nil, tooloutcome.New(tooloutcome.Transient, codeComputerBusy, "not_executed", "Another Bot is using this computer. Try again later or continue without it.", "retry").Err()
+			waitErr = tooloutcome.New(tooloutcome.Transient, codeComputerBusy, "not_executed", "Another Bot is using this computer. Try again later or continue without it.", "retry").Err()
+		case <-steer:
+			waitErr = runtime.ToolWaitYielded()
 		case <-w.ch:
 			c.mu.Lock()
 			if !w.granted { // the queue was cleared (detach or loss): look at the state again
@@ -224,6 +231,17 @@ func (c *computerSlot) acquire(ctx context.Context, botID, runID string) (func()
 			c.dequeueLocked(w)
 			w = nil
 			c.mu.Unlock()
+		}
+		if waitErr != nil {
+			c.mu.Lock()
+			if w.granted { // the lock arrived as the wait ended: pass it on
+				c.mu.Unlock()
+				c.release(botID, runID)
+			} else {
+				c.dequeueLocked(w)
+				c.mu.Unlock()
+			}
+			return nil, waitErr
 		}
 	}
 }
@@ -485,6 +503,9 @@ func (s *Server) computerActionOn(ctx context.Context, r Run, id, name string, a
 		}
 	}
 	defer releaseLock() // a lease per call: the next Bot in line gets the computer when this call ends
+	if isLocalAssistant(name) && s.store.steerPending(r.ID) {
+		return "", runtime.ToolWaitYielded()
+	}
 	callCtx, done, err := slot.begin(ctx, false)
 	if err != nil {
 		settle(err)
@@ -1002,6 +1023,9 @@ var personalInspectTimeout = 2 * time.Second
 // the real target.
 func (s *Server) guardPersonalAction(ctx context.Context, r Run, slot *computerSlot, name string, args []byte) (func(error), error) {
 	action := personalActionName(name)
+	if isLocalAssistant(action) {
+		return s.guardLocalAssistant(ctx, r, slot.id, action, args)
+	}
 	type point struct {
 		X *float64 `json:"x"`
 		Y *float64 `json:"y"`

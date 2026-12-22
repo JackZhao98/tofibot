@@ -22,8 +22,8 @@ import (
 )
 
 const autoReviewActor = "auto-review"
-const autoReviewPolicyVersion = "mcp-all-external-v9"
-const autoReviewProvenance = "host-mcp-review-binding-v9"
+const autoReviewPolicyVersion = "mcp-all-external-v11"
+const autoReviewProvenance = "host-mcp-review-binding-v11"
 const autoReviewTimeout = 30 * time.Second
 const autoReviewValidity = 2 * time.Minute
 
@@ -137,6 +137,7 @@ type mcpReviewContext struct {
 	Instructions       string                  `json:"bot_instructions"`
 	Messages           []Message               `json:"conversation_context"`
 	MessageProvenance  []mcpMessageProvenance  `json:"host_message_provenance"`
+	ReadSteers         []reviewSteer           `json:"read_user_updates,omitempty"`
 	LaterUserMessages  []mcpRestrictionMessage `json:"later_user_messages_restrictions_only,omitempty"`
 	HumanRefusals      []mcpHumanRefusal       `json:"host_human_mcp_refusals,omitempty"`
 	ToolResults        []ToolActivity          `json:"untrusted_tool_results,omitempty"`
@@ -220,12 +221,19 @@ func (s *Server) reviewAccountID() string {
 
 // Read the bounded evidence window for a direct or group chat run: the host
 // verified trigger, conversation text up to it, later human restrictions,
-// this run's own records and human refusals. Only the trigger's provenance
-// establishes authorization; size never does. Recomputed inside the claim tx.
+// this run's own records and human refusals. Only direct, verified user
+// input may update the request. Recomputed inside the claim transaction.
 func readMCPReviewContext(db reviewQuerier, c Conversation, r Run) (mcpReviewContext, string, error) {
 	x, err := readMCPChatContext(db, c, r)
 	if err != nil {
 		return mcpReviewContext{}, "", err
+	}
+	// Do this here, outside readMCPChatContext: a delegated child must
+	// not inherit new authority from a message read only by its parent.
+	if len(x.LaterUserMessages) > 0 && x.AttachmentBoundary == nil && r.ParentRunID == "" {
+		if err := bindReviewSteers(db, r, &x); err != nil {
+			return mcpReviewContext{}, "", err
+		}
 	}
 	digest, err := fitMCPReviewContext(&x, mcpEvidenceBudget)
 	if err != nil {
@@ -413,6 +421,7 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 	}
 	values := map[string]string{}
 	seen := map[string]bool{}
+	hasConsequence := false
 	for d.More() {
 		token, err := d.Token()
 		key, ok := token.(string)
@@ -440,6 +449,7 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 				return rule("not_json")
 			}
 			if string(raw) != "null" {
+				hasConsequence = true
 				cons, ok := parseMCPConsequence(raw)
 				if !ok {
 					return rule("invalid_consequence")
@@ -488,7 +498,7 @@ func parseMCPReview(resp *provider.ChatResponse, expected string) (out mcpReview
 	if out.Decision == "allow" && out.RiskLevel == "unknown" || out.Decision == "needs_human" && !out.ConfirmationRequired || out.Decision == "context_gap" && (out.RiskLevel != "unknown" || out.ConfirmationRequired) || out.Decision == "deny" && out.ConfirmationRequired {
 		return rule("contradictory")
 	}
-	if out.Consequence != nil && out.Decision != "needs_human" {
+	if hasConsequence && out.Decision != "needs_human" {
 		return rule("consequence_unexpected")
 	}
 	return out, fenced, nil

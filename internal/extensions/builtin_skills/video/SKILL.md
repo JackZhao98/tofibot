@@ -27,7 +27,7 @@ kind: read
 
 ## Looking
 
-- Build a contact sheet and view it before describing the video: `ffmpeg -i in.mp4 -vf 'fps=1/2,scale=320:-1,drawtext=text=%{pts\:hms}:x=4:y=4:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=4x3' -frames:v 1 sheet.png` draws each frame's time on it. Cut a long video into several sheets of twelve frames.
+- Build a contact sheet and view it before describing the video: `ffmpeg -i in.mp4 -vf 'fps=1/2,scale=320:-1,drawtext=text=%{pts\\:hms}:x=4:y=4:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=4x3' -frames:v 1 sheet.png` draws each frame's time on it. Cut a long video into several sheets of twelve frames.
 - A picture reaches you only when you view it; the computer_files tool's files.view action returns a PNG or JPEG as an image, while a path or a listing shows nothing.
 - Small text is unreadable on a sheet. View the single frame at full size, or read it with `tesseract frame.png -`, and compare the output with what you see.
 - Compare neighbouring frames to describe what moves, appears or changes between them.

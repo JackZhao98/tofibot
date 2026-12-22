@@ -91,10 +91,15 @@ func environmentFeatures(row ComputerRow, online bool, hub *browserHub) []enviro
 		return false
 	}
 	out := []environmentFeature{}
-	for _, key := range []string{"browser", "desktop", "files", "shell"} {
+	for _, key := range []string{"browser", "desktop", "files", "shell", "codex", "claude"} {
+		if (key == "codex" || key == "claude") && (row.Kind != computer.RowKindPersonal || !has("assistant."+key)) {
+			continue
+		}
 		advertised := row.Kind != computer.RowKindPersonal
 		if row.Kind == computer.RowKindPersonal {
 			switch key {
+			case "codex", "claude":
+				advertised = true
 			case "browser":
 				advertised = has("browser.open")
 			case "desktop":
@@ -434,7 +439,17 @@ func (s *Server) environmentsRunContext(r Run) string {
 			label += " (id=" + c.ID + ")"
 		}
 		fmt.Fprintf(&b, "%d. %s: %s.", i+1, label, state)
+		if c.Online && c.Kind == computer.RowKindPersonal {
+			for _, capability := range c.Capabilities {
+				if isLocalAssistant(capability) {
+					fmt.Fprintf(&b, " Local CLI via computer_action: %s (prompt only; ask permission before use).", capability)
+				}
+			}
+		}
 		for _, f := range c.Features {
+			if f.Key == "codex" || f.Key == "claude" {
+				continue
+			}
 			name := map[string]string{"browser": "Browser", "desktop": "Desktop", "files": "Files", "shell": "Shell"}[f.Key]
 			if c.Kind == computer.RowKindPersonal {
 				name = map[string]string{"browser": "Built-in browser", "desktop": "Desktop control", "files": "Files", "shell": "Commands"}[f.Key]

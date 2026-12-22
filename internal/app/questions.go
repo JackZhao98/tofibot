@@ -200,6 +200,9 @@ type askQuestionInput struct {
 	// Target is the connection card's MCP server name; never read from model
 	// arguments of the generic question tools.
 	Target string `json:"-"`
+	// Stored in handover_target for takeovers only. Never put this internal
+	// binding on a Question or QuestionCard.
+	takeoverBinding string
 }
 
 // migrateQuestions is called from Store.migrate. Keeping the DDL here keeps
@@ -570,7 +573,11 @@ func (s *Store) CreateQuestionWith(conv string, run Run, in askQuestionInput, al
 		return Question{}, err
 	}
 	defer tx.Rollback()
-	if _, err = tx.Exec(`INSERT INTO questions(id,run_id,conversation_id,bot_id,type,prompt,options_json,min_selections,max_selections,status,created_at,expires_at,updated_at,fields_json,source_url,allow_other,approval_json,private_input,handover_target) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.ID, q.RunID, q.ConversationID, q.BotID, q.Type, q.Prompt, string(opts), q.MinSelections, q.MaxSelections, q.Status, q.CreatedAt, nullString(q.ExpiresAt), q.UpdatedAt, string(fields), q.SourceURL, q.AllowOther, approval, q.PrivateInput, q.Target); err != nil {
+	target := q.Target
+	if q.Type == questionTakeover {
+		target = in.takeoverBinding
+	}
+	if _, err = tx.Exec(`INSERT INTO questions(id,run_id,conversation_id,bot_id,type,prompt,options_json,min_selections,max_selections,status,created_at,expires_at,updated_at,fields_json,source_url,allow_other,approval_json,private_input,handover_target) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, q.ID, q.RunID, q.ConversationID, q.BotID, q.Type, q.Prompt, string(opts), q.MinSelections, q.MaxSelections, q.Status, q.CreatedAt, nullString(q.ExpiresAt), q.UpdatedAt, string(fields), q.SourceURL, q.AllowOther, approval, q.PrivateInput, target); err != nil {
 		return q, err
 	}
 	if also != nil {
@@ -598,7 +605,10 @@ func scanQuestion(row interface{ Scan(...any) error }) (Question, error) {
 	if err != nil {
 		return q, err
 	}
-	q.ExpiresAt, q.AnsweredBy, q.Target = expires.String, actor.String, target.String
+	q.ExpiresAt, q.AnsweredBy = expires.String, actor.String
+	if q.Type == questionConnection {
+		q.Target = target.String
+	}
 	if err = json.Unmarshal([]byte(opts.String), &q.Options); err != nil {
 		return q, err
 	}

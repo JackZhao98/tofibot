@@ -1,4 +1,28 @@
 {
+  "assistant": {
+    "pair": "配对本地 CLI 助手",
+    "run": "在 macOS 或 Linux 终端进入 TOFI 仓库根目录，运行以下命令。",
+    "server": "将 SERVER_URL 换成 TOFI 服务器地址。请使用 HTTPS，仅本机地址可用 HTTP。",
+    "code": "按终端提示输入下方一次性配对码。配对码 5 分钟内有效，请勿分享。",
+    "access": "请先安装并登录 Codex 或 Claude Code。助手会在 PATH 中查找这些工具。",
+    "loading": "正在获取配对码…",
+    "failed": "无法获取配对码，请检查连接后重试。",
+    "limit": "配对请求过多，请几分钟后重试。",
+    "expired": "配对码已过期。",
+    "paired": "本地助手已配对。",
+    "offline": "暂时无法确认连接，正在重试…",
+    "refresh": "获取新配对码",
+    "grant": "使用前需在终端授权。问题会发送给 CLI 服务商，可能产生费用。按 Ctrl+C 可停止助手并清除授权。",
+    "disconnect": "断开后 Bot 将无法使用此设备。重新连接需要再次配对。"
+  },
+  "session": {
+    "browser": "浏览器",
+    "desktop": "桌面",
+    "loading": "正在连接网页…",
+    "retry": "暂时无法预览，正在重试…",
+    "fold": "收起",
+    "show": "预览"
+  },
   "desktop": {
     "error": {
       "resource_limit_count_other": "共享桌面资源暂不可用（{{count}} 个活动会话），请稍后重试。",
@@ -773,7 +797,9 @@
       "folders": "文件夹",
       "on": "已开启",
       "off": "未开启",
-      "managed_there": "权限在该 Mac 的 Tofi 中管理。"
+      "managed_there": "权限在该 Mac 的 Tofi 中管理。",
+      "codex": "Codex",
+      "claude": "Claude Code"
     },
     "mac": {
       "no_access": "未授予权限",

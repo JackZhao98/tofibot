@@ -1,5 +1,5 @@
 /* Bot settings cover (BotSettingsPanel.tsx). Layout only: the frame is the kit SettingsShell (flush), the rows, fields and buttons are the kit's.
-   Loads with the lazy chunk `botSettings`. Sections stack in one cell so the outgoing one can fade while the incoming one fades in (--m-quick). */
+   Loads with the lazy chunk `botSettings`. Keep visited forms mounted, but hide the old text immediately as the new section fades in. */
 @layer legacy {
 .cover-body:has(> .bot-settings) { overflow:hidden; }
 .bot-settings { position:relative; height:100%; min-height:0; overflow:hidden; }
@@ -9,9 +9,25 @@
 .bs-sections { display:grid; min-width:0; }
 .bs-section { grid-area:1 / 1; min-width:0; max-width:var(--settings-content,760px); }
 .bs-section[data-state="in"] { animation:bs-fade-in var(--m-quick) var(--ease-out) both; }
-.bs-section[data-state="out"] { animation:bs-fade-out var(--m-quick) var(--ease-out) both; pointer-events:none; }
 @keyframes bs-fade-in { from { opacity:0; } }
-@keyframes bs-fade-out { to { opacity:0; } }
+.bs-document { display:block; margin-top:2px; color:var(--muted); font:11px/1.4 var(--font-mono); }
+.bs-document-link { display:block; padding-block:6px; overflow-wrap:anywhere; }
+.bs-short-label { display:none; }
+.bs-stack > .memory-panel, .bs-stack .memory-card { min-width:0; }
+.bs-stack, .bs-stack .memory-list, .bs-stack .memory-edit, .bs-stack .memory-create, .bs-version, .bs-field { grid-template-columns:minmax(0,1fr); }
+.bs-memory-description { margin:0; color:var(--ink-soft); font:14px/1.55 var(--font-body); }
+.bs-memory-meta { color:var(--muted); font:12px/1.4 var(--font-body); }
+.bs-version { display:grid; gap:8px; justify-items:start; padding:12px 0; border-top:var(--border-1) solid var(--line); }
+.bs-preview { white-space:pre-wrap; overflow-wrap:anywhere; font:14px/1.55 var(--font-body); max-height:200px; overflow:auto; width:100%; }
+@media (max-width:700px) {
+  .bs-long-label { display:none; }
+  .bs-short-label { display:inline; }
+  .bs-document-link { padding-block:2px; }
+  .bs-document { margin-top:1px; }
+}
+@media (max-width:380px) {
+  .bs-nav-item:is([data-tab="identity"],[data-tab="role"],[data-tab="memory"]) > svg { display:none; }
+}
 .bs-stack { display:grid; gap:20px; min-width:0; }
 .bs-avatar { display:grid; flex:none; width:56px; height:56px; }
 .bs-avatar > .avatar { display:grid; width:100%; height:100%; }
@@ -56,6 +72,8 @@
 
 @media (max-width:700px) {
   .bs-scroll { padding:16px 14px 104px; }
+  .bs-section .settings-row-control { flex-wrap:wrap; }
+  .bs-section .settings-row-control .tb-input, .bs-section .settings-row-control .tb-textinput { min-width:0; width:100%; }
 }
 @media (prefers-reduced-motion:reduce) { .bs-section[data-state] { animation:none; } }
 }

@@ -8,7 +8,7 @@ import { bundleModules } from "./lib/bundle.mjs";
 const root = dirname(dirname(fileURLToPath(import.meta.url)));
 const output = await mkdtemp(join(tmpdir(), "tofi-conversation-route-"));
 try {
-  const { readConversationRoute, resolveConversationRoute, conversationPath, readSideParam, withSideParam, SIDE_PARAMS } = await bundleModules(root, ["src/conversationRoute.ts"]);
+  const { readConversationRoute, resolveConversationRoute, conversationPath, conversationAfterBotDeletion, readSideParam, withSideParam, SIDE_PARAMS } = await bundleModules(root, ["src/conversationRoute.ts"]);
   const bot = { id: "bot-one", dm_conversation_id: "dm-one" };
   const dm = { id: "dm-one", kind: "dm", bot_id: bot.id };
   const group = { id: "group-one", kind: "group" };
@@ -31,6 +31,9 @@ try {
   assert.equal(resolveConversationRoute({ kind: "group", id: group.id }, bots, [{ ...group, user_visible: false }]), undefined);
   assert.equal(resolveConversationRoute({ kind: "bot", id: bot.id }, bots, [{ ...dm, bot_id: "other" }]), undefined);
   assert.equal(resolveConversationRoute({ kind: "bot", id: bot.id }, bots, [{ ...dm, archived: true }]).id, dm.id, "archived links remain readable");
+  assert.equal(conversationAfterBotDeletion(dm.id, [group.id], bots, conversations), group, "returns to the most recently viewed accessible conversation");
+  assert.equal(conversationAfterBotDeletion(dm.id, ["archived", "hidden", group.id], bots, [{ id: "archived", kind: "group", archived: true }, { id: "hidden", kind: "group", user_visible: false }, group]), group, "skips archived and inaccessible history");
+  assert.equal(conversationAfterBotDeletion(dm.id, [], bots, conversations), undefined, "without usable history, use the existing home behavior");
   // The sidebar view is the one surface in the address: ?side=tasks|memory|terminal|archive. Anything else is ignored, other parameters survive.
   assert.deepEqual([...SIDE_PARAMS], ["tasks", "memory", "terminal", "archive"]);
   for (const id of SIDE_PARAMS) assert.equal(readSideParam(`?side=${id}`), id);

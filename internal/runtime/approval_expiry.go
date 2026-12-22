@@ -154,13 +154,17 @@ func (e *engine) finishApprovalExpiry(ctx context.Context, req Request, model st
 					executeErr = tooloutcome.CheckBoundary(toolCtx, identity)
 				}
 				if executeErr == nil {
-					ev := ToolEvent{CallID: call.ID, Name: call.Name, Arguments: call.Arguments, Status: "queued"}
+					ev := ToolEvent{CallID: call.ID, Name: call.Name, Arguments: call.Arguments, Status: "queued", Risk: identity.Risk}
 					if req.OnToolEvent != nil {
 						executeErr = req.OnToolEvent(ev)
 						if executeErr == nil {
 							ev.Status = "running"
 							executeErr = req.OnToolEvent(ev)
 						}
+					}
+					if executeErr == nil && req.Hooks != nil && req.Hooks.BeforeTool != nil {
+						ev.Status = "running"
+						executeErr = req.Hooks.beforeTool(toolCtx, ev)
 					}
 					if executeErr == nil {
 						output, executeErr = t.Execute(context.WithValue(tooloutcome.WithExecutionIdentity(toolCtx, identity), toolCallIDContextKey{}, call.ID), json.RawMessage(call.Arguments))
@@ -180,6 +184,10 @@ func (e *engine) finishApprovalExpiry(ctx context.Context, req Request, model st
 						if err = req.OnToolEvent(ev); err != nil {
 							return result, err
 						}
+					}
+					if req.Hooks != nil && req.Hooks.AfterTool != nil {
+						bounded, _ := boundedToolEvent(ev)
+						req.Hooks.afterTool(ctx, bounded)
 					}
 				} else {
 					if o, ok := tooloutcome.FromError(executeErr); ok {

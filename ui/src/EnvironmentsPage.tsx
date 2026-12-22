@@ -5,7 +5,7 @@ import {useEffect, useRef, useState, type ReactNode, type RefObject} from "react
 import {ApiError, request} from "./api";
 import {ComputerAttach} from "./ComputerAttach";
 import {useHasComputer, useHostHasComputer} from "./computerCapability";
-import {ActionConfirm, ConfigureDialog, DeniedBotsDialog, E2BDialog, reasonKey, VmCommandDialog, type ConfirmSpec} from "./EnvironmentDialogs";
+import {ActionConfirm, ConfigureDialog, DeniedBotsDialog, E2BDialog, LocalAssistantPairing, reasonKey, VmCommandDialog, type ConfirmSpec} from "./EnvironmentDialogs";
 import {RemoteControlBlock} from "./RemoteControl";
 import {MacFolders} from "./MacFolders";
 import type {Bot} from "./types";
@@ -65,7 +65,14 @@ function RowMenu({item, name, items, onAction, disabled}: {item: Environment; na
 }
 
 /** The words a row shows for a Mac's features: remote control (desktop), the browser, and folders (files or shell). */
-const capOf: Record<EnvironmentFeature["key"], "remote" | "browser" | "folders"> = {desktop: "remote", browser: "browser", files: "folders", shell: "folders"};
+const capOf = {desktop: "remote", browser: "browser", files: "folders", shell: "folders", codex: "codex", claude: "claude"} as const;
+type DeviceCap = (typeof capOf)[EnvironmentFeature["key"]];
+function deviceCaps(item?: Environment): DeviceCap[] {
+  const helpers = item?.features.filter(feature => feature.key === "codex" || feature.key === "claude").map(feature => capOf[feature.key]) ?? [];
+  const computer = item?.features.some(feature => feature.status !== "off" && feature.key !== "codex" && feature.key !== "claude");
+  return helpers.length && !computer ? helpers : ["remote", "browser", "folders", ...helpers];
+}
+const hasAssistant = (item?: Environment) => item?.features.some(feature => feature.key === "codex" || feature.key === "claude");
 const quietStates: EnvironmentState[] = ["ready", "online"];
 
 /** One row: kind icon, name, a subtitle, a badge only when the state is not the normal one, and the controls `actions` allows. */
@@ -108,7 +115,7 @@ function MacRow({id, name, item, isThis = false, onOpen, fallback}: {id: string;
   const caps = item ? [...new Set(item.features.filter(feature => feature.status === "connected").map(feature => capOf[feature.key]))] : [];
   const lastSeen = item?.state === "offline" && item.last_seen ? formatRelativeTime(item.last_seen) : "";
   const sub = !item ? t("devices.mac.not_connected") : lastSeen ? t("devices.mac.last_seen", {time: lastSeen}) : caps.length ? caps.map(cap => t(`devices.cap.${cap}`)).join(" · ") : t("devices.mac.no_access");
-  const label = <span className="env-name"><TofiIcon name="laptop" size={18} aria-hidden="true"/><span className="env-name-text">{name}</span>{isThis && <Tag className="env-this-tag">{t("devices.mac.this")}</Tag>}</span>;
+  const label = <span className="env-name"><TofiIcon name={hasAssistant(item) ? "terminal" : "laptop"} size={18} aria-hidden="true"/><span className="env-name-text">{name}</span>{isThis && <Tag className="env-this-tag">{t("devices.mac.this")}</Tag>}</span>;
   const status = item && !quietStates.includes(item.state) ? <StatusBadge state={badgeFor[item.state]}>{t(`environments.state.${item.state}`)}</StatusBadge> : undefined;
   return <div className="env-row" data-environment={isThis ? undefined : id} data-this-mac={isThis || undefined} data-kind="mac" data-state={item?.state ?? "none"}>
     <SettingsRow label={label} description={<span className="env-line">{sub}</span>} status={status} link={{label: name, onOpen: () => onOpen?.(id)}}/>
@@ -232,7 +239,7 @@ export function EnvironmentsPage({openTab, bots = []}: {openTab: (tab: SettingsT
   const words = useEnvironmentWords();
   function spec(action: "use" | "remove" | "disconnect" | "upgrade", item: Environment): ConfirmSpec {
     const name = words.name(item);
-    return {title: t(`environments.confirm.${action}.title`, {name}), body: t(`environments.confirm.${action}.body`, {name}), action: t(`environments.confirm.${action}.action`), danger: action === "upgrade"};
+    return {title: t(`environments.confirm.${action}.title`, {name}), body: action === "disconnect" && hasAssistant(item) ? t("assistant.disconnect") : t(`environments.confirm.${action}.body`, {name}), action: t(`environments.confirm.${action}.action`), danger: action === "upgrade"};
   }
 
   const add = data?.add;
@@ -252,16 +259,18 @@ export function EnvironmentsPage({openTab, bots = []}: {openTab: (tab: SettingsT
   if (failed && !data) body = <Banner tone="error" title={t("environments.unavailable")} action={{label: t("environments.retry"), onClick: retry}}/>;
   else if (!data) body = <Note  role="status">{t("environments.loading")}</Note>;
   else body = <>
-    <EnvironmentList view={data} handlers={{busy, onAction}} organization={organization} thisMacID={rc.available ? rc.status?.deviceID : null} offers={offers} onOpenMac={setMacView} thisMacName={typeof window !== "undefined" && window.tofiDesktop ? rc.status?.name || t("devices.mac.this") : undefined}/>
+    <EnvironmentList view={data} handlers={{busy, onAction}} organization={organization} thisMacID={rc.available ? rc.status?.deviceID : null} offers={offers} onOpenMac={setMacView} thisMacName={typeof window !== "undefined" && window.tofiDesktop ? rc.status?.name || t("devices.mac.this") : undefined}>
+      {active && add?.mac && <LocalAssistantPairing onPaired={reload}/>}
+    </EnvironmentList>
     {failed && <Banner tone="warn" title={t("environments.stale")} action={{label: t("environments.retry"), onClick: retry}}/>}
   </>;
 
   // A device's detail view: this Mac holds remote control, folders and the browser; another Mac is read-only plus Disconnect.
   const macItem = macView === "this-mac" ? thisMac : data?.environments.find(item => item.kind === "mac" && item.id === macView);
   const disconnect = macItem?.actions.includes("disconnect") ? <SettingsSection className="env-danger">
-    <SettingsRow label={t("devices.disconnect.title")} description={t("devices.disconnect.body")} control={<Button size="sm" variant="danger" data-action="disconnect" disabled={busy !== ""} onClick={() => onAction("disconnect", macItem)}>{t("environments.action.disconnect")}</Button>}/>
+    <SettingsRow label={t("devices.disconnect.title")} description={t(hasAssistant(macItem) ? "assistant.disconnect" : "devices.disconnect.body")} control={<Button size="sm" variant="danger" data-action="disconnect" disabled={busy !== ""} onClick={() => onAction("disconnect", macItem)}>{t("environments.action.disconnect")}</Button>}/>
   </SettingsSection> : null;
-  const caps = (item?: Environment) => (["remote", "browser", "folders"] as const).map(cap => ({cap, on: Boolean(item?.features.some(feature => feature.status === "connected" && capOf[feature.key] === cap))}));
+  const caps = (item?: Environment) => deviceCaps(item).map(cap => ({cap, on: Boolean(item?.features.some(feature => feature.status === "connected" && capOf[feature.key] === cap))}));
   const detail = macView === null ? null : <SettingsSubpage className="env-mac-detail" title={macView === "this-mac" ? rc.status?.name ?? t("devices.mac.this") : macItem?.name ?? ""} onBack={() => setMacView(null)} attrs={{"data-mac-detail": macView}}>
     {macView === "this-mac" ? <>
       {rc.available && <RemoteControlBlock rc={rc} offered={add?.mac !== false} onOpenFiles={null} onOpenDenied={() => setDialog({kind: "denied"})} menu={false}/>}
@@ -270,7 +279,7 @@ export function EnvironmentsPage({openTab, bots = []}: {openTab: (tab: SettingsT
       <SettingsRow label={t("devices.cap.browser")} description={!window.tofiDesktop?.botBrowser ? t("browser.status.browser_client_unsupported") : thisMac ? <EnvironmentFeatures kind="mac" features={thisMac.features}/> : undefined} control={window.tofiDesktop?.botBrowser && window.tofiDesktop.openDesktopSettings ? <Button type="button" size="sm" onClick={() => { void window.tofiDesktop?.openDesktopSettings?.(); }}>{t("browser.settings")}</Button> : undefined}/>
     </> : <SettingsSection>
       <SettingsCard>{caps(macItem).map(({cap, on}) => <SettingsRow key={cap} label={t(`devices.cap.${cap}`)} control={<span className="env-cap" data-cap={cap} data-on={on}>{t(on ? "devices.cap.on" : "devices.cap.off")}</span>}/>)}</SettingsCard>
-      <Note >{t("devices.cap.managed_there")}</Note>
+      <Note>{t(hasAssistant(macItem) ? "assistant.grant" : "devices.cap.managed_there")}</Note>
     </SettingsSection>}
     {disconnect}
   </SettingsSubpage>;

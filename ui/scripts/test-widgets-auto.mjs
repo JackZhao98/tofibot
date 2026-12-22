@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { launch, startUi } from "./computer-window-fixture.mjs";
-import { BOT, DM, DM2, GROUP, botOwner, newState, openWorkspace, talk } from "./widgets-fixture.mjs";
+import { BOT, DM, DM2, GROUP, NOW, botOwner, newState, openWorkspace, talk } from "./widgets-fixture.mjs";
 
 const shots = process.env.WIDGETS_AUTO_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -20,6 +20,15 @@ const cards = page => page.locator(".widget-column [data-card]").evaluateAll(nod
 const settled = page => page.waitForTimeout(450);
 const poll = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout });
 const live = page => poll(page, () => document.querySelector(".desktop-live-screen"), null, 20000);
+// Ownership alone must never auto-open the desktop for a browser run.
+function desktopRuns(state, conversation, ...ids) {
+  for (const id of ids) {
+    const common = { conversation_id: conversation.id, bot_id: BOT.id, status: "running", updated_at: NOW };
+    state.runs.push({ ...common, id, trigger_message_id: `msg-${conversation.id}-1`, created_at: NOW });
+    state.toolActivities.push({ ...common, run_id: id, call_id: `desktop-${id}`, name: "computer_desktop",
+      arguments: JSON.stringify({ action: "desktop.capture" }), result: "", truncated: false, started_at: NOW });
+  }
+}
 
 try {
   // 1. Artifacts.
@@ -80,11 +89,12 @@ try {
   // 2. Computer.
   {
     const state = newState();
+    desktopRuns(state, DM, "run-1", "run-2", "run-3", "run-4");
     const { context, page, errors } = await openWorkspace(browser, origin, state);
     state.ownership = botOwner("run-other", DM2);
     await page.waitForTimeout(2200);
     assert.deepEqual(await cards(page), [], "a Bot using the Bot computer for another conversation does not open it here");
-    state.ownership = botOwner("run-1");
+    state.ownership = botOwner("run-1", DM);
     await poll(page, () => document.querySelector('.widget-column [data-card="computer"]'));
     await live(page);
     assert.equal(await page.locator('[data-card="computer"] .context-card-header').count(), 0, "the Bot computer is the bare monitor: no header row");
@@ -116,13 +126,13 @@ try {
     await page.waitForTimeout(500);
     assert.equal(await page.locator(".computer-detail.is-folded").count(), 0, "a click on the strip brings the monitor back");
     // 30 s after the Bot released it (the earlier wait counts): folded by itself.
-    state.ownership = botOwner("run-2");
+    state.ownership = botOwner("run-2", DM);
     await page.waitForTimeout(1500);
     state.ownership = { owner: null, waiting: [] };
     await poll(page, () => document.querySelector(".computer-detail.is-folded"), null, 40000);
     assert.deepEqual(await cards(page), ["computer"], "folded, not closed");
     // A new run unfolds it again.
-    state.ownership = botOwner("run-3");
+    state.ownership = botOwner("run-3", DM);
     await poll(page, () => !document.querySelector(".computer-detail.is-folded"), null, 6000);
     // Closing in a run suppresses the same run, not the next.
     await page.locator(".computer-detail").hover();
@@ -130,17 +140,24 @@ try {
     await poll(page, () => !document.querySelector('[data-card="computer"]'));
     await page.waitForTimeout(2500);
     assert.deepEqual(await cards(page), [], "closed by hand, it does not reopen for the same run");
-    state.ownership = botOwner("run-4");
+    state.ownership = botOwner("run-4", DM);
     await poll(page, () => document.querySelector('.widget-column [data-card="computer"]'));
+    const finished = state.runs.find(run => run.id === "run-4");
+    finished.status = "done";
+    finished.updated_at = new Date().toISOString();
+    state.push(DM.id, "run", finished);
+    await poll(page, () => document.querySelector(".computer-detail.is-folded"), null, 6000);
+    assert.equal(await page.locator(".computer-session[data-state=live]").count(), 0, "a terminal run wins even before the next lease poll");
     assert.deepEqual(errors, []);
-    results.push("computer: opens for this conversation's Bot, folds after 30 s, strip click, close is per run");
+    results.push("computer: opens for this conversation's Bot, folds on completion or after a 30 s lease gap, strip click, close is per run");
     await context.close();
   }
   {
     const state = newState();
+    desktopRuns(state, DM, "run-1");
     state.settings.widget_computer_auto = false;
     const { context, page } = await openWorkspace(browser, origin, state);
-    state.ownership = botOwner();
+    state.ownership = botOwner("run-1", DM);
     await page.waitForTimeout(3000);
     assert.deepEqual(await cards(page), [], "Automatic behavior off: the Bot computer stays closed");
     await context.close();
@@ -150,6 +167,7 @@ try {
   // 3. Space rule: a short window with all three widgets.
   {
     const state = newState();
+    desktopRuns(state, GROUP, "run-g");
     state.addFile(1, GROUP);
     const { context, page } = await openWorkspace(browser, origin, state, { height: 700, group: true });
     await page.getByRole("button", { name: "More actions" }).click();
@@ -170,6 +188,7 @@ try {
   }
   {
     const state = newState();
+    desktopRuns(state, GROUP, "run-g");
     const { context, page } = await openWorkspace(browser, origin, state, { height: 900, group: true });
     await page.getByRole("button", { name: "Open artifacts" }).click();
     state.ownership = botOwner("run-g", GROUP);

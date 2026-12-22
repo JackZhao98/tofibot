@@ -303,6 +303,10 @@ func (s *Server) inputResumeOutcome(q Question) *tooloutcome.Outcome {
 	if q.Type != questionApproval || q.Status != questionAnswered {
 		return nil
 	}
+	if q.Approval != nil && q.Approval.Action == assistantApprovalAction && q.Approval.Payload != "" && q.Approval.Review == nil {
+		o := assistantApprovalOutcome(string(q.Answer) == "true")
+		return &o
+	}
 	var bound bool
 	if s.store.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM mcp_call_approvals WHERE question_id=?)`, q.ID).Scan(&bound) != nil || !bound {
 		return nil

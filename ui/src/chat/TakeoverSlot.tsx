@@ -1,12 +1,25 @@
-import type { RefObject } from "react";
+import { useLayoutEffect, type RefObject } from "react";
 import { TakeoverBanner } from "../HandoverCards";
-import { pendingTakeover, type Question } from "../questionTimeline";
+import type { Question } from "../questionTimeline";
 import { useCardInView } from "./useCardInView";
 
-/** The pinned takeover call-out, only while its card is scrolled out of view (the card itself is the ask when it is on screen). */
-export default function TakeoverSlot({ items, archived, scrollRef, botName, onChanged }: { items: Question[]; archived?: boolean; scrollRef: RefObject<HTMLElement | null>; botName: (id: string) => string; onChanged: (resolved?: Question) => Promise<void> }) {
-  const open = pendingTakeover(items, archived);
-  const cardInView = useCardInView(open?.question_id, scrollRef);
-  if (!open || cardInView) return null;
-  return <div className="takeover-banner-slot"><TakeoverBanner key={open.question_id} item={open} botName={botName(open.bot_id)} onChanged={onChanged} /></div>;
+/** Keep the dialog mounted while scrolling changes which call-out is visible. */
+export default function TakeoverSlot({ item, prompt, scrollRef, botName, onChanged }: {
+  item: Question; prompt: boolean; scrollRef: RefObject<HTMLElement | null>;
+  botName: (id: string) => string; onChanged: (resolved?: Question) => Promise<void>;
+}) {
+  const cardInView = useCardInView(item.question_id, scrollRef);
+  // The banner is outside the scroller. Non-overlay scrollbars take space
+  // out of the list at every width, including phones without a widget column.
+  useLayoutEffect(() => {
+    const scroller = scrollRef.current;
+    const pane = scroller?.closest<HTMLElement>(".chat-pane");
+    if (!scroller || !pane) return;
+    const measure = () => pane.style.setProperty("--takeover-scrollbar", `${scroller.offsetWidth - scroller.clientWidth}px`);
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(scroller);
+    return () => { observer.disconnect(); pane.style.removeProperty("--takeover-scrollbar"); };
+  }, [scrollRef]);
+  return <TakeoverBanner item={item} botName={botName(item.bot_id)} onChanged={onChanged} prompt={prompt} pinned={!cardInView} />;
 }

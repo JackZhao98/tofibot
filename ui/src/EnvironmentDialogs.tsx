@@ -36,6 +36,117 @@ function CopyButton({text, label}: {text: string; label: string}) {
   }}><CopyFeedbackIcon copied={copied} size={16}/>{copied ? t("environments.copied") : t("environments.copy")}</Button>;
 }
 
+type Pairing = {pairing_id: string; code: string; expires_at: string};
+type PairingState = Pairing | "loading" | "failed" | "limit" | "expired" | "paired" | null;
+
+/** Separate from the Mac switch. Only the person's click can issue a code.
+ * The command is safe to copy to shell history. The code is entered at the prompt. */
+export function LocalAssistantPairing({onPaired}: {onPaired: () => Promise<void>}) {
+  const {t} = useTranslation("computer");
+  const [state, setState] = useState<PairingState>(null);
+  const [offline, setOffline] = useState(false);
+  const pending = useRef<AbortController | null>(null);
+  const close = useRef<HTMLButtonElement>(null);
+  const pairing = state && typeof state === "object" ? state : null;
+  const dismiss = () => {
+    pending.current?.abort();
+    pending.current = null;
+    setState(null);
+  };
+  useEffect(() => {
+    window.addEventListener("pagehide", dismiss);
+    return () => { pending.current?.abort(); pending.current = null; window.removeEventListener("pagehide", dismiss); };
+  }, []);
+
+  async function issue() {
+    if (pending.current) return;
+    const abort = new AbortController();
+    pending.current = abort;
+    setOffline(false);
+    setState("loading");
+    try {
+      const value = await request<Pairing>("/api/computers/pairings", {method: "POST", signal: AbortSignal.any([abort.signal, AbortSignal.timeout(15000)]), cache: "no-store"});
+      if (pending.current !== abort) return;
+      const expires = Date.parse(value.expires_at);
+      if (typeof value.pairing_id !== "string" || !value.pairing_id || typeof value.code !== "string" ||
+        !value.code || value.code === value.pairing_id || !Number.isFinite(expires)) setState("failed");
+      else setState(expires <= Date.now() ? "expired" : value);
+    } catch (cause) {
+      if (pending.current === abort) setState(cause instanceof ApiError && cause.code === "pairing_limit" ? "limit" : "failed");
+    } finally {
+      if (pending.current === abort) pending.current = null;
+    }
+  }
+
+  // The status route takes the public pairing ID, never the secret code.
+  // Expiry is independent of the network or a suspended polling timer.
+  useEffect(() => {
+    if (!pairing) return;
+    const until = Math.min(Date.parse(pairing.expires_at), Date.now() + 5 * 60_000);
+    const abort = new AbortController();
+    let timer = 0;
+    const expire = () => {
+      if (Date.now() < until) return;
+      abort.abort();
+      setState("expired");
+    };
+    const expiry = window.setTimeout(() => { abort.abort(); setState("expired"); }, Math.max(0, until - Date.now()));
+    const poll = async () => {
+      if (abort.signal.aborted) return;
+      try {
+        const {status} = await request<{status: string}>(`/api/computers/pairings/${encodeURIComponent(pairing.pairing_id)}`, {signal: AbortSignal.any([abort.signal, AbortSignal.timeout(10000)]), cache: "no-store"});
+        if (abort.signal.aborted) return;
+        if (status === "paired") { setState("paired"); void onPaired(); return; }
+        if (status === "expired") { setState("expired"); return; }
+        setOffline(status !== "pending");
+      } catch (cause) {
+        if (abort.signal.aborted) return;
+        if (cause instanceof ApiError && cause.status === 404) { setState("expired"); return; }
+        setOffline(true);
+      }
+      timer = window.setTimeout(poll, 2500);
+    };
+    timer = window.setTimeout(poll, 2000);
+    document.addEventListener("visibilitychange", expire);
+    return () => {
+      abort.abort();
+      window.clearTimeout(timer);
+      window.clearTimeout(expiry);
+      document.removeEventListener("visibilitychange", expire);
+    };
+  }, [pairing, onPaired]);
+
+  // The desktop bridge does not expose the connected server's address.
+  const web = !window.tofiDesktop && /^[a-z0-9.\[\]:-]+$/i.test(location.host) && (location.protocol === "https:" ||
+    (location.protocol === "http:" && ["localhost", "127.0.0.1", "[::1]"].includes(location.hostname)));
+  const server = location.hostname.startsWith("[") ? `'${location.origin}'` : location.origin;
+  const command = `python3 scripts/local-assistant.py ${web ? server : "SERVER_URL"}`;
+  return <>
+    <Button className="env-assistant-link" variant="ghost" size="sm" icon="terminal" aria-haspopup="dialog" onClick={issue}>{t("assistant.pair")}</Button>
+    {/* Keep the instructions above the scrolling settings page and its sticky header. */}
+    {state && <ModalDialog onClose={dismiss} initialFocus={close} overlayClassName="resource-restart-overlay">
+      <section className="resource-restart-dialog env-dialog is-wide" aria-labelledby="env-assistant-title" aria-describedby="env-assistant-status">
+        <h3 id="env-assistant-title">{t("assistant.pair")}</h3>
+        {pairing && <>
+          <p>{t("assistant.access")}</p>
+          <p className="env-dialog-note">{t("assistant.run")}</p>
+          <div className="env-code-row"><code className="env-command" dir="ltr">{command}</code><CopyButton text={command} label={t("environments.vm.copy_aria")}/></div>
+          {!web && <p className="env-dialog-note">{t("assistant.server")}</p>}
+          <p className="env-dialog-note">{t("assistant.code")}</p>
+          <div className="env-code-row"><code className="env-command env-assistant-code" dir="ltr" translate="no">{pairing.code}</code></div>
+        </>}
+        <p id="env-assistant-status" role="status" className="env-dialog-note">
+          {typeof state === "string" ? t(`assistant.${state}`) : t(offline ? "assistant.offline" : "assistant.grant")}
+        </p>
+        <div className="resource-restart-actions">
+          {state !== "loading" && state !== "paired" && !pairing && <Button onClick={issue}>{t("assistant.refresh")}</Button>}
+          <Button ref={close} variant="primary" onClick={dismiss}>{t("environments.close")}</Button>
+        </div>
+      </section>
+    </ModalDialog>}
+  </>;
+}
+
 /** Add an E2B cloud computer: paste a key. The server checks it and starts preparing the computer in the background. */
 export function E2BDialog({onClose, onSaved}: {onClose: () => void; onSaved: (body: unknown) => void}) {
   const {t} = useTranslation("computer");

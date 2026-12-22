@@ -25,7 +25,7 @@ export type OutboxContext = {
   /** Helpers the entry chunk already holds. A lazy chunk that imports an entry module reshuffles the shared chunks (+700 B gzip), so they come in here. */
   helpers: { errorText: (cause: unknown) => string; mergeRunUpdates: (runs: Run[], updates: Run[]) => Run[]; adoptPreview: (tempId: string, id: string, file: Blob) => void; dropPreview: (tempId: string) => void };
   /** The api calls (this chunk imports api.ts from nowhere: a lazy chunk that does reshuffles the shared chunks, +700 B gzip). */
-  api: { sendMessage: (conversationId: string, input: { content: string; client_message_id: string; attachment_ids?: string[] }) => Promise<{ message: Message; run?: Run | null; runs?: Run[] }>; messages: (conversationId: string) => Promise<{ messages: Message[] }>; uploadViaRequest: (path: string, body: FormData) => Promise<Attachment> };
+  api: { sendMessage: (conversationId: string, input: { content: string; client_message_id: string; attachment_ids?: string[]; expected_run_id?: string }) => Promise<{ message: Message; run?: Run | null; runs?: Run[] }>; messages: (conversationId: string) => Promise<{ messages: Message[] }>; uploadViaRequest: (path: string, body: FormData) => Promise<Attachment> };
 };
 
 /** request()'s error shape for a failed XHR upload. */
@@ -74,7 +74,7 @@ export function createOutboxController(get: () => OutboxContext) {
           get().patch(conversationId, list => list.map(item => forThisMessage(item) ? { ...item, attachments: item.attachments!.map(a => a.clientKey === attachment.key ? { ...uploaded, clientKey: attachment.key } : a) } : item));
         },
       });
-      const result = await get().api.sendMessage(conversationId, { content: payload.content, client_message_id: clientMessageId, attachment_ids: payload.attachments.flatMap(a => a.id ? [a.id] : []) });
+      const result = await get().api.sendMessage(conversationId, { content: payload.content, client_message_id: clientMessageId, expected_run_id: payload.expectedRunId, attachment_ids: payload.attachments.flatMap(a => a.id ? [a.id] : []) });
       c.payloads.current.delete(clientMessageId);
       outboxDrop(clientMessageId);
       // This response is known human ingress, even if its run event has not arrived yet.
@@ -101,13 +101,14 @@ export function createOutboxController(get: () => OutboxContext) {
     const c = get();
     const entry = c.outbox.current.find(item => item.clientMessageId === clientMessageId);
     if (!entry || entry.attachments.some(a => !a.id)) return undefined;
-    const payload: SendPayload = { conversationId: entry.conversationId, content: entry.content, plain: entry.plain, reply: entry.reply, attachments: entry.attachments.map(a => ({ ...a })), createdAt: entry.createdAt, inFlight: false, auto: true };
+    const payload: SendPayload = { conversationId: entry.conversationId, expectedRunId: entry.expectedRunId, content: entry.content, plain: entry.plain, reply: entry.reply, attachments: entry.attachments.map(a => ({ ...a })), createdAt: entry.createdAt, inFlight: false, auto: true };
     c.payloads.current.set(clientMessageId, payload);
     return payload;
   }
 
   /** Retry on the bubble: the same message goes out again under the same id, with nothing retyped. */
   function retrySend(clientMessageId: string, auto = false) {
+    if (get().outbox.current.some(entry => entry.clientMessageId === clientMessageId && entry.reason === "steer_target_changed")) return Promise.resolve();
     const payload = get().payloads.current.get(clientMessageId) ?? restorePayload(clientMessageId);
     if (!payload || payload.inFlight) return Promise.resolve();
     setLocalState(payload.conversationId, clientMessageId, { state: auto ? "retrying" : "sending", auto: payload.auto || auto }, a => a.pending ? { ...a, pending: { progress: 0 } } : a);

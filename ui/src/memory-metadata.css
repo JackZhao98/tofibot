@@ -13,8 +13,7 @@
 .memory-description { margin:0; color:var(--ink-soft); font:14px/1.55 var(--font-body); display:-webkit-box; -webkit-line-clamp:3; -webkit-box-orient:vertical; overflow:hidden; }
 .memory-edit, .memory-create { display:grid; gap:10px; }
 .memory-create { margin:4px 0 16px; padding:14px; border:var(--border-1) solid var(--line); border-radius:var(--radius-md); background:var(--surface); }
-.memory-create > button[type="submit"] { justify-self:end; }
-.memory-edit .card-actions { justify-content:flex-end; }
+.memory-create .card-actions, .memory-edit .card-actions { justify-content:flex-end; }
 .memory-details p { margin:0 0 8px; white-space:pre-wrap; overflow-wrap:anywhere; color:var(--ink-soft); font:14px/1.55 var(--font-body); }
 .memory-card .disclosure { margin:4px 0 0; }
 .memory-card .disclosure-toggle { min-height:32px; padding:4px 0; }

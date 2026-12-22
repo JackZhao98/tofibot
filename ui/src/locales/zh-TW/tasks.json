@@ -96,6 +96,7 @@
     "tool_rejected": "執行前被拒絕，未做任何變更",
     "restart_interrupted": "中斷時正在執行，可安全重做",
     "restart_interrupted_effect": "中斷時正在執行，結果待核實",
+    "batch_skipped_input": "收到新訊息後略過",
     "batch_skipped_restart": "服務重新啟動後跳過",
     "tool_error": "工具回傳錯誤",
     "tool_error_limit": "工具多次回傳錯誤"
@@ -148,6 +149,8 @@
     "records_incomplete": "執行紀錄尚未完整載入。"
   },
   "phase": {
+    "stopping": "正在停止…",
+    "stop_unknown": "最後一步的結果尚未確認，請先核實再重試。",
     "finishing": "正在收尾",
     "needs_approval": "待確認",
     "needs_answer": "待回覆",
@@ -624,7 +627,13 @@
     "dialog": {
       "label": "接管 {{site}}",
       "close": "返回對話",
-      "screen_alt": "Bot 電腦"
+      "screen_alt": "Bot 電腦",
+      "done": "我已完成，繼續",
+      "page_changed": "無法確認原分頁。請切回原分頁後重試，或選擇「無法完成」。",
+      "closed": "這次接管要求已結束，請返回聊天。",
+      "unavailable": "暫時無法接管，請重試。",
+      "retry": "重新接管",
+      "release_failed": "交還控制失敗，請重試。"
     },
     "connection": {
       "connect": "連接",

@@ -304,7 +304,8 @@ func (s *Server) executeApprovalExpiry(c Conversation, r Run) {
 	s.runs[r.ID] = cancel
 	engine := s.engine
 	s.mu.Unlock()
-	defer func() { s.mu.Lock(); delete(s.runs, r.ID); s.mu.Unlock(); s.clearRunSecrets(r.ID) }()
+	defer s.clearRunSecrets(r.ID)
+	defer s.unregisterExecutor(r.ID)
 	var state string
 	if err := s.store.db.QueryRow(`SELECT state FROM approval_expiry_recoveries WHERE run_id=? ORDER BY created_at LIMIT 1`, r.ID).Scan(&state); err != nil {
 		return
@@ -341,7 +342,7 @@ func (s *Server) executeApprovalExpiry(c Conversation, r Run) {
 			// Bot's effort may be "default" and resolves the same way.
 			model, effort := s.resolveBotModel(ctx, r.Model, b)
 			orgCall := s.credentialSource(runtime.ModelProvider(model)) == sourceOrganization
-			res, e := engine.Run(ctx, Request{BotID: r.BotID, RunID: r.ID, Model: model, ReasoningEffort: effort, System: system, Continuation: checkpoint, ApprovalExpiryRecovery: true, Tools: tools, OnToolEvent: func(ev runtime.ToolEvent) error { return s.store.RecordToolEvent(c.ID, r.BotID, r.ID, ev) }, OnUsage: func(u provider.Usage) { _ = s.store.recordModelUsage(r.ID, u); s.noteOrgModelUseAs(orgCall, model, u) }})
+			res, e := engine.Run(ctx, Request{Hooks: s.runHooks, BotID: r.BotID, RunID: r.ID, Model: model, ReasoningEffort: effort, System: system, Continuation: checkpoint, ApprovalExpiryRecovery: true, Tools: tools, OnToolEvent: func(ev runtime.ToolEvent) error { return s.store.RecordToolEvent(c.ID, r.BotID, r.ID, ev) }, OnUsage: func(u provider.Usage) { _ = s.store.recordModelUsage(r.ID, u); s.noteOrgModelUseAs(orgCall, model, u) }})
 			if e == nil {
 				// The model resumes a transcript that may carry <progress>
 				// notes; only the answer part joins the stored conclusion.

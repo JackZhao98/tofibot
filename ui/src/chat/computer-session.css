@@ -1,0 +1,35 @@
+@layer legacy {
+  .computer-session {
+    box-sizing:border-box; max-width:100%; width:fit-content; margin:8px 0 12px;
+    color:var(--muted); font:500 13px/1.45 var(--font-body);
+  }
+  .computer-session[data-state="live"] {
+    container-type:inline-size; width:min(100%,480px); padding:4px 8px;
+    border:var(--border-1) solid var(--line); border-radius:var(--radius-md);
+    background:var(--surface); color:var(--ink);
+  }
+  .computer-session[data-large="true"] { width:100%; }
+  .computer-session-line { display:flex; flex-wrap:wrap; align-items:center; gap:4px 8px; }
+  .computer-session-controls { display:flex; align-items:center; margin-inline-start:auto; }
+  .computer-session-host { min-width:0; flex:1; white-space:nowrap; overflow:hidden; text-overflow:ellipsis; color:var(--muted); font-size:12px; }
+  .computer-session-bot { max-width:32%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+  .computer-session-duration { color:var(--muted); font-variant-numeric:tabular-nums; }
+  .computer-session-frame {
+    display:grid; grid-template:minmax(0,1fr) / minmax(0,1fr); place-items:center;
+    aspect-ratio:16/10; margin:4px 0; border-radius:var(--radius-sm);
+    overflow:clip; background:var(--bg); text-align:center; color:var(--muted);
+  }
+  .computer-session-frame img { display:block; width:100%; height:100%; object-fit:contain; }
+  @media (pointer:coarse) {
+    .computer-session-controls > button { min-height:44px; }
+  }
+  @container (max-width:400px) {
+    .computer-session-host { order:1; flex-basis:100%; }
+  }
+  @container (max-width:462px) {
+    /* When the card already fills the conversation, enlarge the picture inside it.
+       Keep the controls in place and let a finger or arrow keys pan the image. */
+    .computer-session[data-large="true"] .computer-session-frame { aspect-ratio:auto; height:min(56dvh,420px); overflow:auto; }
+    .computer-session[data-large="true"] .computer-session-frame img { place-self:start; width:960px; max-width:none; height:auto; }
+  }
+}

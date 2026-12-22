@@ -1,4 +1,28 @@
 {
+  "assistant": {
+    "pair": "Pair a local CLI assistant",
+    "run": "Run this command from the TOFI repository in a macOS or Linux terminal.",
+    "server": "Replace SERVER_URL with your TOFI server address. Use HTTPS, or HTTP on localhost.",
+    "code": "Enter this one-time code when prompted. It expires in 5 minutes. Keep it private.",
+    "access": "Install Codex or Claude Code and sign in first. The assistant finds these tools on your PATH.",
+    "loading": "Getting a pairing code…",
+    "failed": "Couldn’t get a pairing code. Check your connection and try again.",
+    "limit": "Too many pairing requests. Wait a few minutes and try again.",
+    "expired": "This code expired.",
+    "paired": "Local assistant paired.",
+    "offline": "Can’t check the connection. Retrying…",
+    "refresh": "Get a new code",
+    "grant": "Approve access in the terminal. Questions go to the CLI provider and may incur charges. Ctrl+C stops the assistant and clears permissions.",
+    "disconnect": "Bots lose access to this device. Pair again to reconnect."
+  },
+  "session": {
+    "browser": "Browser",
+    "desktop": "Desktop",
+    "loading": "Connecting to the page…",
+    "retry": "Preview unavailable. Retrying…",
+    "fold": "Collapse",
+    "show": "Preview"
+  },
   "desktop": {
     "error": {
       "resource_limit_count_one": "Shared desktop resources are unavailable ({{count}} active session). Try again later.",
@@ -779,7 +803,9 @@
       "folders": "Folders",
       "on": "On",
       "off": "Off",
-      "managed_there": "Access is managed in Tofi on that Mac."
+      "managed_there": "Access is managed in Tofi on that Mac.",
+      "codex": "Codex",
+      "claude": "Claude Code"
     },
     "mac": {
       "no_access": "No access granted",

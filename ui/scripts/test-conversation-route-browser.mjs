@@ -103,8 +103,10 @@ try {
 
     const composer = () => page.getByRole("textbox", { name: "发送给 " + two.name });
     await composer().fill("SYNTHETIC UNSENT BOT DRAFT");
+    await page.waitForFunction(expected => Object.values(localStorage).some(value => value.includes(expected)), "SYNTHETIC UNSENT BOT DRAFT");
     await page.reload();
     await chat(`/b/${two.id}`, two.name, alpha.username + " HISTORY Two");
+    await page.waitForFunction(expected => document.querySelector(".composer textarea")?.value === expected, "SYNTHETIC UNSENT BOT DRAFT");
     assert.equal(await composer().inputValue(), "SYNTHETIC UNSENT BOT DRAFT");
     await record("reload-retains-target-history-and-draft");
 
@@ -255,6 +257,20 @@ try {
     await page.reload();
     await page.getByRole("heading", { name: "无法打开这个会话" }).waitFor();
     await record("active-deletion-back-forward-reload-remains-unavailable");
+
+    const [bravoOne] = bravo.bots;
+    await sidebar(bravoOne.name);
+    await chat(`/b/${bravoOne.id}`, bravoOne.name);
+    await sidebar(newBotName);
+    await chat(newBotPath, newBotName);
+    await page.getByRole("button", { name: "更多操作", exact: true }).click();
+    await page.getByRole("menuitem", { name: "删除 Bot", exact: true }).click();
+    await page.getByRole("alertdialog").getByRole("button", { name: "删除 Bot", exact: true }).click();
+    await chat(`/b/${bravoOne.id}`, bravoOne.name);
+    assert.equal(new URL(page.url()).pathname, `/b/${bravoOne.id}`, "deleting a viewed Bot returns to the most recently viewed chat in the signed-in account");
+    await page.goBack();
+    assert.equal(new URL(page.url()).pathname, `/b/${bravoOne.id}`, "deletion replaces history instead of retaining the deleted Bot route");
+    await record("viewed-bot-deletion-returns-to-recent-chat-and-replaces-history");
     await context.close();
   }
   writeFileSync(`${output}/browser-results.json`, JSON.stringify({ browser: await browser.version(), productionBuild: true, realAccountGateway: true, baseline: initial, final: taskCounts(await state()), results }, null, 2) + "\n");

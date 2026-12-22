@@ -247,6 +247,10 @@ func (p *personalProvider) silentFor() time.Duration {
 func personalJobError(status, message, action string) error {
 	code := deviceErrorCode(message)
 	switch code {
+	case "assistant_denied":
+		return assistantApprovalOutcome(false).Err()
+	case "assistant_failed", "assistant_timeout", "assistant_invalid":
+		return tooloutcome.New(tooloutcome.Permanent, code, "unknown", "The local assistant did not return an answer. Usage may have been charged. Do not retry automatically.", "explain_blocker").Err()
 	case "bot_not_allowed":
 		return tooloutcome.New(tooloutcome.Denied, code, "not_executed", "The person has denied this Bot on their Mac. They can allow it again in the TOFI desktop app: Settings > Environments, the This Mac row, the ... menu, Bots denied on this Mac. Do not retry this action or any other on this Mac; tell the person what to enable and stop.", "explain_blocker").Err()
 	case "user_stop":

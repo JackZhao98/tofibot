@@ -5,6 +5,7 @@ package guest
 import (
 	"bytes"
 	"context"
+	"encoding/base64"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -1273,6 +1274,21 @@ func isAborted(err error) bool {
 	}
 	status, ok := exitErr.Sys().(syscall.WaitStatus)
 	return ok && status.Signaled() && status.Signal() == syscall.SIGABRT
+}
+
+// A spectator must not change the dimensions used by the next model click.
+func (s *Service) desktopPreview(ctx context.Context, botID string) (map[string]any, error) {
+	d, err := s.currentDesktop(ctx, botID)
+	if err != nil {
+		return nil, err
+	}
+	cmd := exec.CommandContext(ctx, "import", "-window", "root", "-resize", "720x450>", "-quality", "68", "jpeg:-")
+	cmd.Env = append(cleanEnv(s.root, filepath.Join(s.root, "bots", botID)), "DISPLAY="+d.display)
+	b, err := cmd.Output()
+	if err != nil || len(b) > 512<<10 || !bytes.HasPrefix(b, []byte{0xff, 0xd8}) {
+		return nil, errors.New("desktop preview unavailable")
+	}
+	return map[string]any{"image_url": "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b)}, nil
 }
 
 func (s *Service) desktopCapture(ctx context.Context, botID string) (map[string]any, error) {

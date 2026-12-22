@@ -78,10 +78,11 @@ export async function uploadMissing(job: {
 /** Network and server trouble can pass by itself; a refusal (4xx) will not, so it never retries on its own. */
 export function failReason(cause: unknown, online: boolean): FailReason {
   const status = typeof cause === "object" && cause !== null && "status" in cause ? Number((cause as { status: unknown }).status) : NaN;
+  if (status === 409 && typeof cause === "object" && cause && "code" in cause && cause.code === "steer_target_changed") return "steer_target_changed";
   if (Number.isFinite(status)) return status >= 500 || status === 408 || status === 425 || status === 429 ? "server" : "rejected";
   return online ? "network" : "offline";
 }
-export const retryable = (reason?: FailReason) => reason !== "rejected";
+export const retryable = (reason?: FailReason) => reason !== "rejected" && reason !== "steer_target_changed";
 
 export function readOutbox(key: string, now = Date.now()): OutboxEntry[] {
   try {

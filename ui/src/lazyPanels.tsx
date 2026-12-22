@@ -141,6 +141,7 @@ export const PlanDock = quiet("plan", module => module.PlanDock);
 export const PlanHistoryRow = quiet("plan", module => module.PlanHistoryRow);
 export const PlanActivityHead = quiet("plan", module => module.PlanActivityHead);
 export const TaskActivityBody = quiet("taskActivity", module => module.TaskActivityBody);
+export const TaskIssueCard = quiet("taskActivity", module => module.TaskIssueCard);
 export const SilentNoteBody = quiet("taskActivity", module => module.SilentNoteBody);
 export const WebToolSteps = quiet("toolSteps", module => module.WebToolSteps);
 export const Onboarding = chunk("onboarding", module => module.Onboarding);

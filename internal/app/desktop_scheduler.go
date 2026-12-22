@@ -37,6 +37,10 @@ func (s *Server) recordDesktopAction(r Run, name string, args json.RawMessage) {
 	if s.computerOwners[r.BotID] != r.ID {
 		return
 	}
+	s.desktopPreviewRun = ""
+	if strings.HasPrefix(name, "desktop.") && name != "desktop.start" && name != "desktop.stop" {
+		s.desktopPreviewRun = r.ID
+	}
 	// Scroll moves the pointer inside the guest; navigation may replace the
 	// screen. Neither supplies a confirmed click coordinate for this overlay.
 	switch name {
@@ -97,11 +101,20 @@ func (s *Server) waitComputerOwner(ctx context.Context, r Run) error {
 			}
 		}
 	}
+	var steer <-chan struct{}
 	for {
 		if err := ctx.Err(); err != nil {
 			remove()
 			s.computerOwnerMu.Unlock()
 			return err
+		}
+		// A grant and steering can arrive together. Recheck before claiming.
+		select {
+		case <-steer:
+			remove()
+			s.computerOwnerMu.Unlock()
+			return runtime.ToolWaitYielded()
+		default:
 		}
 		free := true
 		for _, owner := range s.computerOwners {
@@ -114,6 +127,9 @@ func (s *Server) waitComputerOwner(ctx context.Context, r Run) error {
 			if s.computerOwners == nil {
 				s.computerOwners = map[string]string{}
 			}
+			if s.computerOwners[r.BotID] != r.ID {
+				s.desktopPreviewRun = ""
+			}
 			s.computerOwners[r.BotID] = r.ID
 			remove()
 			s.noteDesktopQueueLeftLocked(r.ID, time.Now())
@@ -122,8 +138,10 @@ func (s *Server) waitComputerOwner(ctx context.Context, r Run) error {
 		}
 		changed := s.desktopChanged
 		s.computerOwnerMu.Unlock()
+		steer = runtime.ToolWaitSignal(ctx)
 		select {
 		case <-ctx.Done():
+		case <-steer:
 		case <-changed:
 		}
 		s.computerOwnerMu.Lock()

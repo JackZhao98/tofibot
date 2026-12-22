@@ -96,6 +96,7 @@
     "tool_rejected": "Refusé avant exécution, rien n'a changé",
     "restart_interrupted": "En cours lors de l’interruption ; peut être relancé sans risque",
     "restart_interrupted_effect": "En cours lors de l’interruption ; effet non vérifié",
+    "batch_skipped_input": "Ignoré à la réception d’un nouveau message",
     "batch_skipped_restart": "Ignoré après le redémarrage du service",
     "tool_error": "L’outil a renvoyé une erreur",
     "tool_error_limit": "L’outil renvoie des erreurs à répétition"
@@ -148,6 +149,8 @@
     "records_incomplete": "L’historique d’exécution n’est pas entièrement chargé."
   },
   "phase": {
+    "stopping": "Arrêt en cours…",
+    "stop_unknown": "Le résultat de la dernière action est incertain. Vérifiez-le avant de réessayer.",
     "finishing": "Finalisation",
     "needs_approval": "À valider",
     "needs_answer": "À répondre",
@@ -636,7 +639,13 @@
     "dialog": {
       "label": "Prendre la main sur {{site}}",
       "close": "Retour au chat",
-      "screen_alt": "Ordinateur Bot"
+      "screen_alt": "Ordinateur Bot",
+      "done": "J’ai terminé, continuer",
+      "page_changed": "Impossible de vérifier l’onglet d’origine. Revenez à cet onglet et réessayez ou refusez la prise en main.",
+      "closed": "Cette demande est terminée. Revenez à la conversation.",
+      "unavailable": "Impossible de prendre la main. Réessayez.",
+      "retry": "Réessayer",
+      "release_failed": "Impossible de rendre le contrôle. Réessayez."
     },
     "connection": {
       "connect": "Connecter",

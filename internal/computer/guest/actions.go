@@ -206,6 +206,11 @@ func (s *Service) dispatchAction(ctx context.Context, req ActionRequest) (any, e
 		return s.startDesktop(ctx, req.BotID)
 	case "desktop.stop":
 		return s.stopDesktop(ctx, req.BotID)
+	case "desktop.preview":
+		if req.Source != ActionSourceViewer {
+			return nil, rejectedf("desktop.preview is available only to the viewer")
+		}
+		return s.desktopPreview(ctx, req.BotID)
 	case "desktop.capture":
 		return s.desktopCapture(ctx, req.BotID)
 	case "desktop.click":
@@ -292,6 +297,17 @@ func (s *Service) dispatchAction(ctx context.Context, req ActionRequest) (any, e
 			return nil, err
 		}
 		return s.browserControl(ctx, req.BotID, browserCommand{Action: "snapshot", TargetID: args.TargetID})
+	case "browser.preview":
+		if req.Source != ActionSourceViewer {
+			return nil, rejectedf("browser.preview is available only to the viewer")
+		}
+		var args struct {
+			MetadataOnly bool `json:"metadata_only"`
+		}
+		if err := decodeArgs(req.Args, &args); err != nil {
+			return nil, err
+		}
+		return s.browserPreview(ctx, req.BotID, args.MetadataOnly)
 	case "browser.action":
 		var args struct {
 			Action   string `json:"action"`

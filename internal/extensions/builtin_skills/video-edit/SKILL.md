@@ -59,7 +59,7 @@ Reading what a video shows or says belongs to the video Skill. This Skill produc
 ## Checking the result
 
 - Probe the output and compare duration, size, resolution and audio presence with what the request asked for. A cut of 10 seconds has a duration near 10.
-- Build a contact sheet of the output and view it: `ffmpeg -i out.mp4 -vf 'fps=1,scale=320:-1,drawtext=text=%{pts\:hms}:x=4:y=4:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=4x3' -frames:v 1 sheet.png`. A picture reaches you only when you view it; the computer_files tool's files.view action returns a PNG or JPEG as an image. For a GIF the same command works on the GIF file.
+- Build a contact sheet of the output and view it: `ffmpeg -i out.mp4 -vf 'fps=1,scale=320:-1,drawtext=text=%{pts\\:hms}:x=4:y=4:fontsize=18:fontcolor=white:box=1:boxcolor=black@0.6,tile=4x3' -frames:v 1 sheet.png`. A picture reaches you only when you view it; the computer_files tool's files.view action returns a PNG or JPEG as an image. For a GIF the same command works on the GIF file.
 - Look at subtitle frames at full size, and check the first and last frames of a cut or a join for black frames or a frozen picture.
 
 ## Delivery

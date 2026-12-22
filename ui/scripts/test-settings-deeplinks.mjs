@@ -34,6 +34,7 @@ import {SettingsPages} from '../src/settings/SettingsPages';
 
 import {MessageMarkdown} from '../src/MessageMarkdown';
 import {readConversationRoute} from '../src/conversationRoute';
+import {takeSettingsSection} from '../src/settings/pendingSection';
 import {getLinkDeps,linkRuntime,provideLinkDeps,subscribeSettingsDeepLinks} from '../src/settings/deepLinks';
 const bots=[{id:'bot_research',name:'Research Bot',dm_conversation_id:'dm_research',is_primary:true,archived:false,model:'default',reasoning_effort:'default'}];
 const content=[
@@ -43,6 +44,8 @@ const content=[
  '[Old id](/settings/approvals)',
  '[Devices](/settings/devices)',
  '[Acme](/settings/connections/acme_tracker?tool=create_issue)',
+ '[Bot role](/b/bot_research/settings#role)',
+ '[Bot memory](/b/bot_research/settings#memory)',
  '[Bot model](/b/bot_research/settings#model)',
  '[Elsewhere](https://elsewhere.example.test/settings/general#region)',
 ].join('\\n\\n');
@@ -58,7 +61,7 @@ function Fixture(){
   const log=(entry:any)=>{seen.current.push(entry);(window as any).__links=seen.current};
   const onConnection=(event:Event)=>log({connection:(event as CustomEvent).detail});
   window.addEventListener('tofi:open-connection',onConnection);
-  const off=provideLinkDeps(()=>({bots:bots as any,conversations:[{id:'dm_research',kind:'dm',bot_id:'bot_research'} as any],openSettings:next=>openSettings(next),selectConversation:id=>log({select:id}),setMobileList:()=>{},openCover:id=>log({cover:id})}));
+  const off=provideLinkDeps(()=>({bots:bots as any,conversations:[{id:'dm_research',kind:'dm',bot_id:'bot_research'} as any],openSettings:next=>openSettings(next),selectConversation:id=>log({select:id}),setMobileList:()=>{},openCover:id=>log({cover:id, section:takeSettingsSection(id)})}));
   return()=>{off();window.removeEventListener('tofi:open-connection',onConnection)};
  },[]);
  useEffect(()=>{(window as any).__openLink=(link:any)=>linkRuntime().then(module=>module.openSettingsLink(link,getLinkDeps()!))},[]);
@@ -130,13 +133,17 @@ void i18nReady.then(()=>setLanguage('en')).then(()=>createRoot(document.getEleme
   console.log("PASS modified click and other origins are not intercepted");
 
   // Links that name a Bot or a connection are handed to the app, which resolves them against its own index.
-  await page.getByRole("link", {name: "Bot model"}).click();
+  for (const section of ["role", "memory", "model"]) {
+    await page.getByRole("link", { name: "Bot " + section, exact: true }).click();
+    await page.waitForFunction(() => window.__links?.length === 2);
+    assert.deepEqual(await page.evaluate(() => window.__links.splice(0)), [
+      {select: "dm_research"}, {cover: "bot-settings", section},
+    ]);
+  }
   await page.getByRole("link", {name: "Acme"}).click();
-  await page.waitForFunction(() => (window.__links ?? []).length >= 3);
+  await page.waitForFunction(() => (window.__links ?? []).length === 1);
   const links = await page.evaluate(() => window.__links);
   assert.deepEqual(links, [
-    {select: "dm_research"},
-    {cover: "bot-settings"},
     {connection: {server: "acme_tracker", tool: "create_issue"}},
   ]);
   console.log("PASS bot-settings and connection links open the cover of a Bot in the index and the connection page");

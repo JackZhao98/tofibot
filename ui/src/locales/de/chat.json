@@ -12,6 +12,7 @@
     "model_unconfigured": "Kein Modell eingerichtet. Verbinde Codex oder füge unter Einstellungen › Modelle einen API-Schlüssel hinzu.",
     "no_active_members": "Diese Gruppe hat keine aktiven Mitglieder. Füge nach dem Wiederherstellen mindestens einen Bot hinzu.",
     "no_step_in_flight": "Der Bot denkt gerade nach, es läuft kein Schritt, der sich stoppen ließe. Mit „Alles stoppen“ beendest du den Lauf.",
+    "steer_target_changed": "Die ursprüngliche Aufgabe kann diese Nachricht nicht mehr empfangen. Wähle „Bearbeiten“, um sie erneut zu senden.",
     "run_not_running": "Dieser Lauf läuft nicht mehr."
   },
   "attachment": {
@@ -74,6 +75,9 @@
     "style": "Stil"
   },
   "botSettings": {
+    "edit_history": "Frühere Versionen seit dem Öffnen der Einstellungen",
+    "restore_draft": "Als Entwurf wiederherstellen",
+    "empty_instructions": "Keine Anweisungen",
     "nav": "Bereiche der Bot-Einstellungen",
     "avatar_title": "Avatar",
     "avatar_hint": "So sieht diese Katze in der Liste und im Chat aus.",
@@ -89,7 +93,9 @@
     "delete_hint": "Entfernt diesen Bot und seinen Chat. Das lässt sich nicht rückgängig machen.",
     "section": {
       "identity": "Profil",
-      "role": "Rolle und Modell",
+      "role": "Persönlichkeit",
+      "memory": "Langzeitgedächtnis",
+      "model": "Modell",
       "tools": "Werkzeuge",
       "secrets": "Geheimnisse",
       "export": "Export",
@@ -97,7 +103,9 @@
     },
     "desc": {
       "identity": "Avatar, Name und Hauptassistent.",
-      "role": "Aufgabe und Modell dieses Bots.",
+      "role": "Beschreibe, wie dieser Bot arbeitet, kommuniziert und entscheidet.",
+      "memory": "Hier siehst du die eigenen Erinnerungen dieses Bots. Geteilte Erinnerungen verwaltest du in der Gesamtübersicht.",
+      "model": "Modell und Denkaufwand auswählen.",
       "tools": "Verbindungen, Werkzeugrechte und Skills dieses Bots.",
       "secrets": "Geheimnisse, die dieser Bot hält.",
       "export": "Freigabedatei, Datenexport und Systemprompt.",

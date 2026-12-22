@@ -556,6 +556,46 @@ await check("icon hint: a pixel of list settling keeps a hovered button's hint",
   await context.close();
 });
 
+await check("hint viewport edges: measured width stays inside, flips vertically, and collapsed rail flips left", async () => {
+  const { page, context, errors } = await fx.open({ width: 1280, height: 320 });
+  await page.evaluate(() => {
+    document.body.insertAdjacentHTML("beforeend", `<div id="hint-probes" style="position:fixed;inset:0;pointer-events:none;z-index:2147483000">
+      <button data-hint="A deliberately long hint that must stay within the viewport edge" style="position:fixed;left:1px;top:150px;width:20px;height:24px;pointer-events:auto">left</button>
+      <button data-hint="A deliberately long hint that must stay within the viewport edge" style="position:fixed;right:1px;top:150px;width:20px;height:24px;pointer-events:auto">right</button>
+      <button data-hint="A deliberately long hint that must stay within the viewport edge" style="position:fixed;left:180px;top:1px;width:24px;height:20px;pointer-events:auto">top</button>
+      <button data-hint="A deliberately long hint that must stay within the viewport edge" style="position:fixed;left:180px;bottom:1px;width:24px;height:20px;pointer-events:auto">bottom</button>
+      <div class="sidebar-collapsed"><button data-hint="Collapsed rail item" style="position:fixed;right:1px;top:100px;width:24px;height:24px;pointer-events:auto">rail</button></div>
+    </div>`);
+  });
+  for (const [name, edge] of [["left", "left"], ["right", "right"], ["top", "top"], ["bottom", "bottom"], ["rail", "left"]]) {
+    const target = page.locator(`#hint-probes button`).filter({ hasText: name });
+    await target.hover();
+    const hint = page.locator(".action-hint");
+    await hint.waitFor({ state: "visible" });
+    await sleep(20);
+    const box = await hint.boundingBox();
+    const targetBox = await target.boundingBox();
+    assert.ok(box.x >= 7 && box.x + box.width <= 1273, `${name} hint horizontal bounds ${JSON.stringify(box)}`);
+    assert.ok(box.y >= 7 && box.y + box.height <= 313, `${name} hint vertical bounds ${JSON.stringify(box)}`);
+    if (name === "rail") assert.ok(Math.abs((targetBox.x - (box.x + box.width)) - 10) < 1, `collapsed rail hint flips left with a 10px gap, got ${JSON.stringify({ box, targetBox })}`);
+    if (edge === "top") assert.ok(box.y > 20, "top hint flips below its target");
+    if (edge === "bottom") assert.ok(box.y + box.height < 300, "bottom hint flips above its target");
+    if (name === "left") {
+      await target.evaluate(node => { node.dataset.hint = "long-name".repeat(150); });
+      await page.waitForFunction(() => document.querySelector(".action-hint")?.textContent.length > 1000);
+      const long = await hint.boundingBox();
+      assert.ok(long.y >= 7 && long.y + long.height <= 313, "long names stay inside a short viewport");
+      assert.ok(long.y + long.height <= targetBox.y || long.y >= targetBox.y + targetBox.height, "a long hint does not obscure the trigger");
+      await target.evaluate(node => { delete node.dataset.hint; });
+      await hint.waitFor({ state: "detached" });
+    }
+    await page.mouse.move(0, 0);
+    await sleep(20);
+  }
+  assert.deepEqual(errors, []);
+  await context.close();
+});
+
 await check("icon hint: a scroll that leaves the button in place still hides its hint", async () => {
   const { page, context, errors } = await fx.open({});
   // The 11-08 bug: the list scrolled while the hovered button stayed in place (the hover actions follow the message

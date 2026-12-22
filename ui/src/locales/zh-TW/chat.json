@@ -12,6 +12,7 @@
     "model_unconfigured": "尚未設定模型。請在設定的「模型」頁面連接 Codex 或新增 API 金鑰。",
     "no_active_members": "這個群組沒有可用成員，還原後請先新增至少一個 Bot。",
     "no_step_in_flight": "Bot 正在思考,沒有可停止的步驟。要結束這次執行,請選擇「全部停止」。",
+    "steer_target_changed": "原任務已無法接收這則訊息。點選「編輯」確認後重新傳送。",
     "run_not_running": "該執行已不在進行中。"
   },
   "attachment": {
@@ -74,6 +75,9 @@
     "style": "樣式"
   },
   "botSettings": {
+    "edit_history": "本次開啟設定後的歷史版本",
+    "restore_draft": "還原為草稿",
+    "empty_instructions": "未填寫指令",
     "nav": "Bot 設定分區",
     "avatar_title": "頭像",
     "avatar_hint": "這隻貓在清單和聊天裡的樣子。",
@@ -89,7 +93,9 @@
     "delete_hint": "刪除這個 Bot 和它的聊天，無法復原。",
     "section": {
       "identity": "資料",
-      "role": "職能與模型",
+      "role": "性格",
+      "memory": "長期記憶",
+      "model": "模型",
       "tools": "工具",
       "secrets": "金鑰",
       "export": "匯出",
@@ -97,7 +103,9 @@
     },
     "desc": {
       "identity": "頭像、名稱和主要助理。",
-      "role": "這個 Bot 的職能與所用模型。",
+      "role": "寫下這個 Bot 的做事方式、說話風格和判斷原則。",
+      "memory": "這裡只顯示這個 Bot 的私人記憶。共享記憶可在全部記憶中管理。",
+      "model": "選擇模型和推理強度。",
       "tools": "此 Bot 的連線、工具權限和技能。",
       "secrets": "這個 Bot 保存的金鑰。",
       "export": "分享檔案、資料匯出和系統提示詞。",

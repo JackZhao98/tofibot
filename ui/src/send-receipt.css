@@ -23,8 +23,9 @@
 .workspace .send-receipt-hint { flex-basis:100%; text-align:right; color:var(--muted); }
 .workspace .message-user .send-receipt.is-retrying { gap:5px; }
 .workspace .send-receipt.is-retrying svg { flex:none; }
-/* Edit and Delete live in the failed message's right-click menu (UnsentMenu); a touch screen has no right-click until 3.4's long-press menu, so the line keeps them there. */
-@media (hover:hover) and (pointer:fine) { .workspace .send-receipt-action { display:none; } }
+/* Keep Edit visible when the original task ended, even on desktop: it
+   replaces Retry as the way to send the message after reviewing it. */
+@media (hover:hover) and (pointer:fine) { .workspace .send-receipt:not([data-reason="steer_target_changed"]) .send-receipt-action { display:none; } }
 @media (pointer:coarse) { .workspace .send-receipt-action { position:relative; } .workspace .send-receipt-action::after { content:""; position:absolute; inset:-15px -8px; } }
 @media (prefers-reduced-motion:no-preference) {
   .workspace .send-receipt.is-failed, .workspace .send-receipt.is-retrying { animation:send-receipt-note-in var(--m-base) var(--ease-out); }

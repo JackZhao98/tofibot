@@ -95,6 +95,8 @@ type ToolCallDelta struct {
 }
 
 type Request struct {
+	// Hooks are optional, run-scoped policy and observation callbacks.
+	Hooks                  *Hooks
 	ApprovalExpiryRecovery bool
 	// StructuredOutput runs the say protocol: plain assistant text is private
 	// and only the send_message tool shows the person anything.
@@ -175,6 +177,10 @@ type Request struct {
 	// returns the text of what reached the run since the last boundary (already
 	// marked read) or an empty string. See agent.AgentConfig.DrainInbox.
 	DrainInbox func(turnsLeft int) (text string, refill bool, err error)
+	// Steer is a coalesced wakeup, not a message. A stale wakeup after a
+	// withdrawal or boundary read must not preempt the next model request.
+	Steer        <-chan struct{}
+	SteerPending func() bool
 	// BeginStep is called when a tool call starts executing. interrupt cancels
 	// that one call's context and nothing else: the call returns a typed
 	// step_interrupted outcome and the run goes on. end is called when the call

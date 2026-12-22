@@ -76,7 +76,7 @@ function LiveToolLine({ runId, items, now, botName, senderId }: { runId: string;
   return <CompactLiveLine label={label} botId={senderId ?? items[0]?.bot_id ?? ""} botName={botName} at={new Date(runStart ?? now).toISOString()} showName={Boolean(senderId)} ariaLabel={t("live.status_label", { name: botName })} onOpen={() => reveal(runId)} />;
 }
 /** Short run durations keep their tenths; longer runs read as minutes and hours. */
-function formatRunDuration(ms: number, precise = true) {
+export function formatRunDuration(ms: number, precise = true) {
   const total = ms / 1000;
   if (total < 60) return precise ? `${total.toFixed(1)}s` : `${Math.floor(total)}s`;
   const rounded = Math.round(total), hours = Math.floor(rounded / 3600), minutes = Math.floor(rounded % 3600 / 60), secs = rounded % 60;

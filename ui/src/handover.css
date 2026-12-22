@@ -1,11 +1,16 @@
 @layer legacy {
 /* The takeover overlay: a large ScreenPanel straight on the scrim (the bezel is its edge), with one strip under it for the ask and the status. Layout only.
    The width fits the 16:10 screen, the chin and the strip into the window height. */
-.takeover-sheet{display:grid;justify-items:center;gap:12px;width:min(1120px,100%,calc((100dvh - 220px) * 1.6 + 40px));outline:0}
-.takeover-stage{width:100%}
+.takeover-sheet{display:grid;grid-template-columns:minmax(0,1fr);justify-items:center;gap:12px;width:min(1120px,100%,max(400px,calc((100dvh - 220px) * 1.6 + 40px)));max-height:calc(100dvh - 48px);overflow:auto;overscroll-behavior:contain;outline:0}
+.takeover-stage{width:100%;min-width:0}
+.takeover-stage .tb-device-source{max-width:calc(100% - 64px);overflow:hidden;white-space:nowrap;pointer-events:none}
+.takeover-request .takeover-banner-host{overflow-wrap:anywhere}
 .takeover-lines{box-sizing:border-box;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 16px;width:100%;padding:10px 14px;border:var(--border-1) solid var(--line);border-radius:var(--radius-md);background:var(--surface);color:var(--ink)}
-.takeover-ask{flex:1 1 280px;min-width:0;font:400 14px/1.55 var(--font-body)}
+.takeover-ask{flex:1 1 280px;min-width:0;overflow-wrap:anywhere;max-height:22dvh;overflow:auto;font:400 14px/1.55 var(--font-body)}
 .takeover-ask p{margin:0}
+.takeover-actions{display:flex;flex:1 0 100%;justify-content:flex-end;align-items:center;flex-wrap:wrap;gap:8px;margin-top:4px}
+.takeover-actions>.tb-btn{min-height:44px;max-width:100%;overflow-wrap:anywhere}
+.takeover-actions>.tb-btn--primary{min-width:190px;font-weight:650}
 .takeover-status{flex:1 0 100%;margin:0}
 .takeover-sheet .tb-device-screen .computer-screen.handover-video-hidden{display:none}
 .takeover-sheet .tb-device-screen .computer-screen.handover-video-pending{opacity:0}
@@ -13,7 +18,7 @@
 .takeover-sheet .takeover-wait{position:absolute;inset:0;display:grid;align-content:center;padding:0 24px}
 @media(max-width:767px){
   /* A phone sheet hides the chat behind it: it fills the scrim (the scrim's 24px padding is taken back) on the page ground. */
-  .takeover-sheet{box-sizing:border-box;width:calc(100% + 48px);min-height:100dvh;margin:-24px;padding:max(env(safe-area-inset-top),16px) 24px 24px;align-content:start;background:var(--bg)}
+  .takeover-sheet{box-sizing:border-box;width:calc(100% + 48px);height:100dvh;max-height:100dvh;margin:-24px;padding:max(env(safe-area-inset-top),16px) 16px max(env(safe-area-inset-bottom),24px);align-content:start;background:var(--bg)}
   /* The touch-keys button sits in the screen's bottom-left corner, clear of the site label and the close button. */
   .takeover-sheet .tb-device-screen .remote-desktop>.remote-control-bar.is-touch-keys{position:absolute;z-index:3;left:8px;bottom:8px;padding:0}
 }
@@ -44,7 +49,7 @@
 @layer legacy {
 /* The open-takeover call-out: pinned under the chat header and on the Bot computer, raised so it reads as "your turn", not as a log line.
    Only properties the kit Banner leaves unset are added here (the kit sits outside the layers and wins). */
-.workspace .takeover-banner-slot{position:absolute;z-index:var(--z-pill);left:0;right:0;top:calc(var(--chat-header-height,64px) + 8px);display:flex;justify-content:center;padding:0 clamp(16px,5vw,80px);pointer-events:none}
+.workspace .takeover-banner-slot{position:absolute;z-index:var(--z-pill);left:0;right:calc(var(--context-room,0px) + var(--takeover-scrollbar,var(--scroll-bar-w,0px)));top:calc(var(--chat-header-height,64px) + 8px);display:flex;justify-content:center;padding:0 clamp(18px,4vw,64px);pointer-events:none}
 .workspace .takeover-banner-slot>.takeover-banner{pointer-events:auto;width:100%;max-width:var(--v2-chat-width);box-sizing:border-box;box-shadow:var(--shadow-lg);animation:takeover-banner-in var(--m-base,220ms) var(--ease-out,ease-out) both}
 .workspace .takeover-banner .tb-banner-text>span{display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;overflow:hidden;color:var(--ink-soft)}
 .workspace .takeover-banner-host{font:500 12.5px/1.5 var(--font-mono);color:var(--ink)}
@@ -54,5 +59,7 @@
 .workspace .computer-detail>.takeover-banner{margin:0 0 8px}
 @keyframes takeover-banner-in{from{opacity:0;transform:translateY(-6px)}to{opacity:1;transform:none}}
 @media(prefers-reduced-motion:reduce){.workspace .takeover-banner-slot>.takeover-banner{animation:none}}
-@media(max-width:560px){.workspace .takeover-banner-slot{padding:0 16px}.workspace .takeover-banner-actions.is-side{display:none}.workspace .takeover-banner-actions.is-below{display:flex}.workspace .takeover-banner-actions>.tb-btn{min-height:44px}}
+@media(max-width:767px){.workspace .takeover-banner-slot{padding:0 16px}}
+@media(max-width:560px){.workspace .takeover-banner-actions.is-side{display:none}.workspace .takeover-banner-actions.is-below{display:flex}.workspace .takeover-banner-actions>.tb-btn{min-height:44px}}
+@media(max-width:560px){.takeover-actions{display:grid;grid-template-columns:1fr}.takeover-actions>.tb-btn{width:100%}}
 }

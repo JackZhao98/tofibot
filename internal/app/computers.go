@@ -42,6 +42,7 @@ const (
 )
 
 var computerActions = map[string]bool{
+	"assistant.codex": true, "assistant.claude": true,
 	"browser.open": true, "browser.navigate": true, "browser.read": true, "browser.snapshot": true, "browser.click": true, "browser.type": true, "browser.key": true, "browser.scroll": true, "browser.back": true, "browser.close": true,
 	"files.list": true, "files.read": true, "files.write": true,
 	"screen.capture": true, "desktop.click": true, "desktop.type": true, "desktop.key": true,
@@ -631,6 +632,11 @@ func validateComputerArgs(action string, raw json.RawMessage) error {
 			}
 		}
 		return nil
+	case "assistant.codex", "assistant.claude":
+		if _, ok := assistantPrompt(raw); !ok {
+			return errors.New("local assistant takes only a prompt up to 4096 bytes")
+		}
+		return nil
 	case "sandbox.exec":
 		var v struct {
 			Command string `json:"command"`
@@ -694,6 +700,9 @@ func validateHostInfoArgs(raw json.RawMessage) error {
 }
 
 func (s *Store) queueComputerJob(r Run, deviceID, action string, args json.RawMessage) (ComputerJob, error) {
+	if isLocalAssistant(action) && (r.BotID == "" || r.ID == "") {
+		return ComputerJob{}, tooloutcome.InvalidArguments("local assistants require an approved run")
+	}
 	if browserActions[action] && r.BotID == "" {
 		return ComputerJob{}, browserError("app_not_allowed", "not_executed")
 	}
@@ -1526,7 +1535,7 @@ func (s *Server) computerTools(r Run) []Tool {
 		b, _ := json.Marshal(map[string]any{"computers": items, "note": "A computer with online=false is offline and cannot run actions; pick an online one."})
 		return string(b), nil
 	}}
-	action := Tool{Name: "computer_action", Timeout: computerToolTimeout, Description: "Run one explicitly granted action on a Bot computer from list_computers; pick the one the person named, otherwise the Bot workspace. A Bot computer is used by one Bot at a time; a busy or detached one answers with an error, and work that does not need it goes on. Use only capabilities currently advertised by that computer; an action name does not grant access or enable an unavailable runtime, and callers cannot override local grants or execution policy. Desktop input on a paired Mac needs args.effect, and sandbox.exec changes files with no rollback: the args field lists the rules. host.info on the service host reads its OS and architecture.", Parameters: objectSchema(map[string]any{"computer_id": map[string]any{"type": "string"}, "action": map[string]any{"type": "string"}, "args": map[string]any{"type": "object", "description": "Action arguments. Desktop input on a paired Mac (click, double_click, triple_click, drag, scroll, type, key; not move or capture): add effect, either none or what it changes (submit, send, purchase, delete, and so on). No effect counts as consequential: anything but none is reviewed and may need the person's approval, as on the Bot computer. A system permission or privacy prompt on a Mac is the person's to answer: tell them and leave it. Names and fields are those of computer_desktop; drag takes from and to. When a paired Mac advertises sandbox.exec, pass only command: it runs for at most 30 seconds in the locally authorized directory and directly changes its files, with no automatic rollback. It does not grant network, SSH keys, Keychain or arbitrary host toolchains. A stopped managed process group does not prove every detached descendant stopped. Inspect exitCode, stderr and cancellation before claiming success; do not retry uncertain writes automatically."}}, []string{"computer_id", "action", "args"}), Identity: func(raw json.RawMessage) tooloutcome.Identity {
+	action := Tool{Name: "computer_action", Timeout: computerToolTimeout, Description: "Run one explicitly granted action on a Bot computer from list_computers; pick the one the person named, otherwise the Bot workspace. A Bot computer is used by one Bot at a time; a busy or detached one answers with an error, and work that does not need it goes on. Use only capabilities currently advertised by that computer; an action name does not grant access or enable an unavailable runtime, and callers cannot override local grants or execution policy. Desktop input on a paired Mac needs args.effect, and sandbox.exec changes files with no rollback: the args field lists the rules. host.info on the service host reads its OS and architecture.", Parameters: objectSchema(map[string]any{"computer_id": map[string]any{"type": "string"}, "action": map[string]any{"type": "string"}, "args": map[string]any{"type": "object", "description": "Action arguments. For assistant.codex or assistant.claude supply only prompt (up to 4096 bytes); requires human consent and may use paid quota. Text advice only, no files. Desktop input on a paired Mac (click, double_click, triple_click, drag, scroll, type, key; not move or capture): add effect, either none or what it changes (submit, send, purchase, delete, and so on). No effect counts as consequential: anything but none is reviewed and may need the person's approval, as on the Bot computer. A system permission or privacy prompt on a Mac is the person's to answer: tell them and leave it. Names and fields are those of computer_desktop; drag takes from and to. When a paired Mac advertises sandbox.exec, pass only command: it runs for at most 30 seconds in the locally authorized directory and directly changes its files, with no automatic rollback. It does not grant network, SSH keys, Keychain or arbitrary host toolchains. A stopped managed process group does not prove every detached descendant stopped. Inspect exitCode, stderr and cancellation before claiming success; do not retry uncertain writes automatically."}}, []string{"computer_id", "action", "args"}), Identity: func(raw json.RawMessage) tooloutcome.Identity {
 		var in struct {
 			ComputerID string          `json:"computer_id"`
 			Action     string          `json:"action"`
@@ -1575,6 +1584,9 @@ func (s *Server) computerTools(r Run) []Tool {
 				}
 			}
 			return s.computerActionOn(ctx, r, v.ComputerID, v.Action, v.Args)
+		}
+		if isLocalAssistant(v.Action) {
+			return "", tooloutcome.InvalidArguments("local assistant device is not attached")
 		}
 		j, err := s.store.queueComputerJob(r, v.ComputerID, v.Action, v.Args)
 		if err != nil {

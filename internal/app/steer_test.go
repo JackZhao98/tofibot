@@ -430,6 +430,8 @@ func TestAMessageDuringAScheduledRunStartsARunAndYieldsIt(t *testing.T) {
 	if ok, err := s.store.SetRunStatus(scheduled.ID, "running", ""); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
+	wake, done := s.store.watchSteering(scheduled.ID)
+	defer done()
 	_, runs, queued, _, err := s.store.addUserRunsSteering(c.ID, "Quick question while you work.", "during-schedule", []runSpec{{BotID: old.BotID, Model: old.Model}}, nil)
 	// The run waits for the Bot's lane, so the message shows as queued for that run.
 	if err != nil || len(runs) != 1 || len(queued) != 1 || queued[0].RunID != runs[0].ID {
@@ -437,6 +439,9 @@ func TestAMessageDuringAScheduledRunStartsARunAndYieldsIt(t *testing.T) {
 	}
 	if steered, err := s.store.HasSteeringSuccessor(scheduled.ID); err != nil || !steered {
 		t.Fatalf("the scheduled run does not yield: %v %v", steered, err)
+	}
+	if len(wake) != 1 || !s.store.steerPending(scheduled.ID) {
+		t.Fatal("scheduled run did not receive the wake for its successor")
 	}
 }
 

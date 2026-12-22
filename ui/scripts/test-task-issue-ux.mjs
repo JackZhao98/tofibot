@@ -21,6 +21,14 @@ try {
  const {mergeRunUpdates}=await server.ssrLoadModule("/src/runMerge.ts");
  const view=(fixture,locale="zh-CN")=>p.presentTaskIssue({...fixture,locale,summary:fixture.summaries?.[0]});
  const markup=(fixture,locale="zh-CN")=>renderToStaticMarkup(createElement(TaskRunBlock,{owner:p.buildTaskOwners([fixture.run],fixture.messages,fixture.questions,fixture.drafts)[0],...fixture,messages:fixture.messages,locale,onOpenTools:()=>{},onRefresh:async()=>{},renderQuestion:q=>createElement("p",{key:q.question_id,"data-valid-proposal":q.question_id},q.question),renderDraft:d=>createElement("p",{key:d.draft_id,"data-draft-status":d.status},d.demo?"Demo; not sent":d.status)}));
+ // Stop is still visible without a partial reply or a tool log. A delayed
+ // question snapshot must not displace the cancellation signal.
+ const stoppingRun = { ...run, status: "cancelled", stop_state: "stopping" };
+ const stopFixture = { run: stoppingRun, messages: [request], tools: [], questions: [], drafts: [], summaries: [], details: {} };
+ assert.match(markup(stopFixture), /正在停止/);
+ assert.match(markup({ ...stopFixture, run: { ...stoppingRun, stop_state: "unknown" } }), /核实后再重试/);
+ assert.equal(p.taskPhaseLabel({ run: stoppingRun, questions: [question], locale: "en" }), "Stopping…");
+ assert.equal(p.taskPhaseLabel({ run: { ...run, status: "cancelled" }, locale: "en" }), "This workflow stopped");
  // 1. Independent context and later model failure, one issue, safe diagnostic copy.
  const incident=scenario("incident"), issue=view(incident), html=markup(incident);
  // The blocked step is red on the step itself; only the run-level overload raises a card.

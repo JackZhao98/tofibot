@@ -35,7 +35,7 @@ func TestLocalMomentAcrossUTCMidnight(t *testing.T) {
 }
 
 func TestReviewerPolicyVersionAndText(t *testing.T) {
-	if autoReviewPolicyVersion != "mcp-all-external-v9" || autoReviewProvenance != "host-mcp-review-binding-v9" {
+	if autoReviewPolicyVersion != "mcp-all-external-v11" || autoReviewProvenance != "host-mcp-review-binding-v11" {
 		t.Fatalf("policy identity not bumped: %s %s", autoReviewPolicyVersion, autoReviewProvenance)
 	}
 	for _, want := range []string{

@@ -1,6 +1,7 @@
 package agent
 
 import (
+	"context"
 	"fmt"
 	"time"
 
@@ -62,7 +63,7 @@ func buildTaskStatusTool(bgManager *BackgroundTaskManager) ExtraBuiltinTool {
 				"required": []string{"task_id"},
 			},
 		},
-		Handler: func(args map[string]any) (string, error) {
+		HandlerCtx: func(ctx context.Context, args map[string]any) (string, error) {
 			taskID, _ := args["task_id"].(string)
 			if taskID == "" {
 				return "Error: task_id is required", nil
@@ -77,21 +78,19 @@ func buildTaskStatusTool(bgManager *BackgroundTaskManager) ExtraBuiltinTool {
 				}
 			}
 
+			var wait time.Duration
 			if shouldWait {
-				result := bgManager.WaitResult(taskID, time.Duration(timeoutSec)*time.Second)
-				if result == nil {
-					return fmt.Sprintf("Task %s: still running after %ds wait. Try again later or increase timeout.", taskID, timeoutSec), nil
-				}
-				output := result.FormatForAgent()
-				return fmt.Sprintf("Task %s completed (exit=%d, %dms):\n%s",
-					taskID, result.ExitCode, result.DurationMs, smartTruncate(output, 4000)), nil
+				wait = time.Duration(timeoutSec) * time.Second
 			}
-
-			// Non-blocking check
-			result := bgManager.GetResult(taskID)
+			result, known := bgManager.result(ctx, taskID, wait)
+			if !known {
+				return "", fmt.Errorf("background task %s not found in this run", taskID)
+			}
 			if result == nil {
-				active := bgManager.ActiveCount()
-				return fmt.Sprintf("Task %s: still running (%d active background tasks). Use wait=true to wait for completion.", taskID, active), nil
+				if err := ctx.Err(); err != nil {
+					return "", err
+				}
+				return fmt.Sprintf("Task %s is still running. Its outcome is pending. Use wait=true to wait for completion.", taskID), nil
 			}
 
 			output := result.FormatForAgent()
@@ -156,9 +155,9 @@ func buildTaskStopTool(bgManager *BackgroundTaskManager) ExtraBuiltinTool {
 				return "Error: task_id is required", nil
 			}
 			if bgManager.CancelTask(taskID) {
-				return fmt.Sprintf("Task %s cancelled.", taskID), nil
+				return fmt.Sprintf("Cancellation requested for task %s. Check its result with tofi_task_status.", taskID), nil
 			}
-			return fmt.Sprintf("Task %s not found or already completed.", taskID), nil
+			return fmt.Sprintf("Task %s not found, already stopping or completed.", taskID), nil
 		},
 	}
 }

@@ -24,11 +24,12 @@ const entries = [
   entry("mem-group", { title: "Launch is on Friday", description: "Ship by end of day.", scope: "group", conversation_id: GROUP.id, bot_id: "", bot_name: "", conversation_name: GROUP.name, conversation_kind: "group" }),
 ];
 
-async function open(width = 1440, theme = "light") {
+async function open(width = 1440, theme = "light", ownSettings = false) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, deviceScaleFactor: 2, colorScheme: theme });
   const page = await context.newPage();
   page.on("pageerror", error => errors.push(error.message));
   const state = { info: { kind: "firecracker", state: "ready" }, capture: "image", messages: [], conversation: DM, requests: [], calls: [], entries: entries.map(item => ({ ...item })), convMemories: [{ ...saved }] };
+  if (ownSettings) state.convMemories = state.entries;
   await installStubs(page, state);
   await page.route("**/api/**", async route => {
     const url = new URL(route.request().url()); const p = url.pathname; const method = route.request().method();
@@ -47,9 +48,9 @@ async function open(width = 1440, theme = "light") {
     if (p === `/api/conversations/${DM.id}/runs`) return json({ runs: [{ id: "run-1", conversation_id: DM.id, bot_id: BOT.id, status: "completed", trigger_message_id: "msg-1", created_at: NOW, updated_at: NOW, final_origin: "" }], has_more: false });
     return route.fallback();
   });
-  await page.goto(origin + "/");
+  await page.goto(origin + (ownSettings ? `/b/${BOT.id}/settings#memory` : "/"));
   await page.evaluate(value => { document.documentElement.dataset.theme = value; }, theme);
-  if (width < 700) await page.locator(".conversation-row").first().click();
+  if (width < 700 && !ownSettings) await page.locator(".conversation-row").first().click();
   await page.locator(".chat-header").waitFor();
   await page.waitForTimeout(700);
   return { context, page, state };
@@ -117,6 +118,36 @@ const shot = async (page, name) => { if (shots) await page.screenshot({ path: re
   await page.locator(".sidebar-account-menu button", { hasText: "Memory" }).first().click();
   await page.locator(".memories-page .memories-section").first().waitFor();
   await shot(page, "page-dark");
+  await context.close();
+}
+// 4. Bot settings use the active Bot's own records even if the snapshot also carries shared or unrelated ones.
+for (const width of [1440, 390]) {
+  const { context, page, state } = await open(width, "light", true);
+  page.setDefaultTimeout(6000);
+  const panel = page.locator(".bs-section[data-section=memory] .memory-panel");
+  await panel.locator(".memory-title").first().waitFor();
+  assert.deepEqual(await panel.locator(".memory-title").allTextContents(), ["Prefers metric units", "Works in the evening"]);
+  await shot(page, "bot-memory-" + width);
+  const card = panel.locator(".memory-card").first();
+  await card.getByRole("button", { name: "Edit", exact: true }).click();
+  const content = card.getByLabel("Edit memory", { exact: true });
+  await content.fill("Use kilograms for every weight.");
+  await card.getByRole("button", { name: "Save", exact: true }).click();
+  await card.getByRole("button", { name: /Earlier versions/ }).click();
+  assert.equal(state.calls.length, 1);
+  assert.deepEqual(JSON.parse(state.calls[0].slice("PATCH mem-metric ".length)), {
+    content: "Use kilograms for every weight.", expected: { content: saved.content },
+  });
+  await card.getByRole("button", { name: "Restore as draft" }).click();
+  assert.equal(await content.inputValue(), saved.content);
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "Keep editing" }).click();
+  assert.equal(await content.inputValue(), saved.content);
+  assert.equal(state.calls.length, 1, "restoring and keeping a draft does not publish it");
+  await card.getByRole("button", { name: "Cancel" }).click();
+  await card.getByRole("button", { name: "View full memory" }).click();
+  await card.getByRole("button", { name: "From a conversation" }).click();
+  await page.locator(".bot-settings").waitFor({ state: "detached" });
   await context.close();
 }
 await browser.close(); server.close();

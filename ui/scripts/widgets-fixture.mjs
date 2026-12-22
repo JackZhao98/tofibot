@@ -32,11 +32,11 @@ export const usageFor = (conversationId, { split = true, snapshot = true, total 
 });
 
 /**
- * `state` is read live by the stubs: { artifacts: {[conversationId]: item[]}, messages: {[conversationId]: message[]}, ownership, settings: {widget_artifacts_auto, widget_computer_auto},
+ * `state` is read live by the stubs: { artifacts: {[conversationId]: item[]}, messages: {[conversationId]: message[]}, runs, toolActivities, ownership, settings: {widget_artifacts_auto, widget_computer_auto},
  * events: {[conversationId]: [{id, type, data}]}, info }. `push(conversationId, type, data)` queues a conversation stream event.
  */
 export function newState() {
-  const state = { info: { kind: "firecracker", state: "ready" }, capture: "image", ownership: { owner: null, waiting: [] }, artifacts: {}, messages: {}, events: {}, settings: {}, nextEvent: 1, requests: [] };
+  const state = { info: { kind: "firecracker", state: "ready" }, capture: "image", ownership: { owner: null, waiting: [] }, artifacts: {}, messages: {}, runs: [], toolActivities: [], events: {}, settings: {}, nextEvent: 1, requests: [] };
   state.push = (conversationId, type, data) => { (state.events[conversationId] ??= []).push({ id: state.nextEvent++, type, data }); };
   /** A Bot's file arrives: the message is stored, listed under artifacts, and announced on the stream. */
   state.addFile = (n, conversation = DM, bot = BOT) => {
@@ -71,6 +71,11 @@ export async function openWorkspace(browser, origin, state, { width = 1440, heig
       const all = Object.values(state.artifacts).flat();
       const items = scope === "conversation" ? all.filter(item => item.conversation_id === id) : scope === "bot" ? all.filter(item => item.bot_id === id) : all;
       return json({ items: items.sort((a, b) => b.message_seq - a.message_seq).slice(0, Number(url.searchParams.get("limit") || 50)), next_cursor: "" });
+    }
+    const activity = p.match(/^\/api\/conversations\/([^/]+)\/(runs|tools)$/);
+    if (activity) {
+      const matches = row => row.conversation_id === activity[1];
+      return json(activity[2] === "runs" ? { runs: state.runs.filter(matches) } : { activities: state.toolActivities.filter(matches), summaries: [] });
     }
     if (p.endsWith("/memories") && route.request().method() === "GET" && state.memoryGate) { await state.memoryGate; return json({memories: []}); }
     const usage = p.match(/^\/api\/conversations\/([^/]+)\/usage$/);

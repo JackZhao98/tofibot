@@ -25,6 +25,18 @@ export function conversationPath(conversation: Conversation, bots: Bot[]): strin
   return botID ? `/b/${encodeURIComponent(botID)}` : null;
 }
 
+/** Return to the most recently visited chat still visible in the current account. */
+export function conversationAfterBotDeletion(conversationID: string, recentlyViewed: string[], bots: Bot[], conversations: Conversation[]): Conversation | undefined {
+  const available = new Map(conversations.map(item => [item.id, item]));
+  for (const id of recentlyViewed) {
+    if (id === conversationID) continue;
+    const conversation = available.get(id);
+    if (!conversation || conversation.archived || conversation.user_visible === false) continue;
+    if (conversation.kind === "group" || bots.some(bot => !bot.archived && bot.dm_conversation_id === id && (!conversation.bot_id || conversation.bot_id === bot.id))) return conversation;
+  }
+  return undefined;
+}
+
 // Resolve only from the authenticated index. A URL never authorizes fetching
 // another account's conversation, or opening an internal Bot-to-Bot chat.
 export function resolveConversationRoute(route: ConversationRoute, bots: Bot[], conversations: Conversation[]): Conversation | undefined {

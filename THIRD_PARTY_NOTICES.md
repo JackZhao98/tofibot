@@ -114,12 +114,12 @@ The build files are `deploy/microvm/Dockerfile`, `deploy/microvm/build-images.sh
 | open-computer-use (iFurySt) | 1.1.2 | MIT | https://github.com/iFurySt/open-computer-use |
 | gogcli (`gog`) | v0.40.0 | MIT | https://github.com/openclaw/gogcli |
 | python-pptx | 1.0.2 | MIT | https://github.com/scanny/python-pptx |
-| Python packages from the distribution: openpyxl, python-docx, matplotlib, pandas, reportlab, pypdf, Pillow, lxml, XlsxWriter, typing-extensions, python3-gi | distribution versions | Each package declares its own license | https://packages.ubuntu.com/ |
+| Python packages from the distribution: openpyxl, python-docx, matplotlib, pandas, reportlab, pypdf, Pillow, lxml, XlsxWriter, typing-extensions, python3-gi, Requests, Beautiful Soup, Soup Sieve, PyYAML, tabulate, xlrd | distribution versions | Each package declares its own license | https://packages.ubuntu.com/ |
 | LibreOffice (core, Writer, Calc, Impress) | distribution version | MPL-2.0 | https://www.libreoffice.org/ |
 | Tesseract OCR | distribution version | Apache-2.0 | https://github.com/tesseract-ocr/tesseract |
 | Poppler utilities | distribution version | GPL-2.0-or-later (upstream also offers GPL-3.0) | https://poppler.freedesktop.org/ |
 | Pandoc | distribution version | GPL-2.0-or-later | https://pandoc.org/ |
-| FFmpeg, ImageMagick, Xvfb, Fluxbox, xdotool, ripgrep, Git, OpenSSH client and the other distribution tools in the Dockerfile | distribution versions | Each package declares its own license | https://packages.ubuntu.com/ |
+| FFmpeg, ImageMagick, Xvfb, Fluxbox, xdotool, ripgrep, Git, OpenSSH client, jq, SQLite, Zip, librsvg, img2pdf and the other distribution tools in the Dockerfile | distribution versions | Each package declares its own license | https://packages.ubuntu.com/ |
 | Fonts: Liberation, Noto CJK | distribution versions | SIL OFL 1.1 | https://github.com/liberationfonts/liberation-fonts , https://github.com/notofonts/noto-cjk |
 
 The Guest image also contains the `tofi-guest` program, which is built from this repository (section 1 lists its Go modules).

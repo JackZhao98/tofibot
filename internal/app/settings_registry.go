@@ -176,6 +176,8 @@ var settingsLegacyLinks = map[string]string{
 var botSettingsPages = []settingsPage{
 	{"identity", "chat:botSettings.section.identity", nil},
 	{"role", "chat:botSettings.section.role", nil},
+	{"memory", "chat:botSettings.section.memory", nil},
+	{"model", "chat:botSettings.section.model", nil},
 	{"tools", "chat:botSettings.section.tools", nil},
 	{"secrets", "chat:botSettings.section.secrets", nil},
 	{"export", "chat:botSettings.section.export", nil},
@@ -268,9 +270,9 @@ func buildSettingsRegistry() []SettingDef {
 	d = bot("bot.avatar", KindString, riskOwn, "identity", "identity", "chat:botSettings.avatar_title")
 	d.MaxRunes = 512
 	add(d)
-	d = bot("bot.model", KindModel, riskConfirm, "role", "role", "settings:model.label")
+	d = bot("bot.model", KindModel, riskConfirm, "model", "model", "settings:model.label")
 	add(d)
-	d = bot("bot.reasoning_effort", KindEffort, riskConfirm, "role", "role", "settings:model.effort_label")
+	d = bot("bot.reasoning_effort", KindEffort, riskConfirm, "model", "model", "settings:model.effort_label")
 	add(d)
 	d = bot("bot.skills", KindBotList, riskOwn, "tools", "tools", "settings:shell.page.skills.name")
 	d.Tools = []string{"skill_enable", "skill_disable"}

@@ -7,11 +7,13 @@ import type { ComposerReply } from "./composerDraft";
  * A file that was not uploaded yet cannot be stored (a File is not serialisable); such a message comes back after a reload
  * with its file named, and "Edit" puts it in the composer to pick the file again (the draft's existing reselect flow).
  */
-export type FailReason = "offline" | "network" | "server" | "rejected";
+export type FailReason = "offline" | "network" | "server" | "rejected" | "steer_target_changed";
 export type OutboxAttachment = { key: string; id?: string; name: string; size: number; lastModified: number; type: string };
 export type OutboxEntry = {
   clientMessageId: string;
   conversationId: string;
+  /** Frozen at send time, including on an offline retry after a reload. */
+  expectedRunId?: string;
   /** The wire content, including the reply marker. */
   content: string;
   /** What the person typed, without the marker (Edit puts it back in the composer). */
@@ -36,4 +38,4 @@ export function writeOutbox(key: string, entries: readonly OutboxEntry[]) {
 }
 
 /** One outgoing message with everything a (re)send needs. `attachments[].file` is present until the upload finished or the page reloaded. */
-export type SendPayload = { conversationId: string; content: string; plain: string; reply?: ComposerReply; attachments: (OutboxAttachment & { file?: File })[]; createdAt: string; inFlight: boolean; auto: boolean };
+export type SendPayload = Pick<OutboxEntry, "conversationId" | "expectedRunId" | "content" | "plain" | "reply" | "createdAt"> & { attachments: (OutboxAttachment & { file?: File })[]; inFlight: boolean; auto: boolean };

@@ -167,7 +167,7 @@ export interface Message {
   /** The part (a task with a parent) this message of its holder belongs to; the timeline folds it under the parent's card. */
   task_id?: string;
   /** Client only: this message has not been stored by the server (yet). It never comes from the API. */
-  local?: { state: "sending" | "retrying" | "failed"; error?: string; /** Why it failed: drives the line under the bubble and whether the app tries again by itself. */ reason?: "offline" | "network" | "server" | "rejected"; /** The app already tried again on its own once (so it does not loop). */ auto?: boolean };
+  local?: { state: "sending" | "retrying" | "failed"; error?: string; /** Why it failed: drives the line under the bubble and whether the app tries again by itself. */ reason?: import("./outbox").FailReason; /** The app already tried again on its own once (so it does not loop). */ auto?: boolean };
   notice?: {
     type: string;
     /** Why a "resume" notice was posted, e.g. "restart". */
@@ -420,6 +420,8 @@ export interface Run {
   status: RunStatus;
   error?: string;
   failure?: { code: "connection_interrupted" | "execution_failed" | "no_final_answer" | "budget_exhausted" | "approval_expired" | "model_unconfigured" | "model_auth_invalid" | "model_quota_exhausted" | "org_resource_missing" | "own_models_not_allowed" | "provider_auth_failed" | "provider_quota_exhausted" | "tool_stuck" | "resumed_repeatedly" | "spend_cap_reached" | "model_content_flagged"; source: "runtime"; count?: number; /** The provider flagged the automatic re-send too (model_content_flagged). */ auto_retried?: boolean; message: string };
+  /** Cancellation fences writes immediately. Cleanup can still be pending or an effect uncertain. */
+  stop_state?: "stopping" | "unknown";
   stop_reason?: "approval_expired";
   finishing_reason?: "approval_expired";
   parent_run_id?: string;

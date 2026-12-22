@@ -283,11 +283,11 @@ func TestManualToolIndexReadSearchExplain(t *testing.T) {
 	if o != nil {
 		t.Fatal(o)
 	}
-	if page["link"] != "/b/"+e.bot.ID+"/settings#role" || page["title"] != "Bot settings › Role and model" {
+	if page["link"] != "/b/"+e.bot.ID+"/settings#role" || page["title"] != "Bot settings › Personality" {
 		t.Fatalf("read: %+v", page)
 	}
 	body, _ := page["body"].(string)
-	if strings.Contains(body, "{bot}") || strings.Contains(body, "{{ui:") || !strings.Contains(body, "`bot.model`") {
+	if strings.Contains(body, "{bot}") || strings.Contains(body, "{{ui:") || !strings.Contains(body, "`bot.instructions`") || strings.Contains(body, "`bot.model`") {
 		t.Fatalf("body: %s", body)
 	}
 

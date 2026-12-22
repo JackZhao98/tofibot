@@ -1,4 +1,28 @@
 {
+  "assistant": {
+    "pair": "Associer un assistant CLI local",
+    "run": "Dans un terminal macOS ou Linux, lancez cette commande à la racine du dépôt TOFI.",
+    "server": "Remplacez SERVER_URL par l’adresse de votre serveur TOFI. Utilisez HTTPS. HTTP est accepté uniquement sur localhost.",
+    "code": "Saisissez ce code à usage unique à l’invite du terminal. Il expire dans 5 minutes. Ne le partagez pas.",
+    "access": "Installez Codex ou Claude Code et connectez-vous au préalable. L’assistant repère les outils dans le PATH.",
+    "loading": "Obtention du code d’association…",
+    "failed": "Impossible d’obtenir le code. Vérifiez la connexion et réessayez.",
+    "limit": "Trop de demandes. Réessayez dans quelques minutes.",
+    "expired": "Ce code a expiré.",
+    "paired": "Assistant local associé.",
+    "offline": "Impossible de vérifier la connexion. Nouvelle tentative…",
+    "refresh": "Obtenir un nouveau code",
+    "grant": "Autorisez l’accès dans le terminal. Les questions sont envoyées au fournisseur de la CLI et des frais peuvent s’appliquer. Ctrl+C arrête l’assistant et révoque les autorisations.",
+    "disconnect": "Les Bots perdent l’accès à cet appareil. Associez-le à nouveau pour le reconnecter."
+  },
+  "session": {
+    "browser": "Navigateur",
+    "desktop": "Bureau",
+    "loading": "Connexion à la page…",
+    "retry": "Aperçu indisponible. Nouvelle tentative…",
+    "fold": "Réduire",
+    "show": "Aperçu"
+  },
   "desktop": {
     "error": {
       "resource_limit_count_one": "Ressources du bureau partagé indisponibles ({{count}} session active). Réessayez plus tard.",
@@ -785,7 +809,9 @@
       "folders": "Dossiers",
       "on": "Activé",
       "off": "Désactivé",
-      "managed_there": "L’accès se gère dans Tofi sur ce Mac."
+      "managed_there": "L’accès se gère dans Tofi sur ce Mac.",
+      "codex": "Codex",
+      "claude": "Claude Code"
     },
     "mac": {
       "no_access": "Aucun accès accordé",

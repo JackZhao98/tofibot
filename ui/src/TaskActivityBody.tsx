@@ -1,4 +1,5 @@
 import * as Collapsible from "@radix-ui/react-collapsible";
+export { TaskIssueCard } from "./TaskIssueCard";
 import { Button } from "./ds/Button/Button";
 import { CollapsibleContent } from "./ds/Collapsible/Collapsible";
 import { lazy, Suspense, type ReactNode } from "react";

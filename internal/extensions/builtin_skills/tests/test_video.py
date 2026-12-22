@@ -10,8 +10,8 @@ from _support import SKILLS, need_programs
 PATH = os.path.join(SKILLS, "video", "SKILL.md")
 
 
-def commands():
-    with open(PATH, encoding="utf-8") as handle:
+def commands(path=PATH):
+    with open(path, encoding="utf-8") as handle:
         return re.findall(r"`(ffmpeg [^`]+)`", handle.read())
 
 
@@ -66,9 +66,15 @@ class VideoSkillCommands(unittest.TestCase):
         self.assertEqual(result.stdout.split(), ["pts_time:0", "pts_time:2", "pts_time:4"])
 
     def test_contact_sheet_command_writes_a_picture(self):
-        result = shell(self.find("tile="), self.folder)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertGreater(os.path.getsize(os.path.join(self.folder, "sheet.png")), 0)
+        for skill, filename in (("video", "in.mp4"), ("video-edit", "out.mp4")):
+            with self.subTest(skill=skill), tempfile.TemporaryDirectory() as folder:
+                shutil.copyfile(os.path.join(self.folder, "in.mp4"), os.path.join(folder, filename))
+                examples = commands(os.path.join(SKILLS, skill, "SKILL.md"))
+                command, = [cmd for cmd in examples if "tile=" in cmd]
+                result = shell(command, folder)
+                self.assertEqual(result.returncode, 0, result.stderr)
+                self.assertNotIn("is not known", result.stderr)
+                self.assertGreater(os.path.getsize(os.path.join(folder, "sheet.png")), 0)
 
     def test_audio_command_fails_cleanly_on_a_silent_video(self):
         result = shell(self.find("-vn"), self.folder)

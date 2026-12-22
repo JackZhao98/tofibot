@@ -312,31 +312,43 @@ func normalizeTerminalCommands(value map[string]any) {
 }
 
 const terminalToolDescription = "Open and operate a persistent PTY terminal in this Bot's workspace on the Bot computer. The human sees tabs and live output in Terminal. Use for interactive or long-running commands. open starts a shell when command is omitted; read returns incremental text and a next_cursor; write sends text and control characters. A terminal keeps running after your turn ends and through hibernation. A restart of the Bot computer ends every terminal; working files persist. User control blocks model actions. Close finished terminals. " +
-	"Run a long command in a terminal of its own with notify_on_exit: the system wakes you with the result when it ends, so do not poll: after the receipt, tell the person what they need and end your turn. A timed check is added to the wait; when the command ends first, end the check with cancel_wait."
+	"Run a long command once in its own terminal with notify_on_exit. When registered, handle new requests or end your turn without polling. The result or a timed check will wake you. If registration fails, check the existing terminal before using wait_for with kind command_exit. Do not rerun the command."
 
 // attachCommandWait registers the wait that notify_on_exit asks for, after the
 // action has succeeded. The action cannot be undone, so a refusal is reported
 // inside the result rather than as a failed call.
 func (s *Server) attachCommandWait(ctx context.Context, r Run, action string, in map[string]json.RawMessage, result string) string {
 	var terminalID string
+	var opened struct {
+		guestTerminal
+		TerminalID string `json:"terminal_id"`
+		BotID      string `json:"bot_id"`
+		RunID      string `json:"run_id"`
+	}
+	var haveSummary bool
 	if action == "write" {
 		_ = json.Unmarshal(in["terminal_id"], &terminalID)
 	} else {
-		var opened struct {
-			ID         string `json:"id"`
-			TerminalID string `json:"terminal_id"`
-		}
-		_ = json.Unmarshal([]byte(result), &opened)
+		haveSummary = json.Unmarshal([]byte(result), &opened) == nil
 		terminalID = opened.TerminalID
 		if terminalID == "" {
 			terminalID = opened.ID
 		}
 	}
 	out := map[string]any{}
-	if json.Unmarshal([]byte(result), &out) != nil {
+	if json.Unmarshal([]byte(result), &out) != nil || out == nil {
 		out = map[string]any{"result": result}
 	}
-	receipt, err := s.registerCommandExitFor(ctx, r, terminalID)
+	// The command is already running. A second guest call can block or fail
+	// before its wake is recorded. Only older guests and writes need a lookup.
+	var receipt map[string]any
+	var err error
+	if haveSummary && opened.BotID == r.BotID && opened.RunID == r.ID && opened.ID == terminalID &&
+		strings.TrimSpace(terminalID) != "" && strings.TrimSpace(opened.Command) != "" && s.store != nil {
+		receipt, err = s.registerTerminalWait(commandExitRequest{Run: r, ConversationID: r.ConversationID, TerminalID: terminalID}, opened.guestTerminal)
+	} else {
+		receipt, err = s.registerCommandExitFor(ctx, r, terminalID)
+	}
 	if err != nil {
 		out["notify_on_exit"] = map[string]any{"registered": false, "error": err.Error()}
 	} else {

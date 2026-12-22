@@ -328,7 +328,9 @@ type BackgroundTask struct {
 	ID        string
 	Command   string
 	StartTime time.Time
-	Done      chan ShellResult
+	Done      chan struct{}
+	result    ShellResult // immutable once Done closes
+	stopping  bool        // protected by manager.mu
 	cancel    context.CancelFunc
 }
 
@@ -361,8 +363,9 @@ func (m *BackgroundTaskManager) RunWithAutoBackground(
 	ctx, cancel := context.WithCancel(parentCtx)
 
 	// Run command in goroutine
-	resultCh := make(chan ShellResult, 1)
+	task := &BackgroundTask{Command: command, StartTime: start, Done: make(chan struct{}), cancel: cancel}
 	go func() {
+		defer cancel()
 		output, err := exec.Execute(ctx, sandboxDir, userDir, command, timeoutSec, env)
 		result := ShellResult{
 			Stdout:     output,
@@ -378,111 +381,100 @@ func (m *BackgroundTaskManager) RunWithAutoBackground(
 		}
 
 		result.Interpretation = interpretExitCode(command, result.ExitCode)
-		resultCh <- result
+		task.result = result
+		close(task.Done)
 	}()
 
-	// Wait up to threshold
+	// Steering yields the wait, never the running command.
 	select {
-	case result := <-resultCh:
-		cancel()
-		return result
+	case <-task.Done:
+		return task.result
 	case <-time.After(BackgroundThreshold):
-		// Auto-background
-		m.mu.Lock()
-		m.seq++
-		taskID := fmt.Sprintf("sh_%d", m.seq)
-		task := &BackgroundTask{
-			ID:        taskID,
-			Command:   command,
-			StartTime: start,
-			Done:      resultCh,
-			cancel:    cancel,
-		}
-		m.tasks[taskID] = task
-		m.mu.Unlock()
-
-		if onProgress != nil {
-			onProgress(fmt.Sprintf("Command running in background (task: %s)", taskID))
-		}
-
-		return ShellResult{
-			Backgrounded: true,
-			TaskID:       taskID,
-			DurationMs:   time.Since(start).Milliseconds(),
-			Stdout:       fmt.Sprintf("Command backgrounded after %ds. Task ID: %s\nUse tofi_shell with command 'tofi_task_status %s' to check status.", int(BackgroundThreshold.Seconds()), taskID, taskID),
-		}
+	case <-ToolWaitSignal(parentCtx):
 	case <-parentCtx.Done():
 		cancel()
-		return ShellResult{
-			ExitCode: 130,
-			Stderr:   "Cancelled",
-		}
+		return ShellResult{ExitCode: 130, Stderr: "Cancelled"}
+	}
+	if task.finished() {
+		return task.result
+	}
+	m.mu.Lock()
+	m.seq++
+	task.ID = fmt.Sprintf("sh_%d", m.seq)
+	m.tasks[task.ID] = task
+	m.mu.Unlock()
+	if onProgress != nil {
+		onProgress(fmt.Sprintf("Command running in background (task: %s)", task.ID))
+	}
+	return ShellResult{
+		Backgrounded: true,
+		TaskID:       task.ID,
+		DurationMs:   time.Since(start).Milliseconds(),
+		Stdout:       fmt.Sprintf("Command started. Its outcome is pending. Check with tofi_task_status using task_id %s.", task.ID),
 	}
 }
 
-// GetResult checks if a background task has completed.
-// Returns the result if done, or nil if still running.
-func (m *BackgroundTaskManager) GetResult(taskID string) *ShellResult {
-	m.mu.Lock()
-	task, ok := m.tasks[taskID]
-	m.mu.Unlock()
-
-	if !ok {
-		return nil
-	}
-
+func (t *BackgroundTask) finished() bool {
 	select {
-	case result := <-task.Done:
-		// Clean up
-		m.mu.Lock()
-		delete(m.tasks, taskID)
-		m.mu.Unlock()
-		return &result
+	case <-t.Done:
+		return true
 	default:
-		return nil // still running
-	}
-}
-
-// WaitResult blocks until the background task completes.
-func (m *BackgroundTaskManager) WaitResult(taskID string, timeout time.Duration) *ShellResult {
-	m.mu.Lock()
-	task, ok := m.tasks[taskID]
-	m.mu.Unlock()
-
-	if !ok {
-		return nil
-	}
-
-	select {
-	case result := <-task.Done:
-		m.mu.Lock()
-		delete(m.tasks, taskID)
-		m.mu.Unlock()
-		return &result
-	case <-time.After(timeout):
-		return nil
-	}
-}
-
-// CancelTask cancels a running background task.
-func (m *BackgroundTaskManager) CancelTask(taskID string) bool {
-	m.mu.Lock()
-	task, ok := m.tasks[taskID]
-	m.mu.Unlock()
-
-	if !ok {
 		return false
 	}
+}
 
+// Results are immutable and remain available to concurrent and later
+// readers for the lifetime of this loop. A missing ID is never running.
+func (m *BackgroundTaskManager) result(ctx context.Context, taskID string, timeout time.Duration) (*ShellResult, bool) {
+	m.mu.Lock()
+	task := m.tasks[taskID]
+	m.mu.Unlock()
+	if task == nil {
+		return nil, false
+	}
+	if !task.finished() && timeout > 0 {
+		timer := time.NewTimer(timeout)
+		defer timer.Stop()
+		select {
+		case <-task.Done:
+		case <-ctx.Done():
+		case <-ToolWaitSignal(ctx):
+		case <-timer.C:
+		}
+	}
+	if !task.finished() {
+		return nil, true
+	}
+	result := task.result
+	return &result, true
+}
+
+func (m *BackgroundTaskManager) GetResult(taskID string) *ShellResult {
+	r, _ := m.result(context.Background(), taskID, 0)
+	return r
+}
+
+func (m *BackgroundTaskManager) WaitResult(taskID string, timeout time.Duration) *ShellResult {
+	r, _ := m.result(context.Background(), taskID, timeout)
+	return r
+}
+
+// CancelTask requests cancellation. Only the executor can confirm the result.
+func (m *BackgroundTaskManager) CancelTask(taskID string) bool {
+	m.mu.Lock()
+	task := m.tasks[taskID]
+	if task == nil || task.finished() || task.stopping {
+		m.mu.Unlock()
+		return false
+	}
+	task.stopping = true
+	m.mu.Unlock()
 	task.cancel()
 	return true
 }
 
-// ActiveCount returns the number of running background tasks.
 func (m *BackgroundTaskManager) ActiveCount() int {
-	m.mu.Lock()
-	defer m.mu.Unlock()
-	return len(m.tasks)
+	return len(m.ListTasks())
 }
 
 // TaskInfo holds summary information about a background task.
@@ -501,6 +493,9 @@ func (m *BackgroundTaskManager) ListTasks() []TaskInfo {
 
 	var result []TaskInfo
 	for _, t := range m.tasks {
+		if t.finished() {
+			continue
+		}
 		result = append(result, TaskInfo{
 			ID:        t.ID,
 			Command:   t.Command,

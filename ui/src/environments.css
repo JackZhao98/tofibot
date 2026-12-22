@@ -28,6 +28,12 @@
 .env-command{font:12.5px/1.5 var(--font-mono)}
 .env-copy{display:inline-flex;align-items:center;gap:6px;min-height:36px;padding:6px 12px;font-size:13px}
 .env-copy .tb-btn-label{display:inline-flex;align-items:center;gap:6px}
+.env-assistant-link{align-self:flex-start;justify-self:start;margin-top:8px}
+.env-assistant-code{user-select:all;-webkit-user-select:all;font-size:15px}
+@media(max-width:480px){
+  [aria-labelledby="env-assistant-title"] .env-code-row{justify-content:flex-end}
+  [aria-labelledby="env-assistant-title"] .env-command{flex-basis:100%}
+}
 .env-config-body{display:grid;gap:14px;margin-top:6px;max-height:min(62vh,560px);overflow:auto}
 /* Kept from the retired pairing sheet: a lone note directly under a web settings section keeps its top gap. */
 .settings-section>.tb-note{margin:8px 0 0}

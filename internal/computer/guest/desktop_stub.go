@@ -12,6 +12,9 @@ var errLinuxGuestOnly = errors.New("desktop actions are available only in the Li
 func (s *Service) startDesktop(context.Context, string) (map[string]any, error) {
 	return nil, errLinuxGuestOnly
 }
+func (s *Service) desktopPreview(context.Context, string) (map[string]any, error) {
+	return nil, errLinuxGuestOnly
+}
 func (s *Service) desktopCapture(context.Context, string) (map[string]any, error) {
 	return nil, errLinuxGuestOnly
 }

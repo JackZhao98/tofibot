@@ -17,8 +17,9 @@ import (
 const inboxReadByWithdrawn = "withdrawn"
 
 var (
-	errNotQueued   = errors.New("message is not queued")
-	errAlreadyRead = errors.New("message was already read")
+	errNotQueued          = errors.New("message is not queued")
+	errAlreadyRead        = errors.New("message was already read")
+	errSteerTargetChanged = errors.New("the original run no longer accepts messages")
 )
 
 // unreadInboxRuns lists the runs that hold an unread inbox row for message id.
@@ -116,12 +117,15 @@ func (s *Server) routeQueuedMessage(w http.ResponseWriter, r *http.Request, c Co
 		}
 		interrupted := false
 		for _, id := range runs {
-			if x, e := s.store.GetRun(id); e == nil && x.Status == "running" && s.interruptStep(id) {
-				interrupted = true
+			if x, e := s.store.GetRun(id); e == nil && x.Status == "running" {
+				if s.interruptStep(id) {
+					interrupted = true
+				}
+				s.store.wakeSteering(id)
 			}
 		}
-		// With no tool call in flight the run reads the message at its next model
-		// request, which is the soonest it can: that is success for the person.
+		// "interrupted" reports only an explicit tool interruption. The model
+		// can also yield to the same unread input without interrupting a tool.
 		writeJSON(w, 200, map[string]any{"message_id": messageID, "interrupted": interrupted})
 	default:
 		writeErr(w, 404, "not_found", "not found")

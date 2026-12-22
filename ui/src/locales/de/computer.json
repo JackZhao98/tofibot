@@ -1,4 +1,28 @@
 {
+  "assistant": {
+    "pair": "Lokalen CLI-Assistenten koppeln",
+    "run": "Führe diesen Befehl im macOS- oder Linux-Terminal im Stammverzeichnis des TOFI-Repositorys aus.",
+    "server": "Ersetze SERVER_URL durch deine TOFI-Serveradresse. Nutze HTTPS. HTTP ist nur auf localhost möglich.",
+    "code": "Gib den einmaligen Code bei Aufforderung im Terminal ein. Er gilt 5 Minuten. Gib ihn nicht weiter.",
+    "access": "Installiere zuerst Codex oder Claude Code und melde dich an. Der Assistent findet die Programme im PATH.",
+    "loading": "Kopplungscode wird abgerufen…",
+    "failed": "Code konnte nicht abgerufen werden. Prüfe die Verbindung und versuche es erneut.",
+    "limit": "Zu viele Anfragen. Versuche es in ein paar Minuten erneut.",
+    "expired": "Dieser Code ist abgelaufen.",
+    "paired": "Lokaler Assistent gekoppelt.",
+    "offline": "Verbindung kann nicht geprüft werden. Neuer Versuch…",
+    "refresh": "Neuen Code anfordern",
+    "grant": "Erlaube den Zugriff im Terminal. Fragen gehen an den CLI-Anbieter und können Kosten verursachen. Strg+C stoppt den Assistenten und löscht die Freigaben.",
+    "disconnect": "Bots verlieren den Zugriff auf dieses Gerät. Kopple es erneut, um die Verbindung wiederherzustellen."
+  },
+  "session": {
+    "browser": "Browser",
+    "desktop": "Desktop",
+    "loading": "Verbindung zur Seite wird hergestellt…",
+    "retry": "Vorschau nicht verfügbar. Neuer Versuch…",
+    "fold": "Einklappen",
+    "show": "Vorschau"
+  },
   "desktop": {
     "error": {
       "resource_limit_count_one": "Keine freien Ressourcen für den gemeinsamen Desktop ({{count}} aktive Sitzung). Versuch es später noch einmal.",
@@ -779,7 +803,9 @@
       "folders": "Ordner",
       "on": "An",
       "off": "Aus",
-      "managed_there": "Der Zugriff wird in Tofi auf diesem Mac verwaltet."
+      "managed_there": "Der Zugriff wird in Tofi auf diesem Mac verwaltet.",
+      "codex": "Codex",
+      "claude": "Claude Code"
     },
     "mac": {
       "no_access": "Kein Zugriff erteilt",

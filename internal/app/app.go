@@ -159,6 +159,8 @@ type HandoffNotice struct {
 	Reverted   bool   `json:"reverted,omitempty"`
 }
 type Run struct {
+	// StopState qualifies a durable cancellation while cleanup is pending or an effect is unconfirmed.
+	StopState            string `json:"stop_state,omitempty"`
 	ID                   string `json:"id"`
 	ConversationID       string `json:"conversation_id"`
 	BotID                string `json:"bot_id"`
@@ -239,6 +241,8 @@ type Config struct {
 	UIDir                  string
 	PublicOrigin           string
 	Engine                 runtime.Engine
+	// RunHooks are host callbacks. Never sourced from conversation content.
+	RunHooks               *runtime.Hooks
 	DefaultModel, Provider string
 	// ProviderAPIKey/ProviderBaseURL seed the OpenAI or Anthropic provider
 	// named by Provider from operator environment; vault keys override.
@@ -363,6 +367,7 @@ type Server struct {
 	instance                             instanceIdentity
 	store                                *Store
 	engine                               runtime.Engine
+	runHooks                             *runtime.Hooks
 	codex                                *codexauth.Manager
 	codexManaged                         bool
 	listen                               string
@@ -392,6 +397,7 @@ type Server struct {
 	mu                                   sync.Mutex
 	convMu                               map[string]*sync.Mutex
 	runs                                 map[string]context.CancelFunc
+	onRunRelease                         map[string]func() // guarded by mu, only for pending user stops
 	queues                               map[string]*conversationQueue
 	lanes                                laneState
 	triageModel                          string
@@ -437,6 +443,7 @@ type Server struct {
 	desktopWaiters        []*desktopWaiter
 	desktopObserved       map[string]bool
 	desktopPointer        *desktopPointer
+	desktopPreviewRun     string // computerOwnerMu; a confirmed desktop action in this lease
 	desktopChanged        chan struct{}
 	terminalOwners        map[string]string
 	terminalCleanupWake   chan struct{}
@@ -471,6 +478,8 @@ type Server struct {
 // Store is a single SQLite writer. WAL plus one connection keeps sequence and
 // idempotency transactions deterministic across HTTP handlers and workers.
 type Store struct {
+	// Per-execution wakeups only. bot_inbox and run_steering own the input.
+	steerWakes sync.Map // run id -> chan struct{}
 	// spendRefusalLogged holds the month+limit keys whose background refusal is already logged.
 	spendRefusalLogged sync.Map
 	// spendSnapshot publishes the month's spend to the gateway's root database (nil without one).
@@ -672,6 +681,9 @@ func recoverInterruptedRuns(db *sql.DB) error {
 		}
 	}
 
+	if err = settleRestartedStopsTx(tx); err != nil {
+		return err
+	}
 	// Clean up tool snapshots whose parent is no longer resumable. Keep
 	// activities belonging to queued runs intact so those runs can resume.
 	if err = interruptOrphanToolActivitiesTx(tx, t); err != nil {
@@ -697,6 +709,10 @@ func insertRecoveryEvent(tx *sql.Tx, conversationID, typ string, value any, crea
 }
 
 func interruptToolActivitiesTx(tx *sql.Tx, runID, t string) error {
+	return interruptActivitiesTx(tx, runID, t, nil)
+}
+
+func interruptActivitiesTx(tx *sql.Tx, runID, t string, stop *runStop) error {
 	rows, err := tx.Query(`SELECT conversation_id,bot_id,run_id,call_id,name,arguments,result,status,truncated,started_at,updated_at,outcome_json FROM tool_activities WHERE run_id=? AND status IN ('queued','running')`, runID)
 	if err != nil {
 		return err
@@ -707,9 +723,16 @@ func interruptToolActivitiesTx(tx *sql.Tx, runID, t string) error {
 		return err
 	}
 	for _, activity := range activities {
+		if stop != nil {
+			stop.classify(&activity)
+		}
 		activity.Status = "interrupted"
 		activity.UpdatedAt = t
-		if _, err = tx.Exec(`UPDATE tool_activities SET status='interrupted',updated_at=? WHERE run_id=? AND call_id=? AND status IN ('queued','running')`, t, activity.RunID, activity.CallID); err != nil {
+		var outcome string
+		if activity.Outcome != nil {
+			outcome = activity.Outcome.JSON()
+		}
+		if _, err = tx.Exec(`UPDATE tool_activities SET status='interrupted',updated_at=?,outcome_json=? WHERE run_id=? AND call_id=? AND status IN ('queued','running')`, t, outcome, activity.RunID, activity.CallID); err != nil {
 			return err
 		}
 		if err = insertRecoveryEvent(tx, activity.ConversationID, "tool", activity, t); err != nil {
@@ -1062,6 +1085,9 @@ UPDATE memories SET scope='bot' WHERE scope=''; CREATE INDEX IF NOT EXISTS memor
 		return err
 	}
 	if err := s.loadBotToolTiers(); err != nil {
+		return err
+	}
+	if err := migrateRunStops(s.db); err != nil {
 		return err
 	}
 	if err := migrateToolActivity(s.db); err != nil {
@@ -2218,7 +2244,7 @@ func (s *Store) addHandoff(conv, sender, bot, parent, task string, attachmentIDs
 	return m, r, nil
 }
 func (s *Store) GetRun(id string) (Run, error) {
-	return scanRunWithOrigin(s.db.QueryRow(`SELECT id,conversation_id,bot_id,status,error,parent_run_id,model,kind,origin_conversation_id,trigger_message_id,queue_seq,created_at,updated_at,final_origin FROM runs WHERE id=?`, id))
+	return scanRunWithOrigin(s.db.QueryRow(`SELECT `+runPageColumns+` FROM runs WHERE id=?`, id))
 }
 
 // GroupFollowupForRun returns the durable return run, if one was created for
@@ -2390,7 +2416,7 @@ func scheduleDirectMessageFollowupTx(tx *sql.Tx, done Run, result Message) (Run,
 	return followup, true, nil
 }
 func (s *Store) Runs(conv string) ([]Run, error) {
-	rows, e := s.db.Query(`SELECT id,conversation_id,bot_id,status,error,parent_run_id,model,kind,origin_conversation_id,trigger_message_id,queue_seq,created_at,updated_at,final_origin FROM runs WHERE conversation_id=? ORDER BY queue_seq,created_at,id`, conv)
+	rows, e := s.db.Query(`SELECT `+runPageColumns+` FROM runs WHERE conversation_id=? ORDER BY queue_seq,created_at,id`, conv)
 	if e != nil {
 		return nil, e
 	}
@@ -2413,7 +2439,8 @@ func (s *Store) Runs(conv string) ([]Run, error) {
 	return out, nil
 }
 
-const runPageColumns = `id,conversation_id,bot_id,status,error,parent_run_id,model,kind,origin_conversation_id,trigger_message_id,queue_seq,created_at,updated_at,final_origin`
+const runPageColumns = `id,conversation_id,bot_id,status,error,parent_run_id,model,kind,origin_conversation_id,trigger_message_id,queue_seq,created_at,updated_at,final_origin,
+CASE WHEN status='cancelled' THEN COALESCE((SELECT CASE WHEN pending THEN 'stopping' ELSE 'unknown' END FROM run_stops WHERE run_id=runs.id),'') ELSE '' END`
 
 // defaultRunsPage and maxRunsPage bound one page of a conversation's runs.
 const (
@@ -3306,7 +3333,7 @@ func NewServer(c Config) (*Server, error) {
 	if savedSettings.ReasoningEffort == "" {
 		savedSettings.ReasoningEffort = "medium"
 	}
-	server := &Server{browserInstanceID: c.BrowserInstanceID, browserSessionValid: c.BrowserSessionValid, accountID: c.AccountID, shareIndex: c.ShareIndex, accountIsAdmin: c.AccountIsAdmin, orgPolicy: c.OrgPolicy, orgCredential: c.OrgCredential, orgUsage: c.OrgUsage, orgConfig: c.OrgConfig, orgOutcome: c.OrgResourceOutcome, orgE2BTemplate: c.OrgE2BTemplate, isolatedWorkspace: c.IsolatedWorkspace, localRunnerURL: c.LocalRunnerURL, localRunnerTokenFile: c.LocalRunnerTokenFile, instance: identity, hosting: hosting, store: st, engine: engine, codex: codex, codexManaged: codexManaged, defaultModel: c.DefaultModel, defaultReasoning: savedSettings.ReasoningEffort, provider: c.Provider, transcriptionAPIKey: c.TranscriptionAPIKey, transcriptionURL: strings.TrimRight(c.TranscriptionURL, "/"), listen: c.Listen, uiDir: c.UIDir, publicOrigin: strings.TrimRight(c.PublicOrigin, "/"), convMu: map[string]*sync.Mutex{}, runs: map[string]context.CancelFunc{}, queues: map[string]*conversationQueue{}, triageModel: os.Getenv("TOFI_TRIAGE_MODEL"), microVM: microVM, computerFactory: computerFactory, computerSlots: map[string]*computerSlot{}, computerLeases: map[string]*sync.Mutex{}, computerOwners: map[string]string{}, vmOAuth: map[string]*vmOAuthSession{}, toolSnapshots: map[toolSnapshotKey]toolSnapshot{}, providerEndpoints: map[string]string{}, envProviderKeys: map[string]string{}, envProviderErrors: map[string]string{}, providerCatalogs: map[string]providerCatalog{}}
+	server := &Server{browserInstanceID: c.BrowserInstanceID, browserSessionValid: c.BrowserSessionValid, accountID: c.AccountID, shareIndex: c.ShareIndex, accountIsAdmin: c.AccountIsAdmin, orgPolicy: c.OrgPolicy, orgCredential: c.OrgCredential, orgUsage: c.OrgUsage, orgConfig: c.OrgConfig, orgOutcome: c.OrgResourceOutcome, orgE2BTemplate: c.OrgE2BTemplate, isolatedWorkspace: c.IsolatedWorkspace, localRunnerURL: c.LocalRunnerURL, localRunnerTokenFile: c.LocalRunnerTokenFile, instance: identity, hosting: hosting, store: st, engine: engine, runHooks: c.RunHooks, codex: codex, codexManaged: codexManaged, defaultModel: c.DefaultModel, defaultReasoning: savedSettings.ReasoningEffort, provider: c.Provider, transcriptionAPIKey: c.TranscriptionAPIKey, transcriptionURL: strings.TrimRight(c.TranscriptionURL, "/"), listen: c.Listen, uiDir: c.UIDir, publicOrigin: strings.TrimRight(c.PublicOrigin, "/"), convMu: map[string]*sync.Mutex{}, runs: map[string]context.CancelFunc{}, queues: map[string]*conversationQueue{}, triageModel: os.Getenv("TOFI_TRIAGE_MODEL"), microVM: microVM, computerFactory: computerFactory, computerSlots: map[string]*computerSlot{}, computerLeases: map[string]*sync.Mutex{}, computerOwners: map[string]string{}, vmOAuth: map[string]*vmOAuthSession{}, toolSnapshots: map[toolSnapshotKey]toolSnapshot{}, providerEndpoints: map[string]string{}, envProviderKeys: map[string]string{}, envProviderErrors: map[string]string{}, providerCatalogs: map[string]providerCatalog{}}
 	server.personalComputers = c.PersonalComputers
 	st.storage = storageGate{limit: c.StorageLimit, minFree: c.HostMinFreeBytes}
 	st.spendSnapshot = c.SpendSnapshot
@@ -3613,7 +3640,7 @@ func (s *Server) route(w http.ResponseWriter, r *http.Request) {
 	if s.routeDeletion(w, r, p) {
 		return
 	}
-	if s.routeAttachments(w, r, p) || s.routeProjects(w, r, p) || s.routeRunCaptures(w, r, p) || s.routeArtifacts(w, r, p) || s.routeInbox(w, r, p) || s.routeSidebarOrder(w, r, p) || s.routeSettingsChanges(w, r, p) || s.routeSchedules(w, r, p) || s.routeWorkItems(w, r, p) || s.routeTaskImpact(w, r, p) || s.routeCommandWaits(w, r, p) || s.routeToolActivities(w, r, p) || s.routeConversationUsage(w, r, p) || s.routeSearch(w, r, p) || s.routeRunContext(w, r, p) {
+	if s.routeAttachments(w, r, p) || s.routeProjects(w, r, p) || s.routeRunCaptures(w, r, p) || s.routeRunBrowserPreview(w, r, p) || s.routeArtifacts(w, r, p) || s.routeInbox(w, r, p) || s.routeSidebarOrder(w, r, p) || s.routeSettingsChanges(w, r, p) || s.routeSchedules(w, r, p) || s.routeWorkItems(w, r, p) || s.routeTaskImpact(w, r, p) || s.routeCommandWaits(w, r, p) || s.routeToolActivities(w, r, p) || s.routeConversationUsage(w, r, p) || s.routeSearch(w, r, p) || s.routeRunContext(w, r, p) {
 		return
 	}
 	if s.routeStandingAllowances(w, r, p) || s.routeQuestions(w, r, p) {
@@ -4117,6 +4144,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 		Content          string   `json:"content"`
 		AttachmentIDs    []string `json:"attachment_ids"`
 		RecipientBotID   string   `json:"recipient_bot_id"`
+		ExpectedRunID    string   `json:"expected_run_id"`
 		ClientMessageID  string   `json:"client_message_id"`
 		OriginComputerID string   `json:"origin_computer_id"`
 		Mode             string   `json:"mode"`
@@ -4131,6 +4159,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 	var specs []runSpec
 	interrupt := false
 	if c.Kind == "group" {
+		if x.ExpectedRunID != "" {
+			writeErr(w, http.StatusBadRequest, "invalid_request", "expected_run_id requires a direct message")
+			return
+		}
 		members, me := s.memberBots(c)
 		if me != nil {
 			writeErr(w, 500, "storage", me.Error())
@@ -4204,7 +4236,7 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 			writeErr(w, http.StatusConflict, "archive_blocked", "archived Bot cannot accept new work; restore it first")
 			return
 		}
-		specs = []runSpec{{BotID: c.BotID, Model: b.Model}}
+		specs = []runSpec{{BotID: c.BotID, Model: b.Model, ExpectedRunID: x.ExpectedRunID}}
 	}
 	// "/research <request>" typed or picked in the composer's add menu is the same as mode research.
 	if x.Mode == "" {
@@ -4225,6 +4257,10 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 		}
 	}
 	if e != nil {
+		if errors.Is(e, errSteerTargetChanged) {
+			writeErr(w, http.StatusConflict, "steer_target_changed", "The original run no longer accepts messages. Edit the message to send it again.")
+			return
+		}
 		if errors.Is(e, ErrConversationBusy) {
 			writeErr(w, 409, "conversation_busy", "conversation has an active run")
 			return
@@ -4359,9 +4395,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		cancel()
 		if !claimed && s.store.runActive(r.ID) {
 			// Someone else runs it. cancel() has stopped the hold renewal; the final release is the owner's.
-			s.mu.Lock()
-			delete(s.runs, r.ID)
-			s.mu.Unlock()
+			s.unregisterExecutor(r.ID)
 			return
 		}
 		stopComputerHold()
@@ -4371,9 +4405,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		if !preserveWait {
 			_ = s.store.InterruptToolActivities(r.ID)
 		}
-		s.mu.Lock()
-		delete(s.runs, r.ID)
-		s.mu.Unlock()
+		s.unregisterExecutor(r.ID)
 		s.wakeTerminalCleanup()
 		if preserveWait {
 			return
@@ -4531,7 +4563,7 @@ func (s *Server) execute(c Conversation, r Run) {
 	}
 	var onDelta, onThinking func(string)
 	var onAssistantTurn, onReviewDraft func(int, string) error
-	var onStreamReset func()
+	var onStreamReset, resetThinking func()
 	var sayStream *sayStreamer
 	var onRetry func(int, time.Duration)
 	flushStream := func() {}
@@ -4634,8 +4666,10 @@ func (s *Server) execute(c Conversation, r Run) {
 			onStreamReset = func() { sayStream.Reset(); plainReset() }
 		}
 		var stopThinking func()
-		onThinking, stopThinking = s.store.ThinkingCallback(ctx, r)
+		onThinking, stopThinking, resetThinking = s.store.thinkingCallbacks(ctx, r)
 		defer stopThinking()
+		resetDraft := onStreamReset
+		onStreamReset = func() { resetThinking(); resetDraft() }
 		onRetry = func(attempt int, wait time.Duration) { s.store.PublishRetry(r, attempt, wait) }
 		// A draft sent back for final review stays visible until the reviewed
 		// turn streams or the final answer publishes; only then is it reset.
@@ -4787,15 +4821,19 @@ func (s *Server) execute(c Conversation, r Run) {
 		if err != nil || len(rows) == 0 {
 			return "", false, err
 		}
-		// What is on screen as a draft is published first, so the timeline reads
-		// message, then answer.
-		publishDemotedDraft()
 		people := 0
 		for _, row := range rows {
 			if row.Kind == inboxUserMessage {
 				people++
 			}
 		}
+		// A message arriving during tool use has no model call to reset.
+		if people > 0 && resetThinking != nil {
+			resetThinking()
+		}
+		// What is on screen as a draft is published first, so the timeline reads
+		// message, then answer.
+		publishDemotedDraft()
 		// Every read counts toward the cap; only a person's message refills the budget.
 		if people == 0 {
 			injections++
@@ -4947,7 +4985,9 @@ func (s *Server) execute(c Conversation, r Run) {
 		// text private, ending quietly is how that turn closes.
 		endOnEmptyFinal = func() bool { return hasHandoff(s.store, r.ID) }
 	}
-	res, e := runEngine.Run(ctx, Request{BotID: r.BotID, RunID: r.ID, ConversationID: c.ID, System: system, Model: model, ReasoningEffort: reasoningEffort, Messages: pm, Tools: tools, OnDelta: onDelta, StructuredOutput: structured, ForceToolUse: structured && forceSayFor(c, r, model), PlanReminder: s.planMidRunReminder(r, tools), PlanReminderAfter: planReminderAfterCalls, OnToolCallDelta: onToolCallDelta, EndOnEmptyFinal: endOnEmptyFinal, BeforeModelCall: func() error {
+	steer, stopWatching := s.store.watchSteering(r.ID)
+	defer stopWatching()
+	res, e := runEngine.Run(ctx, Request{Hooks: s.runHooks, BotID: r.BotID, RunID: r.ID, ConversationID: c.ID, System: system, Model: model, ReasoningEffort: reasoningEffort, Messages: pm, Tools: tools, OnDelta: onDelta, StructuredOutput: structured, ForceToolUse: structured && forceSayFor(c, r, model), PlanReminder: s.planMidRunReminder(r, tools), PlanReminderAfter: planReminderAfterCalls, OnToolCallDelta: onToolCallDelta, EndOnEmptyFinal: endOnEmptyFinal, BeforeModelCall: func() error {
 		if err := steeringBoundary(); err != nil {
 			return err
 		}
@@ -4955,6 +4995,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		orgCall.Store(s.credentialSource(runtime.ModelProvider(model)) == sourceOrganization)
 		return s.store.checkSpendCap(model, time.Now())
 	}, DrainInbox: drainInbox, BeginStep: s.beginStep(r.ID), BeforeFinalResponse: finalReview, FinalResponseRepairTools: finalRepairTools, OnAssistantTurn: onAssistantTurn,
+		Steer: steer, SteerPending: func() bool { return s.store.steerPending(r.ID) },
 		OnThinking: onThinking, OnRetry: onRetry, OnStreamReset: onStreamReset, OnReviewDraft: onReviewDraft,
 		Continuation:     continuation,
 		WebSearchMaxUses: s.searchUses(model, tools),
@@ -5067,7 +5108,10 @@ func (s *Server) execute(c Conversation, r Run) {
 		if status == "failed" && r.Kind == runKindTriage && s.routeAfterFailedTriage(c, r, e) {
 			return // an unavailable routing model hands the message to the default member
 		}
-		s.store.SetRunStatus(r.ID, status, s.redactRunError(model, e))
+		if changed, _ := s.store.SetRunStatus(r.ID, status, s.redactRunError(model, e)); !changed {
+			// A concurrent Stop already published its own durable transition.
+			return
+		}
 		if failed, fe := s.store.GetRun(r.ID); fe == nil {
 			_, _ = s.store.Event(c.ID, "run", failed)
 		}
@@ -5845,11 +5889,13 @@ func (s *Server) run(w http.ResponseWriter, r *http.Request, id string) {
 		return
 	}
 	if r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/cancel") {
-		if e = s.store.CancelRunTree(id); e != nil {
+		stops := make(stopBatch)
+		if e = s.store.cancelRunTree(id, stops); e != nil {
 			writeErr(w, 500, "storage", e.Error())
 			return
 		}
 		s.cancelInactiveRuns()
+		s.finishStops(stops)
 		x, _ = s.store.GetRun(id)
 		writeJSON(w, 200, x)
 		return

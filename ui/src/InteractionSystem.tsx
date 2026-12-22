@@ -47,7 +47,8 @@ export function useSurfacePresence<T>(value: T | null, duration = 220) {
 
 /** Quiet, delayed tooltips for icon-only actions. No timers or listeners per row. */
 export function ActionHints() {
-  const [hint, setHint] = useState<{ text: string; tone?: string; x: number; y: number; above: boolean; side?: "right"; host: HTMLElement } | null>(null);
+  const hintNode = useRef<HTMLDivElement | null>(null);
+  const [hint, setHint] = useState<{ text: string; tone?: string; anchor: DOMRectReadOnly; rail: boolean; host: HTMLElement } | null>(null);
   const target = useRef<HTMLElement | null>(null);
   useEffect(() => {
     let timer: number | undefined;
@@ -59,7 +60,13 @@ export function ActionHints() {
     let scrolledAt = new Map<Element, [number, number]>();
     let hiddenAt = -Infinity;
     // A hint whose text changes while it shows (a group's read-by names) follows the element.
-    const watch = new MutationObserver(() => { const text = target.current?.dataset.hint; if (text) setHint(current => current && { ...current, text }); });
+    const watch = new MutationObserver(() => {
+      const element = target.current;
+      const text = element?.dataset.hint;
+      if (!element?.isConnected || !text?.trim()) { hide(); return; }
+      const box = element.getBoundingClientRect();
+      setHint(current => current && { ...current, text, anchor: box });
+    });
     // Moving from one icon to its neighbour keeps the explanation flowing: only the first hint pays the delay.
     const hide = () => { clearTimeout(timer); watch.disconnect(); if (visible) { visible = false; hiddenAt = performance.now(); } target.current = null; setHint(null); };
     const show = (event: Event) => {
@@ -72,14 +79,13 @@ export function ActionHints() {
       scrolledAt = new Map();
       for (let node = element.parentElement; node; node = node.parentElement) scrolledAt.set(node, [node.scrollTop, node.scrollLeft]);
       timer = window.setTimeout(() => {
-        if (!element.isConnected) return;
+        if (!element.isConnected || !element.dataset.hint?.trim() || element.closest("[inert]")) { hide(); return; }
         visible = true;
         const rect = element.getBoundingClientRect();
         watch.observe(element, { attributeFilter: ["data-hint"] });
         const host = topLayerDialog() ?? layerRoot();
-        // On the collapsed rail the name opens to the right of the item, centred on it; everywhere else it sits above or below.
-        if (element.closest(".sidebar-collapsed") && matchMedia("(min-width:768px)").matches) { setHint({ text: element.dataset.hint || "", tone: element.dataset.hintTone, x: rect.right + 10, y: rect.top + rect.height / 2, above: false, side: "right", host }); return; }
-        setHint({ text: element.dataset.hint || "", tone: element.dataset.hintTone, x: Math.max(100, Math.min(innerWidth - 100, rect.left + rect.width / 2)), y: rect.top > 62 ? rect.top - 8 : rect.bottom + 8, above: rect.top > 62, host });
+        const rail = Boolean(element.closest(".sidebar-collapsed") && matchMedia("(min-width:768px)").matches);
+        setHint({ text: element.dataset.hint || "", tone: element.dataset.hintTone, anchor: rect, rail, host });
       }, event.type === "focusin" ? 150 : performance.now() - hiddenAt < 400 ? 0 : 500);
     };
     const scrolled = (event: Event) => {
@@ -98,7 +104,31 @@ export function ActionHints() {
     document.addEventListener("pointerdown", hide);
     document.addEventListener("keydown", hide);
     window.addEventListener("scroll", scrolled, true);
-    return () => { hide(); document.removeEventListener("pointerover", show); document.removeEventListener("pointerout", leave); document.removeEventListener("focusin", show); document.removeEventListener("focusout", hide); document.removeEventListener("pointerdown", hide); document.removeEventListener("keydown", hide); window.removeEventListener("scroll", scrolled, true); };
+    window.addEventListener("resize", hide);
+    return () => { hide(); document.removeEventListener("pointerover", show); document.removeEventListener("pointerout", leave); document.removeEventListener("focusin", show); document.removeEventListener("focusout", hide); document.removeEventListener("pointerdown", hide); document.removeEventListener("keydown", hide); window.removeEventListener("scroll", scrolled, true); window.removeEventListener("resize", hide); };
   }, []);
-  return hint ? createPortal(<Hint className="action-hint" tone={hint.tone === "quiet" ? "quiet" : undefined} style={{ left: hint.x, top: hint.y, transform: hint.side ? "translate(0, -50%)" : `translate(-50%, ${hint.above ? "-100%" : "0"})` }}>{hint.text}</Hint>, hint.host) : null;
+  useLayoutEffect(() => {
+    const node = hintNode.current;
+    if (!hint || !node) return;
+    const a = hint.anchor, pad = 8;
+    // Keep a long list of names clear of its trigger in short windows.
+    const aboveRoom = a.top - pad * 2, belowRoom = innerHeight - a.bottom - pad * 2;
+    node.style.maxHeight = `${Math.max(24, hint.rail ? innerHeight - pad * 2 : Math.max(aboveRoom, belowRoom))}px`;
+    const box = node.getBoundingClientRect();
+    let left: number, top: number;
+    if (hint.rail) {
+      left = a.right + 10;
+      if (left + box.width > innerWidth - pad) left = a.left - box.width - 10;
+      left = Math.max(pad, Math.min(innerWidth - pad - box.width, left));
+      top = Math.max(pad, Math.min(innerHeight - pad - box.height, a.top + (a.height - box.height) / 2));
+    } else {
+      left = Math.max(pad, Math.min(innerWidth - pad - box.width, a.left + (a.width - box.width) / 2));
+      const above = a.top - 8 - box.height >= pad;
+      top = above ? a.top - 8 - box.height : a.bottom + 8;
+      top = Math.max(pad, Math.min(innerHeight - pad - box.height, top));
+    }
+    node.style.left = `${left}px`;
+    node.style.top = `${top}px`;
+  }, [hint]);
+  return hint ? createPortal(<Hint className="action-hint" tone={hint.tone === "quiet" ? "quiet" : undefined} ref={hintNode} style={{ left: 0, top: 0 }}>{hint.text}</Hint>, hint.host) : null;
 }

@@ -15,12 +15,12 @@ const results = [];
 // The server keeps a picture of the Bot computer just before the takeover card (work trace action handover.snapshot).
 const snapshot = (extra = {}) => ({ run_id: "run-1", seq: 3, attachment_id: "att-snap", taken_at: "2026-10-20T11:59:58Z", action: "handover.snapshot", label: "takeover", redacted: false, ...extra });
 
-async function open({ question, mobile = false, vm = true, vmStatus = "pending", captures = [], reducedMotion = false, pendingCapture = false }) {
+async function open({ question, mobile = false, vm = true, vmStatus = "pending", captures = [], reducedMotion = false, pendingCapture = false, rejectRelease = false }) {
   const context = await browser.newContext({ ...(mobile ? { viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true } : { viewport: { width: 1280, height: 900 } }), ...(reducedMotion ? { reducedMotion: "reduce" } : {}) });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
-  const state = { questions: [question], requests: [], vmStatus };
+  const state = { questions: [question], requests: [], vmStatus, rejectRelease };
   await installStubs(page, { info: { kind: "firecracker", state: "ready" }, requests: [], ...(pendingCapture ? { capture: "pending" } : {}) });
   await page.route("**/api/**", async route => {
     const request = route.request();
@@ -40,8 +40,18 @@ async function open({ question, mobile = false, vm = true, vmStatus = "pending",
     }
     if (p === "/api/computers/firecracker/actions") {
       const action = JSON.parse(request.postData() ?? "{}");
+      if (action.action === "desktop.capture") state.captures = (state.captures ?? 0) + 1;
       if (action.action.startsWith("desktop.control.")) {
-        state.requests.push({ path: action.action, body: JSON.stringify(action.args) });
+        if (action.action === "desktop.control.acquire" && state.rejectAcquire) {
+          state.requests.push({ path: action.action, body: JSON.stringify(action.args), ok: false });
+          if (state.holdAcquire) await state.holdAcquire;
+          return json({ error: { code: state.rejectAcquire, message: "synthetic acquisition failure" } }, 409);
+        }
+        if (action.action === "desktop.control.release" && state.rejectRelease) {
+          state.requests.push({ path: action.action, body: JSON.stringify(action.args), ok: false });
+          return json({ ok: false, error: "synthetic release failure" }, 503);
+        }
+        state.requests.push({ path: action.action, body: JSON.stringify(action.args), ok: true });
         return json({ ok: true, result: { control_id: "ctl-1", lease_ms: 15000, renew_after_ms: 5000 } });
       }
       return route.fallback();
@@ -66,6 +76,49 @@ const press = (c, name) => c.getByRole("button", { name, exact: true }).last();
 const ratio = async locator => { const box = await locator.boundingBox(); return box.width / box.height; };
 
 try {
+  // A card can expire in a second window before the Guest finishes checking.
+  {
+    const { context, page, state } = await open({ question: takeover(), captures: [snapshot()] });
+    let resume;
+    state.rejectAcquire = "handover_closed";
+    state.holdAcquire = new Promise(resolve => { resume = resolve; });
+    const acquiring = page.waitForRequest(request => request.postData()?.includes("desktop.control.acquire"));
+    await press(card(page, "q-take"), "Take over").click();
+    await acquiring;
+    const dialog = page.getByRole("dialog");
+    await dialog.locator(".takeover-still").waitFor();
+    assert.equal(await dialog.locator("video").count(), 0, "no desktop stream while the tab is unverified");
+    assert.equal(state.captures ?? 0, 0, "no fallback desktop capture while the tab is unverified");
+    resume();
+    await dialog.getByRole("alert").filter({ hasText: "request has ended" }).waitFor();
+    assert.ok(await dialog.getByRole("button", { name: "I’m done, continue" }).isDisabled());
+    assert.equal(await dialog.getByRole("button", { name: "Try again" }).count(), 0);
+    assert.deepEqual(answers(state), []);
+    await dialog.locator(".takeover-actions").getByRole("button", { name: "Back to chat" }).click();
+    await dialog.waitFor({ state: "detached" });
+    await context.close();
+    results.push("an expired request never starts video or accepts completion");
+  }
+  // A long request must leave a reachable return button even in landscape.
+  {
+    const { context, page, state } = await open({ question: takeover({ question: "Long instruction. ".repeat(100) }), mobile: true, rejectRelease: true });
+    await press(card(page, "q-take"), "Take over").click();
+    await page.locator(".remote-desktop.in-control").waitFor();
+    await page.setViewportSize({ width: 844, height: 390 });
+    const dialog = page.getByRole("dialog");
+    const back = dialog.locator(".takeover-actions").getByRole("button", { name: "Back to chat", exact: true });
+    await back.scrollIntoViewIfNeeded();
+    assert.ok((await back.boundingBox()).height >= 44, "Back to chat remains easy to tap");
+    await back.click();
+    await dialog.getByText("Couldn’t hand control back. Try again.").waitFor();
+    assert.deepEqual(answers(state), []);
+    state.rejectRelease = false;
+    await back.click();
+    await dialog.waitFor({ state: "detached" });
+    assert.ok(state.requests.some(r => r.path === "desktop.control.release" && r.ok));
+    assert.deepEqual(answers(state), [], "retrying a return to chat keeps the question pending");
+    await context.close();
+  }
   for (const mobile of [false, true]) {
     const label = mobile ? "mobile" : "desktop";
     // Takeover with a picture: the screenshot, its caption, the site as a fact, the three buttons; Done answers one word.
@@ -122,6 +175,33 @@ try {
       results.push(`${label}: takeover Can't complete (declined)`);
       await context.close();
     }
+    // A mismatched tab never exposes a desktop frame. Retrying rechecks
+    // the same question, and losing control removes the live stream.
+    {
+      const { context, page, state, errors } = await open({ question: takeover(), mobile, captures: [snapshot()] });
+      state.rejectAcquire = "handover_page_changed";
+      const c = card(page, "q-take");
+      await press(c, "Take over").click();
+      const dialog = page.getByRole("dialog");
+      await dialog.getByRole("alert").filter({ hasText: "original tab" }).waitFor();
+      assert.equal(await dialog.locator("video").count(), 0);
+      assert.equal(state.captures ?? 0, 0);
+      assert.equal(await c.locator(".tb-device--small.is-you").count(), 0);
+      assert.deepEqual(answers(state), []);
+      await noOverflow(page);
+      state.rejectAcquire = undefined;
+      await dialog.getByRole("button", { name: "Try again", exact: true }).click();
+      await dialog.locator(".remote-desktop.in-control video").waitFor({ state: "attached" });
+      assert.deepEqual(state.requests.filter(r => r.path === "desktop.control.acquire" && r.ok).map(r => JSON.parse(r.body)), [{ handover_question: "q-take" }]);
+      await page.evaluate(() => window.dispatchEvent(new Event("blur")));
+      await dialog.locator("video").waitFor({ state: "detached" });
+      await dialog.getByRole("button", { name: "Try again", exact: true }).waitFor();
+      assert.ok(await dialog.getByRole("button", { name: "I’m done, continue", exact: true }).isEnabled(), "a person who already had control can finish after switching away");
+      assert.deepEqual(answers(state), []);
+      assert.deepEqual(errors, []);
+      await context.close();
+      results.push(`${label}: changed tab blocks all desktop frames, explicit retry binds, blur drops the stream`);
+    }
     // Take over: the overlay, bound acquire, the switch hands back after a release, Back to chat keeps the request open.
     {
       const { context, page, state } = await open({ question: takeover(), mobile, captures: [snapshot()] });
@@ -131,8 +211,8 @@ try {
       const dialog = page.getByRole("dialog");
       await dialog.waitFor();
       await noOverflow(page);
-      await dialog.getByRole("button", { name: "Back to chat", exact: true }).waitFor();
-      assert.equal(await dialog.getByRole("button", { name: "Done", exact: true }).count(), 0, "no Done button in the overlay: the switch hands back");
+      await dialog.locator(".takeover-actions").getByRole("button", { name: "Back to chat", exact: true }).waitFor();
+      await dialog.getByRole("button", { name: "I’m done, continue", exact: true }).waitFor();
       await dialog.getByRole("switch", { name: "Hand back to Bot" }).waitFor();
       await dialog.getByRole("button", { name: "Can't complete", exact: true }).waitFor();
       await page.waitForTimeout(400);
@@ -144,7 +224,7 @@ try {
       await c.locator(".tb-device-overlay", { hasText: "In your control" }).waitFor();
       for (const name of ["Take over", "Done", "Can't complete"]) assert.ok(await c.locator("footer.tb-approval-actions button", { hasText: name }).isDisabled(), `${name} rests while in control`);
       assert.equal(await c.locator(".takeover-hint, .takeover-status:not([role=alert])").count(), 0, "no descriptive sub-lines while in control");
-      await dialog.getByRole("button", { name: "Back to chat", exact: true }).click();
+      await dialog.locator(".takeover-actions").getByRole("button", { name: "Back to chat", exact: true }).click();
       await dialog.waitFor({ state: "detached" });
       assert.ok(state.requests.some(r => r.path === "desktop.control.release"), "leaving releases control");
       assert.deepEqual(answers(state), [], "leaving does not answer");
@@ -160,7 +240,7 @@ try {
       assert.ok(order.indexOf("desktop.control.release") >= 0 && order.indexOf("desktop.control.release") < order.findIndex(p => p.endsWith("/answer")), `release precedes answer: ${order}`);
       assert.deepEqual(answers(state), [{ result: "done" }]);
       await c.getByText("Handed back", { exact: true }).waitFor();
-      results.push(`${label}: overlay binds, shows the in-control state, the switch releases then answers done, back keeps it open`);
+      results.push(`${label}: overlay binds, shows prominent completion and failure actions, the switch releases then answers done, back keeps it open`);
       await context.close();
     }
     {
@@ -176,6 +256,25 @@ try {
       assert.deepEqual(answers(state), [{ result: "cannot" }]);
       await card(page, "q-take").getByText("Not completed", { exact: true }).waitFor();
       results.push(`${label}: overlay Can't complete answers cannot after a release`);
+      await context.close();
+    }
+    {
+      const { context, page, state } = await open({ question: takeover(), mobile, captures: [snapshot()], rejectRelease: true });
+      await press(card(page, "q-take"), "Take over").click();
+      const dialog = page.getByRole("dialog");
+      await page.waitForFunction(() => document.querySelector(".remote-desktop.in-control"));
+      const done = dialog.getByRole("button", { name: "I’m done, continue", exact: true });
+      await done.click();
+      await dialog.getByText("Couldn’t hand control back. Try again.", { exact: true }).waitFor();
+      assert.deepEqual(answers(state), [], "a failed handback never submits done");
+      assert.equal(await done.isEnabled(), true, "completion can be retried after handback fails");
+      state.rejectRelease = false;
+      await done.click();
+      await dialog.waitFor({ state: "detached" });
+      assert.deepEqual(answers(state), [{ result: "done" }]);
+      const successfulRelease = state.requests.findIndex(r => r.path === "desktop.control.release" && r.ok);
+      assert.ok(successfulRelease >= 0 && successfulRelease < state.requests.findIndex(r => r.path.endsWith("/answer")), "successful release precedes answer");
+      results.push(`${label}: failed handback shows retry and never submits done before release succeeds`);
       await context.close();
     }
     // Connection card.

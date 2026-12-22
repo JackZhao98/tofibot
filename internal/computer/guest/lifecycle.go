@@ -24,8 +24,8 @@ func normalizedSource(source string) string {
 
 func desktopNeedsSession(action string) bool {
 	switch action {
-	case "desktop.capture", "desktop.click", "desktop.type", "desktop.key", "desktop.scroll",
-		"browser.navigate", "browser.snapshot", "browser.action", "browser.type_private", "browser.mcp", "desktop.mcp":
+	case "desktop.preview", "desktop.capture", "desktop.click", "desktop.type", "desktop.key", "desktop.scroll",
+		"browser.navigate", "browser.snapshot", "browser.preview", "browser.action", "browser.type_private", "browser.mcp", "desktop.mcp":
 		return true
 	default:
 		return false
@@ -33,7 +33,7 @@ func desktopNeedsSession(action string) bool {
 }
 
 func viewerDesktopAction(action string) bool {
-	return action == "desktop.capture" || action == "browser.snapshot"
+	return action == "desktop.preview" || action == "desktop.capture" || action == "browser.snapshot" || action == "browser.preview"
 }
 
 // action wraps the existing dispatch with lifecycle ownership. The wrapper is
@@ -46,14 +46,20 @@ func (s *Service) action(ctx context.Context, req ActionRequest) (any, error) {
 	ctx, cancel := context.WithTimeout(ctx, MaxTimeout*time.Second)
 	defer cancel()
 	req.Source = normalizedSource(req.Source)
+	preview := req.Action == "browser.preview" || req.Action == "desktop.preview"
+	if preview && req.Source != ActionSourceViewer {
+		return nil, rejectedf("%s is available only to the viewer", req.Action)
+	}
 	// Recovery lookup stays read-only. Bound writes validate and create their
 	// own directories; alias setup here would mutate a target before validation.
 	if req.Action == "files.identity" || (req.Action == "files.write" && req.WriteIdentity != nil) {
 		return s.dispatchAction(ctx, req)
 	}
 	// The alias is a navigation aid; a failure to place it never blocks an action.
-	if _, err := s.ensureWorkspaceAlias(req.BotID, req.BotName); err != nil {
-		log.Printf("computer guest: workspace alias for bot %s skipped: %v", shortBotID(req.BotID), err)
+	if !preview {
+		if _, err := s.ensureWorkspaceAlias(req.BotID, req.BotName); err != nil {
+			log.Printf("computer guest: workspace alias for bot %s skipped: %v", shortBotID(req.BotID), err)
+		}
 	}
 	if needsSharedInputGate(req.Action) {
 		gate := s.inputGate(req.BotID)

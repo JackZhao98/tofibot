@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { conversationPath, readConversationRoute, resolveConversationRoute } from "./conversationRoute";
+import { conversationAfterBotDeletion, conversationPath, readConversationRoute, resolveConversationRoute } from "./conversationRoute";
 import { desktopState } from "./desktop";
 import { linkRuntime } from "./settings/deepLinks";
 import type { Bot, Conversation } from "./types";
@@ -8,12 +8,18 @@ export function useConversationNavigation(bots: Bot[], conversations: Conversati
   const [route, setRoute] = useState(() => readConversationRoute(window.location.pathname, window.location.hash, window.location.search));
   const [historyVersion, setHistoryVersion] = useState(0);
   const nativeFallback = useRef(desktopState().activeConversation);
+  const recentlyViewed = useRef<string[]>([]);
   const index = useRef({ bots, conversations });
   index.current = { bots, conversations };
   const active = !ready ? undefined : route.kind === "home"
     ? conversations.find(conversation => conversation.id === nativeFallback.current && conversation.user_visible !== false)
       ?? conversations.find(conversation => !conversation.archived && conversation.user_visible !== false)
     : resolveConversationRoute(route, bots, conversations);
+
+  const viewedID = active?.id;
+  useEffect(() => {
+    if (viewedID) recentlyViewed.current = [viewedID, ...recentlyViewed.current.filter(id => id !== viewedID)];
+  }, [viewedID]);
 
   // An account with no Bot and no conversation has nothing a link could point at and nothing to "pick from the list": whatever
   // address the tab holds (a Bot of a previous install, a deleted one, a typo) lands on the first-run page, not on an error.
@@ -68,5 +74,15 @@ export function useConversationNavigation(bots: Bot[], conversations: Conversati
     if (path) writePath(path);
   }, [writePath]);
 
-  return { activeId: active?.id ?? null, selectConversation, historyVersion, routeUnavailable: ready && !firstRun && route.kind !== "home" && !active };
+  const returnAfterBotDeletion = useCallback((botID: string, conversationID: string) => {
+    // An index refresh may already have removed the Bot while DELETE was in flight.
+    // Only replace the deleted address if the person is still looking at it.
+    const current = readConversationRoute(window.location.pathname);
+    if (current.kind !== "bot" || current.id !== botID) return;
+    const fallback = conversationAfterBotDeletion(conversationID, recentlyViewed.current, index.current.bots, index.current.conversations);
+    const path = fallback && conversationPath(fallback, index.current.bots);
+    writePath(path ?? "/", true);
+  }, [writePath]);
+
+  return { activeId: active?.id ?? null, selectConversation, returnAfterBotDeletion, historyVersion, routeUnavailable: ready && !firstRun && route.kind !== "home" && !active };
 }

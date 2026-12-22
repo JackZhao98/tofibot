@@ -136,6 +136,7 @@ function runsFor(conversationId: string, messages: Message[], options: AppOption
   if (conversationId !== "dm_mochi") return [];
   const lastUser0 = messages.filter(message => message.role === "user" && message.kind !== "scheduled_task");
   const lastUser = lastUser0[lastUser0.length - 1];
+  if (options.driver === "bot") return [run(conversationId, "bot_mochi", "run_driver", lastUser.id, "running", 40)];
   if (options.timeline) return [run(conversationId, "bot_mochi", "run_live", (messages.find(message => message.content.startsWith("Great, last thing")) ?? lastUser).id, "running", 40.1), run(conversationId, "bot_mochi", "run_sched_q", "m_sched_ticket", "queued", 43.5, { kind: "schedule" })];
   if (options.runs === "tools") return [run(conversationId, "bot_mochi", "run_dm_mochi_11", "m_dm_mochi_11", "done", 62), run(conversationId, "bot_mochi", "run_live", lastUser.id, "done", 40)];
   return [run(conversationId, "bot_mochi", "run_live", lastUser.id, options.running ? "running" : options.queued ? "queued" : "done", 40)];
@@ -279,6 +280,15 @@ export function workspace(options: AppOptions): Synthetic {
       if (what === "messages") return json({ messages: list, drafts: options.running && id === "dm_mochi" ? [liveDraft()] : [], has_more: false, event_cursor: 0 });
       if (what === "runs") return json({ runs: runsFor(id, list, options), has_more: false });
       if (what === "memories") return json({ memories: [] });
+      // A lease alone does not distinguish a desktop action from a browser tab.
+      if (what === "tools" && options.driver === "bot" && id === "dm_mochi") {
+        const capture: ToolActivity = {
+          run_id: "run_driver", bot_id: "bot_mochi", conversation_id: id, call_id: "driver_capture",
+          name: "computer_desktop", arguments: JSON.stringify({ action: "desktop.capture" }),
+          status: "completed", result: "", truncated: false, started_at: at(40), updated_at: at(40.1),
+        };
+        return json({ activities: [capture], summaries: [], tool_count: 1, has_more: false });
+      }
       if (what === "tools") return json({ activities: options.timeline && id === "dm_mochi" ? timelineTools(options) : [], summaries: options.runs === "tools" && id === "dm_mochi" ? [{ run_id: "run_dm_mochi_11", bot_id: "bot_mochi", tool_count: 2, completed_count: 2, failed_count: 0, interrupted_count: 0, pending_count: 0, started_at: at(62), updated_at: at(62.2) }] : [], tool_count: 0, has_more: false });
       if (what === "schedules" || what === "schedule-occurrences" || what === "work-items") return json({ schedules: [], occurrences: [], work_items: [], grants: [] });
       if (what === "task-cards") return json({ tasks: options.tasks && id === "grp_launch" ? TASKS : [] });

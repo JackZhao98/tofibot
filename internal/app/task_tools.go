@@ -129,6 +129,9 @@ func (s *Server) delegateTool(c Conversation, r Run) Tool {
 				if c.Kind != "group" && c.Kind != "dm" {
 					return "", errors.New("delegate requires a conversation")
 				}
+				if err := s.yieldComputerOwner(r); err != nil {
+					return "", fmt.Errorf("release desktop for dependent tasks: %w", err)
+				}
 				receipts, err := s.store.AddDependentTasksWith(c.ID, r.BotID, r.ID, recipients, in.Task, in.Title, in.Checklist, deps, contract, in.AttachmentIDs...)
 				if err != nil {
 					return "", err

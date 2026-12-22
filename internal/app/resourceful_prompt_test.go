@@ -3,6 +3,7 @@ package app
 import (
 	"encoding/json"
 	"os"
+	"slices"
 	"strings"
 	"testing"
 
@@ -19,8 +20,12 @@ func TestBotComputerToolboxIsInstalled(t *testing.T) {
 	}
 	dockerfile := string(raw)
 	means := botComputerMeans()
+	installed, check, ok := strings.Cut(means, "Check locally before using ")
+	if !ok || !strings.HasPrefix(check, programNames(imageDependentPrograms)+".") {
+		t.Fatal("the prompt must qualify tools that older images may lack")
+	}
 	for _, item := range botComputerToolbox {
-		if !strings.Contains(means, item.Name) {
+		if !strings.Contains(installed, item.Name) {
 			t.Errorf("capability sentence lacks %q", item.Name)
 		}
 		if len(item.Packages) == 0 {
@@ -29,6 +34,25 @@ func TestBotComputerToolboxIsInstalled(t *testing.T) {
 		for _, pkg := range item.Packages {
 			if !strings.Contains(dockerfile, pkg) {
 				t.Errorf("%q: package %q is not in deploy/microvm/Dockerfile", item.Name, pkg)
+			}
+		}
+	}
+	// Match complete apt arguments. "unzip" and smoke-check commands must
+	// never count as installing "zip".
+	var packages []string
+	for _, line := range strings.Split(strings.ReplaceAll(dockerfile, "\\\n", " "), "\n") {
+		if _, args, ok := strings.Cut(line, "apt-get install "); ok {
+			args, _, _ = strings.Cut(args, "&&")
+			packages = append(packages, strings.Fields(args)...)
+		}
+	}
+	for _, item := range imageDependentPrograms {
+		if strings.Contains(installed, item.Name) || len(item.Packages) == 0 {
+			t.Errorf("%q must be image-dependent and backed by a package", item.Name)
+		}
+		for _, pkg := range item.Packages {
+			if !slices.Contains(packages, pkg) {
+				t.Errorf("%q: missing apt package %q", item.Name, pkg)
 			}
 		}
 	}

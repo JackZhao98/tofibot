@@ -282,3 +282,15 @@ func TestPartsAllowAPartForTheCoAddressedGiver(t *testing.T) {
 		t.Fatal("a part for the giver must stand")
 	}
 }
+
+func TestDelegatePartsReleasesDesktopBeforeChildrenStart(t *testing.T) {
+	f := newTaskFix(t)
+	root := f.running(f.g.ID, f.a)
+	if !f.srv.claimComputerOwner(root.BotID, root.ID) {
+		t.Fatal("desktop not acquired")
+	}
+	f.partsReceipt(f.g, root, []map[string]any{{"bot_id": f.b.ID, "task": "Check the totals"}, {"bot_id": f.c.ID, "task": "Review the dates"}})
+	if f.srv.ownsComputer(root) {
+		t.Fatal("parent still blocks the shared desktop")
+	}
+}

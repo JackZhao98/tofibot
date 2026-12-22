@@ -41,6 +41,7 @@ try {
   assert.equal(runFailureText({...first,error:"resumed_repeatedly:4",failure:{source:"runtime",code:"resumed_repeatedly",count:4,message:"x"}}),"Task interrupted 4 times. Stopped.","repeated-interruption copy comes from the catalog with the count");
   await ui.setLanguage("zh-CN");
   assert.equal(runFailureText({...first,error:"resumed_repeatedly:4",failure:{source:"runtime",code:"resumed_repeatedly",count:4,message:"x"}}),"任务反复中断（4 次），已停止。");
+  assert.equal(taskOutcomeText({code:"batch_skipped",status:"permanent_failure",next_action:"replan_after_input"}),"收到新消息后跳过");
   assert.equal(taskOutcomeText({code:"batch_skipped",status:"permanent_failure",next_action:"replan_after_restart"}),"服务重启后跳过");
   assert.equal(taskOutcomeText({code:"batch_skipped",status:"permanent_failure",next_action:"finish_summary"}),"批准过期后未执行","approval-expiry skips keep their copy");
   console.log("run family checks: PASS (terminal replay, explicit links, latest attempt, multi-retry/cycle, nanosecond ordering, legacy/structured failure)");

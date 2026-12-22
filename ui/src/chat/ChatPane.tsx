@@ -9,7 +9,8 @@ import { isDesktop } from "../desktop";
 import { dateInTimezone } from "../timezone";
 import { GreetingSetup, QuestionCard, PlanDock, ReviseStrip } from "../lazyPanels";
 import { TofiIcon as Icon } from "../icons";
-import { Suspense, useEffect, useState } from "react";
+import type { ComputerSession } from "./computerSessions";
+import { Fragment, Suspense, useEffect, useState } from "react";
 import { type AvatarMotion } from "../BotAvatar";
 import { CATS, EmptyCat, EmptyState } from "../EmptyCat";
 import { receiptFor } from "../sendReceipts";
@@ -55,6 +56,10 @@ export interface ChatPaneProps {
   /** The header, told whether the list is at its start (the cat is big there). */
   header: (atTop: boolean) => React.ReactNode;
   mobileList: boolean;
+  sessions: ComputerSession[];
+  computerAuto: boolean;
+  phoneSheet: boolean;
+  coverOpen: boolean;
   modalPanelOpen: boolean;
   /** A page (the project page) is drawn over the chat: keep the chat out of Tab and the accessibility tree. */
   coveredByPage?: boolean;
@@ -89,7 +94,7 @@ export interface ChatPaneProps {
   loadOlder: () => Promise<boolean>;
   loadingOlder: boolean;
   hasMore: boolean;
-  questions: { items: Question[]; error: string; loading: boolean; refresh: (resolved?: Question) => Promise<void>; };
+  questions: { arrival?: string; items: Question[]; error: string; loading: boolean; refresh: (resolved?: Question) => Promise<void>; };
   mailDrafts: { items: MailDraft[]; refresh: () => Promise<void>; error: string; };
   snapshotError: string;
   refreshTaskStatus: () => Promise<void>;
@@ -170,10 +175,24 @@ export interface ChatPaneProps {
   composerDraftReady: boolean;
 }
 
-export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, modalPanelOpen, desktopExpanded, active, routeUnavailable, t, setMobileList, onboardingState, createNewBot, newBotBusy, newBotError, runs, botById, loadedId, loadingMessages, taskAnnouncements, viewport, expiryFinishing, runStarts, activityView, computerLook, messageListRef, onMessageListPointerOver, onMessageListPointerLeave, onMessageListFocus, onMessageListBlur, onMessageListKeyDown, jumpLatest, historyError, loadOlder, loadingOlder, hasMore, questions, mailDrafts, snapshotError, refreshTaskStatus, setSnapshotError, conversationItems, greeting, timelineFrom, taskView, placementsAt, renderPlacement, ownedBy, timezone, refreshConversations, ownerAnchors, runById, toolTimeline, foldedProgress, ownedRunIDs, keepActivityRun, toolSummaryAnchors, terminalToolSummaries, toolSummaryErrorAnchors, toolSummaryState, toolSummaryLoadingAnchors, loadedToolActivities, drafts, messageById, quoteTimeline, quoteIndexById, messageRecordIDs, runHasActivity, runsForMessage, lastReplySeq, knownBotNames, arrivalIDs, streamedIDs, streamConnected, traceRunFor, toolDetailState, activeRunIds, scheduleOccurrences, scheduleCardPending, scheduleMetadata, conversations, bots, canRetrySend, showActivity, revealedRuns, botNames, reactionMenu, placementDraws, placementSig, rowHandlers, draftStream, activeBot, messages, updateComposerDraft, openSidebarId, loadToolDetails, pendingRuns, error, proxyChallenged, openCoverPanel, openUsageSettings, taskItems, openTasks, conversationMotion, toolActivities, runSignals, stepRunIds, setRuns, setError, avatarMention, composerDrafts, send, config, connectModel, composerDraftReady }: ChatPaneProps) {
+export function ChatPane({ sessions, computerAuto, phoneSheet, coverOpen, coveredByPage, runLiveStatus, header, mobileList, modalPanelOpen, desktopExpanded, active, routeUnavailable, t, setMobileList, onboardingState, createNewBot, newBotBusy, newBotError, runs, botById, loadedId, loadingMessages, taskAnnouncements, viewport, expiryFinishing, runStarts, activityView, computerLook, messageListRef, onMessageListPointerOver, onMessageListPointerLeave, onMessageListFocus, onMessageListBlur, onMessageListKeyDown, jumpLatest, historyError, loadOlder, loadingOlder, hasMore, questions, mailDrafts, snapshotError, refreshTaskStatus, setSnapshotError, conversationItems, greeting, timelineFrom, taskView, placementsAt, renderPlacement, ownedBy, timezone, refreshConversations, ownerAnchors, runById, toolTimeline, foldedProgress, ownedRunIDs, keepActivityRun, toolSummaryAnchors, terminalToolSummaries, toolSummaryErrorAnchors, toolSummaryState, toolSummaryLoadingAnchors, loadedToolActivities, drafts, messageById, quoteTimeline, quoteIndexById, messageRecordIDs, runHasActivity, runsForMessage, lastReplySeq, knownBotNames, arrivalIDs, streamedIDs, streamConnected, traceRunFor, toolDetailState, activeRunIds, scheduleOccurrences, scheduleCardPending, scheduleMetadata, conversations, bots, canRetrySend, showActivity, revealedRuns, botNames, reactionMenu, placementDraws, placementSig, rowHandlers, draftStream, activeBot, messages, updateComposerDraft, openSidebarId, loadToolDetails, pendingRuns, error, proxyChallenged, openCoverPanel, openUsageSettings, taskItems, openTasks, conversationMotion, toolActivities, runSignals, stepRunIds, setRuns, setError, avatarMention, composerDrafts, send, config, connectModel, composerDraftReady }: ChatPaneProps) {
   const [topMark, setTopMark] = useState<HTMLElement | null>(null);
   const [atTop, setAtTop] = useState(true);
   const ready = !!active && loadedId === active.id && !loadingMessages;
+  const takeover = pendingTakeover(questions.items, active?.archived);
+  const chatHidden = modalPanelOpen || desktopExpanded || coverOpen || (phoneSheet && mobileList);
+  const blocked = !ready || !!takeover || chatHidden || !!active?.archived;
+  const byTrigger = new Map<string, ComputerSession[]>();
+  for (const session of sessions) {
+    const trigger = session.run.trigger_message_id;
+    const anchor = trigger && messageById.has(trigger) ? trigger : "";
+    if (!anchor && !session.live) continue;
+    const list = byTrigger.get(anchor) ?? [];
+    list.push(session);
+    byTrigger.set(anchor, list);
+  }
+  const showSessions = (id: string) => byTrigger.get(id)?.map(session =>
+    <Suspense key={session.key} fallback={null}><SessionWindow session={session} auto={computerAuto} inlineDesktop={phoneSheet} blocked={blocked} name={active?.kind === "group" ? botById.get(session.run.bot_id)?.name : undefined} /></Suspense>);
   const hasMark = conversationItems.length > 0;
   // The memory marker of a run draws once, under the run's last reply.
   const lastReplyOfRun = new Map<string, string>();
@@ -196,7 +215,7 @@ export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, mod
             <Ground />
             <ProgressiveBlur edge="top" above height={active.kind === "dm" ? "calc(max(8px, env(safe-area-inset-top)) + 30px)" : "calc(var(--chat-header-height, 64px) + 30px)"} />
             {header(atTop)}
-            {pendingTakeover(questions.items, active.archived) && <Suspense fallback={null}><TakeoverSlot items={questions.items} archived={active.archived} scrollRef={viewport.scrollRef} botName={id => botById.get(id)?.name ?? "Bot"} onChanged={questions.refresh} /></Suspense>}
+            {takeover && <Suspense fallback={null}><TakeoverSlot key={takeover.question_id} item={takeover} prompt={ready && computerAuto && questions.arrival === takeover.question_id && !chatHidden} scrollRef={viewport.scrollRef} botName={id => botById.get(id)?.name ?? "Bot"} onChanged={questions.refresh} /></Suspense>}
             <RunStatusAnnouncement key={`run-status-${active.id}`} conversationId={active.id} runs={runs} botById={botById} ready={loadedId === active.id && !loadingMessages} taskAnnouncements={taskAnnouncements} />
             <div className="chat-body">
               <div className="message-scroll" ref={viewport.scrollRef} onScroll={viewport.onScroll}>{hasMark && <div className="chat-top-mark" ref={setTopMark} aria-hidden="true" />}
@@ -299,8 +318,9 @@ export function ChatPane({ coveredByPage, runLiveStatus, header, mobileList, mod
                         ownerNodes: ownersHere.length ? ownersHere.map(renderPlacement) : undefined, ownerSig: ownersHere.length ? ownersHere.flatMap(placementSig) : undefined, ownsNext: ownersHere.some(placementDraws),
                         taskCards: taskView?.byMessage.get(message.id), memoryRunId: message.run_id && lastReplyOfRun.get(message.run_id) === message.id ? message.run_id : undefined,
                       };
-                      return <MessageRow key={blockKey(message)} model={model} h={rowHandlers} stream={draftStream} />;
+                      return <Fragment key={blockKey(message)}><MessageRow model={model} h={rowHandlers} stream={draftStream} />{showSessions(message.id)}</Fragment>;
                     })}
+                  {showSessions("")}
                   {active.kind === "dm" && !active.archived && loadedId === active.id && (() => {
                     // Edit and resend, regenerate: only the newest exchange, once its runs have ended (ReviseStrip.tsx).
                     const lastUser = [...messages].reverse().find(item => item.role === "user" && !item.local);
@@ -359,6 +379,7 @@ export function relatedChatTarget(message: Message, source: Conversation, conver
 
 const SpendBanner = lazy(() => import("./SpendBanner"));
 
+const SessionWindow = lazy(() => import("./ComputerSession"));
 const TakeoverSlot = lazy(() => import("./TakeoverSlot"));
 export const HandoverChips = lazy(() => import("../HandoverChips"));
 

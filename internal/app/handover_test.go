@@ -52,6 +52,18 @@ type handoverRig struct {
 // answers in words. The run is returned suspended on the card.
 func newHandoverRig(t *testing.T, tool, args string, setup func(*Server, string)) *handoverRig {
 	t.Helper()
+	g := startHandoverRig(t, tool, args, setup)
+	waitForRunStatus(t, g.s, g.run.ID, runWaiting)
+	pending, err := g.s.store.PendingQuestions(g.conv.ID)
+	if err != nil || len(pending) != 1 {
+		t.Fatalf("pending=%+v %v", pending, err)
+	}
+	g.q = pending[0]
+	return g
+}
+
+func startHandoverRig(t *testing.T, tool, args string, setup func(*Server, string)) *handoverRig {
+	t.Helper()
 	g := &handoverRig{t: t, dir: t.TempDir(), setup: setup}
 	g.endpoint = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		raw, _ := io.ReadAll(r.Body)
@@ -103,12 +115,6 @@ func newHandoverRig(t *testing.T, tool, args string, setup func(*Server, string)
 		t.Fatal(err)
 	}
 	g.s.enqueue(g.conv, g.run)
-	waitForRunStatus(t, g.s, g.run.ID, runWaiting)
-	pending, err := g.s.store.PendingQuestions(g.conv.ID)
-	if err != nil || len(pending) != 1 {
-		t.Fatalf("pending=%+v %v", pending, err)
-	}
-	g.q = pending[0]
 	return g
 }
 
@@ -118,7 +124,7 @@ func (g *handoverRig) open() {
 	if err != nil {
 		g.t.Fatal(err)
 	}
-	g.guest = &handoverGuest{}
+	g.guest = &handoverGuest{jpeg: browserJPEG(g.t)}
 	s.microVM, _ = computer.New(computer.Config{Socket: "/test.sock", Client: &http.Client{Transport: g.guest}})
 	if g.setup != nil && !g.configured {
 		g.setup(s, g.dir)
@@ -266,8 +272,11 @@ func controlID(t *testing.T, rec *httptest.ResponseRecorder) string {
 
 // handoverGuest answers every guest call and keeps what it was sent.
 type handoverGuest struct {
-	mu      sync.Mutex
-	actions []computer.Action
+	jpeg        string
+	mu          sync.Mutex
+	actions     []computer.Action
+	preview     func(map[string]string)
+	failRelease bool
 }
 
 func (f *handoverGuest) RoundTrip(r *http.Request) (*http.Response, error) {
@@ -276,9 +285,21 @@ func (f *handoverGuest) RoundTrip(r *http.Request) (*http.Response, error) {
 		if json.NewDecoder(r.Body).Decode(&action) == nil && action.Name != "" {
 			f.mu.Lock()
 			f.actions = append(f.actions, action)
+			preview := f.preview
+			failRelease := f.failRelease
 			f.mu.Unlock()
-			if action.Name == "browser.snapshot" {
-				body, _ := json.Marshal(map[string]any{"ok": true, "result": captureJSON(1280, 800, "https://login.example.test/signin", 90)})
+			if failRelease && action.Name == "desktop.release" && action.Source == "human" {
+				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(strings.NewReader(`{"ok":false,"error":"synthetic release failure"}`))}, nil
+			}
+			if action.Name == "browser.preview" && action.Source == "viewer" {
+				data := map[string]string{"target_id": "synthetic-tab-12", "document_id": "synthetic-doc-19", "url": "https://login.example.test/signin", "url_fragment": "#synthetic-route-87"}
+				if !strings.Contains(string(action.Args), `"metadata_only":true`) {
+					data["image_url"] = "data:image/jpeg;base64," + f.jpeg
+				}
+				if preview != nil {
+					preview(data)
+				}
+				body, _ := json.Marshal(map[string]any{"ok": true, "result": data})
 				return &http.Response{StatusCode: 200, Header: http.Header{}, Body: io.NopCloser(bytes.NewReader(body))}, nil
 			}
 		}
@@ -680,5 +701,169 @@ func TestTakeoverPictureFollowsTheWorkTraceRules(t *testing.T) {
 	defer off.s.Close()
 	if captures, _ := off.s.store.runCaptures(off.run.ID); len(captures) != 0 {
 		t.Fatalf("work trace off but a picture was kept: %+v", captures)
+	}
+	controlID(t, off.control("desktop.control.acquire", map[string]any{"handover_question": off.q.ID}))
+	off.guest.mu.Lock()
+	defer off.guest.mu.Unlock()
+	for _, a := range off.guest.actions {
+		if a.Name == "browser.preview" && !strings.Contains(string(a.Args), `"metadata_only":true`) {
+			t.Fatal("work trace off but a screenshot was requested")
+		}
+	}
+}
+
+func TestTakeoverDoesNotShowAnotherSite(t *testing.T) {
+	g := startHandoverRig(t, "request_takeover", strings.Replace(takeoverArgs, "login.example.test", "other.example.test", 1), nil)
+	defer g.s.Close()
+	waitForRunStatus(t, g.s, g.run.ID, "done")
+	if qs, err := g.s.store.PendingQuestions(g.conv.ID); err != nil || len(qs) != 0 {
+		t.Fatalf("mismatched handover created a card: %+v %v", qs, err)
+	}
+	g.mu.Lock()
+	result := g.result
+	g.mu.Unlock()
+	if !strings.Contains(result, "handover_page_changed") {
+		t.Fatalf("expected page mismatch, got %q", result)
+	}
+	if captures, err := g.s.store.runCaptures(g.run.ID); err != nil || len(captures) != 0 {
+		t.Fatalf("unrelated page in handover: %+v %v", captures, err)
+	}
+}
+
+func TestTakeoverRequiresOriginalFocusedDocument(t *testing.T) {
+	g := newHandoverRig(t, "request_takeover", takeoverArgs, func(s *Server, _ string) {
+		setAuto(t, s, autoTracePrivateOrigins, "login.example.test")
+	})
+	defer g.s.Close()
+	if captures, err := g.s.store.runCaptures(g.run.ID); err != nil || len(captures) != 0 {
+		t.Fatalf("private page in handover: %+v %v", captures, err)
+	}
+	if g.q.Target != "" || g.q.Card().Target != "" {
+		t.Fatal("server binding leaked to the question")
+	}
+	g.noLeak("synthetic-tab-12", "synthetic-doc-19", "#synthetic-route-87")
+	acquire := func() *httptest.ResponseRecorder {
+		return g.control("desktop.control.acquire", map[string]any{"handover_question": g.q.ID})
+	}
+	for _, tc := range []struct{ key, value string }{
+		{"target_id", "another-tab-on-the-same-site"},
+		{"url", "https://other.example.test/signin"},
+		{"url", "https://login.example.test/other"},
+		{"url_fragment", "#other-route"},
+		{"document_id", "different-document"},
+		{"document_id", ""},
+		{"target_id", ""},
+	} {
+		g.guest.mu.Lock()
+		g.guest.preview = func(data map[string]string) { data[tc.key] = tc.value }
+		g.guest.mu.Unlock()
+		rec := acquire()
+		if rec.Code != 409 || !strings.Contains(rec.Body.String(), "handover_page_changed") || strings.Contains(rec.Body.String(), "control_id") {
+			t.Fatalf("changed %s granted control: %d %s", tc.key, rec.Code, rec.Body.String())
+		}
+		g.s.computerOwnerMu.Lock()
+		held := g.s.computerControls[g.bot.ID] != nil || g.s.computerOwners[g.bot.ID] != ""
+		g.s.computerOwnerMu.Unlock()
+		if held {
+			t.Fatal("failed acquisition retained control")
+		}
+	}
+	// Restoring the original tab permits a retry. A person may then follow a
+	// sign-in redirect while still holding control.
+	g.guest.mu.Lock()
+	g.guest.preview = nil
+	g.guest.mu.Unlock()
+	id := controlID(t, acquire())
+	g.guest.mu.Lock()
+	g.guest.preview = func(data map[string]string) { data["url"] = "https://id.example.test/redirect" }
+	g.guest.mu.Unlock()
+	if rec := g.control("desktop.control.renew", map[string]any{"control_id": id}); rec.Code != 200 || strings.Contains(rec.Body.String(), "released") {
+		t.Fatalf("redirect interrupted the person: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTakeoverRefusesUnboundOrWrongRun(t *testing.T) {
+	g := newHandoverRig(t, "request_takeover", takeoverArgs, nil)
+	defer g.s.Close()
+	args := map[string]any{"handover_question": g.q.ID, "expected_owner": "another-run"}
+	if rec := g.control("desktop.control.acquire", args); rec.Code != 409 || !strings.Contains(rec.Body.String(), "handover_closed") {
+		t.Fatalf("wrong run: %d %s", rec.Code, rec.Body.String())
+	}
+	delete(args, "expected_owner")
+	if _, err := g.s.store.db.Exec(`UPDATE questions SET handover_target='' WHERE id=?`, g.q.ID); err != nil {
+		t.Fatal(err)
+	}
+	if rec := g.control("desktop.control.acquire", args); rec.Code != 409 || !strings.Contains(rec.Body.String(), "handover_page_changed") {
+		t.Fatalf("unbound card: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTakeoverPendingCheckpointIsRetryable(t *testing.T) {
+	store, conv, run := questionFixture(t)
+	defer store.Close()
+	s := &Server{store: store}
+	q, err := store.CreateQuestion(conv.ID, run, askQuestionInput{Type: questionTakeover, Question: "Sign in", SourceURL: "https://login.example.test", takeoverBinding: "server-only"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	args, _ := json.Marshal(computerControlArgs{HandoverQuestion: q.ID})
+	rec := httptest.NewRecorder()
+	s.handleComputerControl(rec, httptest.NewRequest(http.MethodPost, "/", nil), run.BotID, "desktop.control.acquire", args)
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "computer_busy") {
+		t.Fatalf("acquire before run suspended: %d %s", rec.Code, rec.Body.String())
+	}
+}
+
+func TestTakeoverExpiresDuringGuestVerification(t *testing.T) {
+	g := newHandoverRig(t, "request_takeover", takeoverArgs, nil)
+	defer g.s.Close()
+	g.guest.mu.Lock()
+	g.guest.preview = func(_ map[string]string) {
+		if _, err := g.s.store.db.Exec(`UPDATE questions SET expires_at=? WHERE id=?`, time.Now().Add(-time.Second).UTC().Format(time.RFC3339Nano), g.q.ID); err != nil {
+			t.Error(err)
+		}
+	}
+	g.guest.mu.Unlock()
+	rec := g.control("desktop.control.acquire", map[string]any{"handover_question": g.q.ID})
+	if rec.Code != 409 || !strings.Contains(rec.Body.String(), "handover_closed") || strings.Contains(rec.Body.String(), "control_id") {
+		t.Fatalf("expired during acquisition: %d %s", rec.Code, rec.Body.String())
+	}
+	g.s.computerOwnerMu.Lock()
+	defer g.s.computerOwnerMu.Unlock()
+	if g.s.computerControls[g.bot.ID] != nil || g.s.computerOwners[g.bot.ID] != "" {
+		t.Fatal("expired acquisition retained a hold")
+	}
+}
+
+func TestTakeoverFailedHandbackRequiresAcknowledgement(t *testing.T) {
+	g := newHandoverRig(t, "request_takeover", takeoverArgs, nil)
+	defer g.s.Close()
+	id := controlID(t, g.control("desktop.control.acquire", map[string]any{"handover_question": g.q.ID}))
+	args := map[string]any{"control_id": id}
+	g.guest.mu.Lock()
+	g.guest.failRelease = true
+	g.guest.mu.Unlock()
+	for range 2 {
+		rec := g.control("desktop.control.release", args)
+		if rec.Code != http.StatusBadGateway || !strings.Contains(rec.Body.String(), "handover_release_failed") {
+			t.Fatalf("unconfirmed release: %d %s", rec.Code, rec.Body.String())
+		}
+	}
+	for _, action := range []string{"renew", "input", "clipboard.read", "clipboard.write"} {
+		if rec := g.control("desktop.control."+action, args); rec.Code != 409 || !strings.Contains(rec.Body.String(), "control_expired") {
+			t.Fatalf("%s while pending release: %d %s", action, rec.Code, rec.Body.String())
+		}
+	}
+	g.guest.mu.Lock()
+	g.guest.failRelease = false
+	g.guest.mu.Unlock()
+	if rec := g.control("desktop.control.release", args); rec.Code != 200 || !strings.Contains(rec.Body.String(), `"released":true`) {
+		t.Fatalf("retry: %d %s", rec.Code, rec.Body.String())
+	}
+	if rec := g.answer(`{"result":"done"}`); rec.Code != 200 {
+		t.Fatal(rec.Body.String())
+	}
+	if result := g.finish(); result["status"] != "handed_back" {
+		t.Fatalf("unexpected model result: %v", result)
 	}
 }

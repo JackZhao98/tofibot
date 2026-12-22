@@ -30,7 +30,15 @@ export function mergeRunUpdates(current: Run[], updates: RunUpdate[]) {
     const existing = currentByID.get(incoming.id);
     const keep = existing && (isStaleRunUpdate(existing, incoming) || (isTerminalRun(existing) && incoming.status !== undefined && incoming.status !== existing.status));
     // A step list changes without touching the run's updated_at: a newer list rides in on a run that is otherwise stale.
-    merged.push(keep ? incoming.plan && (!existing.plan || incoming.plan.version > existing.plan.version) ? { ...existing, plan: incoming.plan } : existing : { ...existing, ...incoming } as Run);
+    if (keep) {
+      merged.push(incoming.plan && (!existing.plan || incoming.plan.version > existing.plan.version) ? { ...existing, plan: incoming.plan } : existing);
+      continue;
+    }
+    const next = { ...existing, ...incoming } as Run;
+    // The settled cancellation snapshot omits stop_state. A partial update
+    // without a status (e.g. a plan) must not clear an outstanding stop.
+    if (incoming.status === "cancelled" && !incoming.stop_state) delete next.stop_state;
+    merged.push(next);
   }
   return [...merged, ...current.filter((run) => !updatedIDs.has(run.id))];
 }

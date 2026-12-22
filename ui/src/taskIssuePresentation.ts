@@ -154,7 +154,8 @@ function runReason(run: Run, tools: ToolActivity[], t: ReturnType<typeof tasksT>
 /** A tool outcome in words: the specific code first, then its status. */
 export function taskOutcomeText(outcome: { code?: string; status?: string; next_action?: string } | undefined, locale?: Language) {
   const code = outcome?.code;
-  // A call queued behind one that a service restart interrupted (not an expired approval).
+  // Queued tools can also be skipped on new input or a service restart.
+  if (code === "batch_skipped" && outcome?.next_action === "replan_after_input") return tasksT(locale)("outcome.batch_skipped_input");
   if (code === "batch_skipped" && outcome?.next_action === "replan_after_restart") return tasksT(locale)("outcome.batch_skipped_restart");
   return known(outcomeCodeKeys, code) ? tasksT(locale)(outcomeCodeKeys[code]) : taskStatusText(outcome?.status, locale);
 }
@@ -271,6 +272,7 @@ export function taskPhaseVisible(run: Pick<Run, "status" | "finishing_reason">):
 export function taskPhaseLabel(input: TaskPresentationInput) {
   const { run, questions = [], tools = [], drafts = [], locale } = input;
   const t = tasksT(locale);
+  if (run.status === "cancelled" && run.stop_state) return t(run.stop_state === "stopping" ? "phase.stopping" : "phase.stop_unknown");
   if (run.finishing_reason) return t("phase.finishing");
   if (questions.some(question => canAnswerQuestion(question) && question.question_type === "approval") || drafts.some(draft => draft.status === "pending")) return t("phase.needs_approval");
   if (questions.some(question => canAnswerQuestion(question) && question.question_type !== "approval")) return t("phase.needs_answer");

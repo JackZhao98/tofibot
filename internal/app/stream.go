@@ -661,6 +661,13 @@ const (
 // so a long think keeps one durable row. They never enter the answer draft or
 // messages. The returned stop cancels any pending update.
 func (s *Store) ThinkingCallback(ctx context.Context, run Run) (func(string), func()) {
+	delta, stop, _ := s.thinkingCallbacks(ctx, run)
+	return delta, stop
+}
+
+// Reset also invalidates a trailing timer: after a steer it must not put
+// the previous request's headline back on the new request.
+func (s *Store) thinkingCallbacks(ctx context.Context, run Run) (delta func(string), stop, reset func()) {
 	var mu sync.Mutex
 	var text []rune
 	var last time.Time
@@ -692,12 +699,17 @@ func (s *Store) ThinkingCallback(ctx context.Context, run Run) (func(string), fu
 			if wait := thinkingEventInterval - time.Since(last); wait <= 0 {
 				emitLocked()
 			} else if timer == nil {
-				timer = time.AfterFunc(wait, func() {
+				var scheduled *time.Timer
+				scheduled = time.AfterFunc(wait, func() {
 					mu.Lock()
 					defer mu.Unlock()
+					if timer != scheduled {
+						return
+					}
 					timer = nil
 					emitLocked()
 				})
+				timer = scheduled
 			}
 		}, func() {
 			mu.Lock()
@@ -706,6 +718,15 @@ func (s *Store) ThinkingCallback(ctx context.Context, run Run) (func(string), fu
 			if timer != nil {
 				timer.Stop()
 			}
+		}, func() {
+			mu.Lock()
+			defer mu.Unlock()
+			if timer != nil {
+				timer.Stop()
+				timer = nil
+			}
+			text = nil
+			last = time.Time{}
 		}
 }
 

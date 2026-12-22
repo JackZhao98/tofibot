@@ -336,6 +336,33 @@ await check("desktop: the keyboard's Menu key on a focused failed message opens 
   await context.close();
 });
 
+for (const view of ["desktop", "phone"]) {
+  await check(`${view}: stale steering preserves the message for editing without retargeting`, async () => {
+    const { page, context, errors } = await open({ view });
+    try {
+      const text = "Hold this submission";
+      const targets = [];
+      await page.route("**/api/conversations/dm_a/messages", route => {
+        if (route.request().method() !== "POST") return route.continue();
+        targets.push(route.request().postDataJSON().expected_run_id);
+        return route.fulfill({ status: 409, json: { error: { code: "steer_target_changed", message: "Stale request" } } });
+      });
+      await type(page, text);
+      const failure = block(page, text).locator('.send-receipt[data-reason="steer_target_changed"]');
+      await failure.waitFor({ timeout: 5000 });
+      assert.deepEqual(targets, ["run_work"]);
+      assert.equal(await failure.locator(".send-receipt-retry").count(), 0);
+      assert.ok(await failure.locator(".send-receipt-delete").isVisible());
+      assert.match(await failure.innerText(), /original task/i);
+      await page.evaluate(() => window.dispatchEvent(new Event("online")));
+      await failure.locator(".send-receipt-edit").click({ timeout: 3000 });
+      await page.waitForFunction(value => document.querySelector(".composer textarea")?.value === value, text, { timeout: 3000 });
+      assert.deepEqual(targets, ["run_work"]);
+      assert.deepEqual(errors, []);
+    } finally { await context.close(); }
+  });
+}
+
 await check("no duplicate when the stream copy arrives before the POST answer", async () => {
   const { page, context } = await open();
   mock.ssePreempt = true;

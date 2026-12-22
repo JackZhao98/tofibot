@@ -5,7 +5,6 @@ import { TofiIcon } from "./icons";
 import { LiveMark } from "./LiveMark";
 import { ComputerLookButton } from "./ComputerLookButton";
 import { isComputerAction, compareActivityTime, toolDisplayState, formatStepSeconds, orderToolActivities, toolActivityKey } from "./toolTimeline";
-import { TaskIssueCard } from "./TaskIssueCard";
 import { canAnswerQuestion, presentTaskIssue, taskPhaseLabel, taskPhaseVisible, type TaskOwner } from "./taskIssuePresentation";
 import { useTranslation, type Language } from "./i18n";
 import { REMEMBERED_APPROVAL_ACTOR, STANDING_ALLOWANCE_ACTOR, type Question } from "./questionTimeline";
@@ -13,7 +12,7 @@ import type { MailDraft } from "./MailDraftCard";
 import type { Message, Run, ToolActivity, ToolActivityRunSummary } from "./types";
 import { isTerminalRun } from "./runFamily";
 import { planHistory } from "./planModel";
-import { WorkTimeline, SilentNoteBody, TaskActivityBody, PlanHistoryRow, panelLoaded, usePanelLoaded, whenPanelLoaded } from "./lazyPanels";
+import { WorkTimeline, SilentNoteBody, TaskActivityBody, TaskIssueCard, PlanHistoryRow, panelLoaded, usePanelLoaded, whenPanelLoaded } from "./lazyPanels";
 import "./task-issue-card.css";
 import { Button } from "./ds/Button/Button";
 
@@ -84,8 +83,8 @@ function scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, 
 }
 
 /**
- * Public narration and collapsed batches remain visible with the detailed audit hidden.
- * A finished run with neither work nor a card still draws nothing.
+ * Hidden activity leaves a block only for live work, notes and status or
+ * decision cards. A finished tool batch alone leaves no empty sender head.
  */
 export function taskBlockVisible(props: BlockScopeInput & { hideActivity?: boolean; revealed?: boolean }): boolean {
   if (!props.hideActivity || props.revealed) return true;
@@ -220,7 +219,11 @@ export function TaskRunBlock({ owner, segment, tools, questions, drafts, message
   return <section ref={block} className={`task-run-block${senderHead ? " in-group" : ""}`} data-sender={head ? run.bot_id : undefined} data-at={head ? run.created_at : undefined} data-task-owner={owner.key} data-run-id={run.id} data-latest-run-id={run.id} data-segment={segment ? segment.index : undefined} tabIndex={-1} aria-label={t("activity.records_label")} onFocusCapture={event => { if ((event.target as Element).closest(".task-issue-card")) cardHadFocus.current = true; }} onBlurCapture={event => { if ((event.target as Element).closest(".task-issue-card") && event.relatedTarget) cardHadFocus.current = false; }}>
     {senderHead ? head : showName && botName && <p className="task-run-identity">{botName}</p>}
     {silentNotes.length > 0 && <details className="task-silent-note"><summary>{t("activity.left_note")}</summary><SilentNoteBody notes={silentNotes} /></details>}
-    {issue && superseded ? <p ref={retriedNote} className="task-issue-retried" tabIndex={-1} role="status" data-issue-retried="true"><TofiIcon name="retry" size={16} aria-hidden="true" />{t("issue.retried")}</p> : issue ? <TaskIssueCard issue={issue} steps={failedSteps} locale={locale} onRetry={onRetryRun ? () => onRetryRun(run.id) : undefined} onFeedback={onFeedback} onOpenStep={openStep} onAction={issue.action === "open_tools" ? onOpenTools : issue.action === "open_codex" ? () => { window.dispatchEvent(new Event("tofi:open-codex-settings")); } : issue.action === "refresh_status" ? onRefresh : viewActivity} /> : taskPhaseVisible(run) && <p className="task-run-phase">{taskPhaseLabel(input)}</p>}
+    {issue && superseded ? <p ref={retriedNote} className="task-issue-retried" tabIndex={-1} role="status" data-issue-retried="true"><TofiIcon name="retry" size={16} aria-hidden="true" />{t("issue.retried")}</p> : issue ?
+      <>
+        {!bodyReady && <p className="task-run-phase">{issue.title}</p>}
+        <TaskIssueCard issue={issue} steps={failedSteps} locale={locale} onRetry={onRetryRun ? () => onRetryRun(run.id) : undefined} onFeedback={onFeedback} onOpenStep={openStep} onAction={issue.action === "open_tools" ? onOpenTools : issue.action === "open_codex" ? () => { window.dispatchEvent(new Event("tofi:open-codex-settings")); } : issue.action === "refresh_status" ? onRefresh : viewActivity} />
+      </> : taskPhaseVisible(run) && <p className="task-run-phase">{taskPhaseLabel(input)}</p>}
     {/* V3 4.3: the work log lives in the Activity sidebar view; it stays in the conversation only when the person turned Activity on. */}
     {hasWork && !hideActivity && <WorkTimeline tools={shownTools} notes={notes} runs={owner.family.attempts} locale={locale} />}
     {/* Where the pinned card was when it left: the list of a run that ended before every step was done. */}

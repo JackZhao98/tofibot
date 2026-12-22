@@ -12,6 +12,7 @@
     "model_unconfigured": "Aucun modèle configuré. Connectez Codex ou ajoutez une clé API dans Réglages › Modèles.",
     "no_active_members": "Ce groupe n’a aucun membre actif. Après la restauration, ajoutez au moins un Bot.",
     "no_step_in_flight": "Le Bot réfléchit et aucune étape n'est en cours. Utilisez « Tout arrêter » pour mettre fin à l'exécution.",
+    "steer_target_changed": "La tâche initiale ne peut plus recevoir ce message. Choisissez « Modifier » pour le renvoyer.",
     "run_not_running": "Cette exécution n'est plus en cours."
   },
   "attachment": {
@@ -74,6 +75,9 @@
     "style": "Style"
   },
   "botSettings": {
+    "edit_history": "Versions précédentes depuis l’ouverture des paramètres",
+    "restore_draft": "Restaurer comme brouillon",
+    "empty_instructions": "Aucune instruction",
     "nav": "Sections des réglages du Bot",
     "avatar_title": "Avatar",
     "avatar_hint": "Voyez à quoi ressemble ce chat dans la liste et dans le chat.",
@@ -89,7 +93,9 @@
     "delete_hint": "Supprime ce Bot et sa discussion. Cette action est irréversible.",
     "section": {
       "identity": "Profil",
-      "role": "Rôle et modèle",
+      "role": "Personnalité",
+      "memory": "Mémoire à long terme",
+      "model": "Modèle",
       "tools": "Outils",
       "secrets": "Secrets",
       "export": "Export",
@@ -97,7 +103,9 @@
     },
     "desc": {
       "identity": "Avatar, nom et assistant principal.",
-      "role": "Rôle et modèle de ce Bot.",
+      "role": "Décrivez la manière dont ce Bot travaille, communique et prend des décisions.",
+      "memory": "Seuls les souvenirs propres à ce Bot apparaissent ici. Gérez les souvenirs partagés dans la vue d’ensemble.",
+      "model": "Choisissez le modèle et son effort de raisonnement.",
       "tools": "Connexions, droits des outils et Skills de ce Bot.",
       "secrets": "Secrets que ce Bot conserve.",
       "export": "Fichier de partage, export des données et prompt système.",

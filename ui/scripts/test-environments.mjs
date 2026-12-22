@@ -132,7 +132,10 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
         if (scenario.afterUpgrade) scenario.environments = scenario.afterUpgrade;
         return json(route, 202, {accepted: true});
       }
-      if (path === "/api/computers/pairings" && method === "POST") return json(route, 200, {pairing_id: "pr_1", code: "7Q4K9M2", expires_at: "2026-11-05T09:00:00Z", status: "pending"});
+      if (path === "/api/computers/pairings" && method === "POST") {
+        if (scenario.pairingError) return json(route, 429, {error: {code: "pairing_limit"}});
+        return json(route, 201, {pairing_id: "pr_1", code: "sample_pairing_code_for_test", expires_at: new Date(Date.now() + (scenario.ttl ?? 300000)).toISOString()});
+      }
       if (path === "/api/computers/pairings/pr_1") return json(route, 200, scenario.pairing);
       if (path === "/api/computers/mac_ab12" && method === "DELETE") { scenario.environments = scenario.environments.filter(item => item.kind !== "mac"); return json(route, 200, {}); }
       if (path === "/api/computer/resources") return json(route, 200, {current: {vcpus: 2, memory_mib: 4096, disk_gib: 20}, desired: {vcpus: 2, memory_mib: 4096, disk_gib: 20}, pending: false, state: "ready", host: {cpus: 8, memory_total_mib: 16384, memory_available_mib: 8192, disk_available_gib: 200}, limits: {max_vcpus: 4, max_memory_mib: 8192, max_disk_gib: 100}});
@@ -502,6 +505,71 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       if (shots && !options.desktop) await plain.page.screenshot({path: join(shots, "rc-browser-1280.png")});
       await plain.close();
     }
+  }
+
+  // Only this explicit action issues a CLI code. Never pass it in the command,
+  // in the status URL, in the desktop bridge, or through browser persistence.
+  for (const desktop of [false, true]) {
+    const {page, calls, scenario, close, rcCalls} = await open({tab: "computer"}, {desktop, width: desktop ? 1280 : 390});
+    page.setDefaultTimeout(7000);
+    const start = page.getByRole("button", {name: "Pair a local CLI assistant"});
+    await start.waitFor();
+    const posts = () => calls.filter(line => line === "POST /api/computers/pairings");
+    assert.equal(posts().length, 0);
+    const urls = [];
+    page.on("request", request => urls.push(request.url()));
+    await start.click();
+    const dialog = page.getByRole("dialog", {name: "Pair a local CLI assistant"});
+    const code = dialog.locator(".env-assistant-code");
+    assert.equal(await code.innerText(), "sample_pairing_code_for_test");
+    assert.equal(posts().length, 1);
+    assert.equal(await dialog.locator("code").first().textContent(), "python3 scripts/local-assistant.py " + (desktop ? "SERVER_URL" : origin));
+    assert.equal(await dialog.evaluate(node => node.scrollWidth <= node.clientWidth + 1), true, "pairing instructions wrap on the phone");
+    await dialog.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished.catch(() => {}))));
+    for (const selector of ["h3", ".env-command", ".env-assistant-code", ".resource-restart-actions button"]) {
+      assert.ok(await dialog.locator(selector).first().evaluate(node => {
+        const box = node.getBoundingClientRect();
+        return node.contains(document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2));
+      }), `pairing ${selector} is clear of the settings header and scroll container`);
+    }
+    if (shots) await page.screenshot({path: join(shots, desktop ? "cli-assistant-app.png" : "cli-assistant-phone.png")});
+    await dialog.getByRole("button", {name: "Close"}).click();
+    await code.waitFor({state: "detached"});
+    scenario.pairingError = true;
+    await start.click();
+    await dialog.getByText(/Too many pairing requests/).waitFor();
+    scenario.pairingError = false;
+    scenario.ttl = 1200;
+    await dialog.getByRole("button", {name: "Get a new code"}).click();
+    await code.waitFor();
+    await dialog.getByText("This code expired.").waitFor();
+    assert.equal(await code.count(), 0, "expired code is removed");
+    assert.equal(posts().length, 3, "no background issuance");
+    scenario.ttl = 300000;
+    scenario.pairing = {status: "paired"};
+    scenario.environments = [vm(), mac({name: "Local assistant", platform: "linux", features: [{key: "codex", status: "connected"}, {key: "claude", status: "connected"}]})];
+    await dialog.getByRole("button", {name: "Get a new code"}).click();
+    await dialog.getByText("Local assistant paired.").waitFor();
+    assert.equal(await code.count(), 0, "used code is removed");
+    assert.ok(urls.some(value => value.endsWith("/api/computers/pairings/pr_1")));
+    assert.ok(urls.every(value => !value.includes("sample_pairing_code_for_test")));
+    assert.ok(await page.evaluate(() => !JSON.stringify([localStorage,sessionStorage]).includes("sample_pairing_code_for_test")));
+    await dialog.getByRole("button", {name: "Close"}).click();
+    const helper = row(page, "mac_ab12");
+    await helper.getByText("Codex · Claude Code").waitFor();
+    await helper.getByRole("button", {name: "Local assistant"}).click();
+    const detail = page.locator('[data-mac-detail="mac_ab12"]');
+    await detail.locator('[data-cap="codex"][data-on="true"]').waitFor();
+    assert.equal(await detail.locator('[data-cap="remote"]').count(), 0, "a CLI-only helper has no Mac control settings");
+    assert.doesNotMatch(await detail.innerText(), /this Mac|that Mac/);
+    if (desktop) assert.deepEqual(await rcCalls(), [], "pairing a CLI never enables remote control");
+    await close();
+  }
+  {
+    const {page, close} = await open({tab: "computer"}, {state: {add: {e2b: true, mac: false, vm_command: ""}}});
+    await rows(page).first().waitFor();
+    assert.equal(await page.locator(".env-assistant-link").count(), 0, "the server controls pairing availability");
+    await close();
   }
 
   // Seven languages: every string the switch and the row use is in each catalog.

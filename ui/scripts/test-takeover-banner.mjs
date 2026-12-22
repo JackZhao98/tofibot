@@ -16,13 +16,14 @@ const later = Array.from({ length: 24 }, (_, i) => ({ id: `m${i + 2}`, conversat
 const messages = [first, ...later];
 const results = [];
 
-async function open({ questions, mobile = false, dark = false, list = messages }) {
+async function open({ questions, mobile = false, dark = false, list = messages, canCompose = false }) {
   const context = await browser.newContext({ viewport: mobile ? { width: 390, height: 844 } : { width: 1280, height: 900 }, deviceScaleFactor: 2, colorScheme: dark ? "dark" : "light", reducedMotion: "reduce" });
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
   const state = { info: { kind: "firecracker", state: "ready" }, requests: [], messages: list, questions, answers: [] };
   await installStubs(page, state);
+  if (canCompose) await page.route("**/api/config", route => route.fulfill({ json: { model_configured: true, default_model: "synthetic", provider: "synthetic" } }));
   await page.goto(origin + "/");
   if (mobile) await page.locator(".conversation-row").first().click();
   await page.locator(".message-user").first().waitFor({ timeout: 20000 });
@@ -46,7 +47,10 @@ try {
     const column = await page.locator(".message-list").first().boundingBox();
     assert.ok(Math.abs(box.x - column.x) <= 1 && Math.abs(box.x + box.width - (column.x + column.width)) <= 1, `banner ${Math.round(box.x)}..${Math.round(box.x + box.width)} vs column ${Math.round(column.x)}..${Math.round(column.x + column.width)}`);
     // Scrolled back to the card: the card is the ask, the banner steps aside (never both at once).
-    await page.locator(`[data-question-id="q_take"]`).scrollIntoViewIfNeeded();
+    const card = page.locator('[data-question-id="q_take"]');
+    await card.locator(".tb-approval-actions").waitFor();
+    await page.evaluate(() => document.fonts.ready);
+    await card.scrollIntoViewIfNeeded();
     await page.waitForFunction(() => !document.querySelector(".takeover-banner-slot"), null, { timeout: 5000 });
     await page.locator(".message-scroll").evaluate(el => { el.scrollTop = el.scrollHeight; });
     await banner.waitFor({ timeout: 5000 });
@@ -56,6 +60,40 @@ try {
     assert.deepEqual(state.answers.map(a => a.body), [{ result: "cannot" }]);
     assert.deepEqual(errors, []);
     results.push(`${label}: pinned banner, answers Cannot, leaves`);
+    await context.close();
+  }
+  // A new request in the foreground gets one explicit invitation. The
+  // computer stays untouched until the person chooses to take over.
+  {
+    const { context, page, errors, state } = await open({ questions: [], list: [first], canCompose: true });
+    await page.bringToFront();
+    const refresh = async () => {
+      const response = page.waitForResponse(r => new URL(r.url()).pathname === "/api/questions");
+      await page.evaluate(() => window.dispatchEvent(new Event("focus")));
+      await response;
+    };
+    await refresh();
+    await page.locator(".composer textarea").first().focus();
+    state.questions = [take()];
+    await refresh();
+    const request = page.locator(".takeover-request");
+    await request.waitFor({ timeout: 8000 });
+    assert.match(await request.innerText(), /wiki\.example\.test/);
+    assert.equal(await page.locator(".takeover-sheet").count(), 0);
+    assert.equal(state.requests.some(path => path.endsWith("/actions")), false);
+    await request.getByRole("button", { name: "Back to chat" }).click();
+    await refresh();
+    await request.waitFor({ state: "hidden" });
+    assert.equal(state.answers.length, 0);
+    assert.deepEqual(errors, []);
+    const composer = page.locator(".composer textarea").first();
+    await composer.fill("draft");
+    state.questions = [take({ question_id: "q_typing" })];
+    await refresh();
+    await page.locator('[data-question-id="q_typing"]').first().waitFor();
+    assert.equal(await request.count(), 0, "a new request never interrupts typing");
+    assert.equal(await composer.inputValue(), "draft");
+    results.push("foreground arrival asks once without taking control or interrupting typing");
     await context.close();
   }
   // Done hands back from the banner: the card is answered "done" and the banner leaves.
@@ -75,6 +113,7 @@ try {
     await page.locator(`[data-question-id="q_take"]`).waitFor();
     await page.waitForTimeout(500);
     assert.equal(await page.locator(".takeover-banner").count(), 0, "card in view: no banner");
+    assert.equal(await page.locator(".takeover-request").count(), 0, "history does not prompt");
     results.push("card in view: no duplicate banner");
     await context.close();
   }

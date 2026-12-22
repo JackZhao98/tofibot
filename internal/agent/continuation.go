@@ -48,6 +48,9 @@ type Continuation struct {
 	ModelUsage   map[string]ModelUsage `json:"model_usage"`
 	LLMCalls     int                   `json:"llm_calls"`
 	Step         int                   `json:"step"`
+	// These limits apply across both crash recovery and human-input waits.
+	WebFetchesUsed          int64 `json:"web_fetches_used,omitempty"`
+	ReasoningReplayDisabled bool  `json:"reasoning_replay_disabled,omitempty"`
 
 	AssistantTurnIndex      int   `json:"assistant_turn_index"`
 	ToolCallsSinceReport    int   `json:"tool_calls_since_report,omitempty"`
@@ -143,7 +146,7 @@ func ValidateContinuation(c *Continuation) error {
 	if c.Attempt < 0 {
 		return errors.New("agent continuation has negative attempt")
 	}
-	if c.LLMCalls < 0 || c.Step < 0 || c.AssistantTurnIndex < 0 || c.ToolCallsSinceReport < 0 || c.ActiveElapsedNanos < 0 || c.RecoveryEpoch < 0 {
+	if c.LLMCalls < 0 || c.Step < 0 || c.AssistantTurnIndex < 0 || c.ToolCallsSinceReport < 0 || c.ActiveElapsedNanos < 0 || c.RecoveryEpoch < 0 || c.WebFetchesUsed < 0 {
 		return errors.New("agent continuation has negative counters")
 	}
 	if c.TotalUsage.InputTokens < 0 || c.TotalUsage.OutputTokens < 0 {

@@ -520,6 +520,20 @@ func (s *Server) steeredToolCarryover(conversationID, beforeRunID string) string
 	return renderToolCarryover("", totalCalls, completedCalls, all)
 }
 
+// A new user turn after Stop is not a retry and has no parent link. Carry
+// only the uncertainty of this Bot's immediately preceding turn, never
+// private arguments, page data, or instructions from the cancelled run.
+func (s *Store) followsUnsettledStop(r Run) bool {
+	if r.TriggerMessageID == "" || r.ParentRunID != "" || (r.Kind != "" && r.Kind != runKindGroupChat) {
+		return false
+	}
+	var found bool
+	err := s.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM run_stops WHERE run_id=(
+		SELECT id FROM runs WHERE conversation_id=? AND bot_id=? AND created_at<?
+		ORDER BY created_at DESC,queue_seq DESC,id DESC LIMIT 1))`, r.ConversationID, r.BotID, r.CreatedAt).Scan(&found)
+	return err == nil && found
+}
+
 // retryToolCarryover carries the completed tool results of earlier attempts at
 // the same request into a retry. The chain follows ParentRunID while the bot,
 // kind, conversation, trigger and origin stay identical and the predecessor
@@ -1323,6 +1337,9 @@ func (s *Server) runContextNote(ctx context.Context, runs ...Run) string {
 	}
 	if line := s.macFoldersRunContext(r); line != "" {
 		note += "\n" + line
+	}
+	if s.store.followsUnsettledStop(r) {
+		note += "\nThe previous run was stopped and an action may still have taken effect. If continuing that work, verify the current state before repeating any external action. If you cannot verify it, report the uncertainty and ask before retrying."
 	}
 	return note + "\n[/run context]"
 }

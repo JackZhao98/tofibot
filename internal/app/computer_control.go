@@ -19,17 +19,18 @@ const computerControlLease = 15 * time.Second
 const humanDesktopIdle = 15 * time.Second
 
 type computerControl struct {
-	mu           sync.Mutex
-	id           string
-	botID        string
-	expires      time.Time
-	timer        *time.Timer
-	terminal     bool
-	seq          uint64
-	released     bool
-	lastActivity time.Time
-	keys         map[string]bool
-	buttons      map[int]bool
+	mu            sync.Mutex
+	id            string
+	botID         string
+	expires       time.Time
+	timer         *time.Timer
+	terminal      bool
+	seq           uint64
+	released      bool
+	releaseFailed bool
+	lastActivity  time.Time
+	keys          map[string]bool
+	buttons       map[int]bool
 	// handover is the takeover card this hold answers. While that card is
 	// open the person was asked for control, so idle release must not hand it
 	// back to a waiting Bot.
@@ -55,7 +56,14 @@ func (s *Server) controlGuest(ctx context.Context, c *computerControl, action st
 	if err != nil {
 		return nil, err
 	}
-	result, err := s.computer().Action(callCtx, computer.Action{BotID: c.botID, RunID: "human-control:" + c.id, Source: "human", Name: action, Args: raw})
+	vm := s.computer()
+	if vm == nil {
+		return nil, errors.New(codeComputerDetached)
+	}
+	result, err := vm.Action(callCtx, computer.Action{BotID: c.botID, RunID: "human-control:" + c.id, Source: "human", Name: action, Args: raw})
+	if err == nil && !result.OK {
+		return nil, errors.New("computer control action failed")
+	}
 	return result.Result, err
 }
 
@@ -110,9 +118,22 @@ func (s *Server) handleComputerControl(w http.ResponseWriter, r *http.Request, b
 			return
 		}
 		defer lease.Unlock()
-		if args.HandoverQuestion != "" && !s.handoverOpen(args.HandoverQuestion, botID) {
-			writeErr(w, 409, "handover_closed", "This request is no longer waiting for you.")
-			return
+		var page handoverPage
+		if args.HandoverQuestion != "" {
+			var ok bool
+			page, ok = s.pendingHandover(args.HandoverQuestion, botID)
+			if page.preparing {
+				writeErr(w, 409, "computer_busy", "The Bot is still handing over control. Try again shortly.")
+				return
+			}
+			if !ok || (args.ExpectedOwner != "" && args.ExpectedOwner != page.runID) {
+				writeErr(w, 409, "handover_closed", "This request is no longer waiting for you.")
+				return
+			}
+			if page.binding == "" {
+				writeErr(w, 409, "handover_page_changed", "The requested browser page could not be verified.")
+				return
+			}
 		}
 		c := &computerControl{id: uuid.NewString(), botID: botID, lastActivity: time.Now(), keys: map[string]bool{}, buttons: map[int]bool{}, handover: args.HandoverQuestion}
 		if args.ExpectedOwner != "" {
@@ -135,22 +156,38 @@ func (s *Server) handleComputerControl(w http.ResponseWriter, r *http.Request, b
 			writeControlError(w, err)
 			return
 		}
-		_, err := s.controlGuest(r.Context(), c, "desktop.hold", map[string]any{"ttl_sec": 15, "acquire": true})
-		if err != nil {
-			log.Printf("[desktop-control] acquire failed bot=%s reason=guest-hold error=%v", botID, err)
-			// The guest may have accepted a request whose response was lost.
-			_, _ = s.controlGuest(context.Background(), c, "desktop.release", struct{}{})
-			_ = s.oauthInputHold(context.Background(), botID, false)
-			s.releaseComputerOwner(botID, "human-control:"+c.id)
-			writeControlError(w, err)
-			return
-		}
+		// Publish under c.mu before sending the guest hold. Stop can now
+		// wait on cleanup even if it arrives while the guest is responding.
 		s.computerOwnerMu.Lock()
 		if s.computerControls == nil {
 			s.computerControls = map[string]*computerControl{}
 		}
 		s.computerControls[botID] = c
 		s.computerOwnerMu.Unlock()
+		_, err := s.controlGuest(r.Context(), c, "desktop.hold", map[string]any{"ttl_sec": 15, "acquire": true})
+		if err != nil {
+			log.Printf("[desktop-control] acquire failed bot=%s reason=guest-hold error=%v", botID, err)
+			// The guest may have accepted a request whose response was lost.
+			s.releaseControl(c)
+			writeControlError(w, err)
+			return
+		}
+		if c.handover != "" {
+			// Check under the guest input hold, before disclosing a control ID.
+			// Publish first so a simultaneous close either fails the recheck
+			// below or finds this control and releases it under c.mu.
+			frame, verified := s.browserPreviewLocked(r.Context(), Run{ID: page.runID, BotID: botID}, true)
+			if latest, ok := s.pendingHandover(c.handover, botID); !ok || latest != page {
+				s.releaseControl(c)
+				writeErr(w, 409, "handover_closed", "This request is no longer waiting for you.")
+				return
+			}
+			if !verified || frame.handoverBinding(page.runID, page.origin) != page.binding {
+				s.releaseControl(c)
+				writeErr(w, 409, "handover_page_changed", "The requested browser page could not be verified.")
+				return
+			}
+		}
 		s.renewControlTimer(c)
 		log.Printf("[desktop-control] acquired bot=%s control=%s", botID, c.id)
 		writeJSON(w, 200, map[string]any{"ok": true, "result": map[string]any{"control_id": c.id, "lease_ms": 15000, "renew_after_ms": 5000}})
@@ -174,8 +211,15 @@ func (s *Server) handleComputerControl(w http.ResponseWriter, r *http.Request, b
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if action == "desktop.control.release" {
-		s.releaseControl(c)
+		if !s.finishControlRelease(c, c.handover != "") && c.handover != "" {
+			writeErr(w, http.StatusBadGateway, "handover_release_failed", "The Bot computer did not confirm the handback. Try again.")
+			return
+		}
 		writeJSON(w, 200, map[string]any{"ok": true, "result": map[string]bool{"released": true}})
+		return
+	}
+	if c.releaseFailed {
+		writeErr(w, 409, "control_expired", "Control is being released.")
 		return
 	}
 	if c.released || !c.expires.After(time.Now()) {
@@ -189,17 +233,25 @@ func (s *Server) handleComputerControl(w http.ResponseWriter, r *http.Request, b
 		return
 	}
 	defer lease.Unlock()
+	if c.handover != "" {
+		// The person may navigate during a login. Check the card, not the
+		// original page, once control has been granted.
+		if _, ok := s.pendingHandover(c.handover, botID); !ok {
+			s.releaseControl(c)
+			if action == "desktop.control.renew" {
+				writeJSON(w, 200, map[string]any{"ok": true, "result": map[string]any{"released": true, "reason": "handover_ended"}})
+			} else {
+				writeErr(w, 409, "handover_closed", "This request is no longer waiting for you.")
+			}
+			return
+		}
+	}
 	var result json.RawMessage
 	var err error
 	switch action {
 	case "desktop.control.renew":
 		// Only the authenticated human renewal may yield this lease. A Bot
 		// request never revokes it, and this mutex serializes pending input.
-		if c.handover != "" && !s.handoverOpen(c.handover, botID) {
-			s.releaseControl(c)
-			writeJSON(w, 200, map[string]any{"ok": true, "result": map[string]any{"released": true, "reason": "handover_ended"}})
-			return
-		}
 		s.computerOwnerMu.Lock()
 		waiting := len(s.desktopWaiters) > 0
 		s.computerOwnerMu.Unlock()
@@ -248,17 +300,28 @@ func (s *Server) renewControlTimer(c *computerControl) {
 
 // Caller holds c.mu. Keep the existing owner claimed until guest key/button
 // cleanup has finished or the bounded transport timeout has elapsed.
-func (s *Server) releaseControl(c *computerControl) {
+func (s *Server) releaseControl(c *computerControl) bool {
+	return s.finishControlRelease(c, false)
+}
+
+// An explicit handback must have an acknowledgement. A failed one keeps the
+// same control ID for retry, with input and renew disabled. The original
+// expiry timer or a closing question still forces bounded cleanup.
+func (s *Server) finishControlRelease(c *computerControl, allowRetry bool) bool {
 	if c.released {
-		return
+		return !c.releaseFailed
+	}
+	if !c.terminal {
+		_, releaseErr := s.controlGuest(context.Background(), c, "desktop.release", struct{}{})
+		restoreErr := s.oauthInputHold(context.Background(), c.botID, false)
+		c.releaseFailed = releaseErr != nil || restoreErr != nil
+		if c.releaseFailed && allowRetry && c.expires.After(time.Now()) {
+			return false
+		}
 	}
 	c.released = true
 	if c.timer != nil {
 		c.timer.Stop()
-	}
-	if !c.terminal {
-		_, _ = s.controlGuest(context.Background(), c, "desktop.release", struct{}{})
-		_ = s.oauthInputHold(context.Background(), c.botID, false)
 	}
 	s.computerOwnerMu.Lock()
 	key := c.botID
@@ -277,7 +340,8 @@ func (s *Server) releaseControl(c *computerControl) {
 		s.desktopChangedLocked()
 	}
 	s.computerOwnerMu.Unlock()
-	log.Printf("[desktop-control] released bot=%s control=%s", c.botID, c.id)
+	log.Printf("[desktop-control] released bot=%s control=%s confirmed=%t", c.botID, c.id, !c.releaseFailed)
+	return !c.releaseFailed
 }
 
 func (s *Server) closeComputerControls() {

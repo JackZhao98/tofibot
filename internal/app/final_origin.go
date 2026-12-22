@@ -93,17 +93,18 @@ type rowScanner interface{ Scan(...any) error }
 
 type withFinalOrigin struct {
 	rowScanner
-	origin *string
+	origin, stopState *string
 }
 
 func (w withFinalOrigin) Scan(dest ...any) error {
-	return w.rowScanner.Scan(append(dest, w.origin)...)
+	return w.rowScanner.Scan(append(dest, w.origin, w.stopState)...)
 }
 
-// scanRunWithOrigin scans the scanRun column list plus final_origin.
+// scanRunWithOrigin scans the scanRun column list plus final_origin and the stop projection.
 func scanRunWithOrigin(r rowScanner) (Run, error) {
-	var origin string
-	x, err := scanRun(withFinalOrigin{r, &origin})
+	var origin, stopState string
+	x, err := scanRun(withFinalOrigin{r, &origin, &stopState})
+	x.StopState = stopState
 	x.FinalOrigin = origin
 	return x, err
 }

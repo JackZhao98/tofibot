@@ -2,7 +2,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { request } from "./api";
 import { i18n } from "./i18n";
 import { sameData } from "./sameData";
-import type { Question } from "./questionTimeline";
+import { pendingTakeover, type Question } from "./questionTimeline";
 
 export const QUESTION_POLL_MS = 3000;
 /** An unchanged list backs off to this; a pending question or a change returns to QUESTION_POLL_MS. */
@@ -40,7 +40,7 @@ export function useQuestionDetail(question: Question, enabled: boolean): { quest
 
 /** A separate read failure must not prevent ordinary conversation history loading. `since` is the start of the loaded message window: settled questions older than it are not requested. */
 export function useQuestions(conversationId: string | null, since?: string) {
-  const [snapshot, setSnapshot] = useState<{ id: string; items: Question[] }>({ id: "", items: [] });
+  const [snapshot, setSnapshot] = useState<{ id: string; items: Question[]; arrival?: string }>({ id: "", items: [] });
   const [failure, setFailure] = useState<{ id: string; text: string } | null>(null);
   const [loading, setLoading] = useState(false);
   const generation = useRef(0);
@@ -70,7 +70,15 @@ export function useQuestions(conversationId: string | null, since?: string) {
       unchanged.current = same ? unchanged.current + 1 : 0;
       latest.current = items;
       rearm.current?.();
-      setSnapshot(current => current.id === conversationId && sameData(current.items, items) ? current : { id: conversationId, items });
+      // An existing handover is still actionable, but never interrupts a
+      // person opening history or moving between conversations.
+      const takeover = pendingTakeover(items);
+      setSnapshot(current => {
+        if (current.id === conversationId && sameData(current.items, items)) return current;
+        const arrival = current.id === conversationId && takeover && !current.items.some(q => q.question_id === takeover.question_id)
+          ? takeover.question_id : undefined;
+        return { id: conversationId, items, arrival };
+      });
       setFailure(null);
     } catch (cause) {
       if (!pending.signal.aborted && version === generation.current && sequence === requestSequence.current) setFailure({ id: conversationId, text: cause instanceof Error ? cause.message : i18n.t("tasks:question.load_failed") });
@@ -96,5 +104,5 @@ export function useQuestions(conversationId: string | null, since?: string) {
     window.addEventListener("focus", focused); document.addEventListener("visibilitychange", focused);
     return () => { stopped = true; rearm.current = null; generation.current++; clearTimeout(timer); controller.current?.abort(); window.removeEventListener("focus", focused); document.removeEventListener("visibilitychange", focused); };
   }, [refresh]);
-  return { items: snapshot.id === conversationId ? snapshot.items : [], error: failure?.id === conversationId ? failure.text : "", loading, refresh };
+  return { arrival: snapshot.id === conversationId ? snapshot.arrival : undefined, items: snapshot.id === conversationId ? snapshot.items : [], error: failure?.id === conversationId ? failure.text : "", loading, refresh };
 }

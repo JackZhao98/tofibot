@@ -1,5 +1,4 @@
-import Lightbox from "./AttachmentLightbox";
-import { Suspense, useRef, useState } from "react";
+import { lazy, Suspense, useRef, useState } from "react";
 import { request } from "./api";
 import { TofiIcon } from "./icons";
 import { attachmentUrl } from "./filePreviewModel";
@@ -10,7 +9,7 @@ import "./work-trace.css";
 import { Button } from "./ds/Button/Button";
 import { Note } from "./ds/Notice/Notice";
 
-
+const Lightbox = lazy(() => import("./AttachmentLightbox"));
 
 type Capture = { seq: number; attachment_id?: string; label: string; redacted: boolean };
 const THUMBS = 3, THUMB_WIDTH = 64;

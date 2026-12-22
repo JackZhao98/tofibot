@@ -1,7 +1,7 @@
 import type { Message, Run } from "./types";
 
 export type ReceiptState = "sending" | "retrying" | "failed" | "delivered" | "read";
-export type Receipt = { state: ReceiptState; readBy: string[]; error?: string; reason?: "offline" | "network" | "server" | "rejected"; auto?: boolean };
+export type Receipt = { state: ReceiptState; readBy: string[]; error?: string; reason?: import("./outbox").FailReason; auto?: boolean };
 
 /** Failure codes that only a run which actually began executing can report. */
 const STARTED_FAILURES = new Set(["execution_failed", "no_final_answer", "budget_exhausted", "tool_stuck", "resumed_repeatedly", "connection_interrupted", "model_content_flagged"]);

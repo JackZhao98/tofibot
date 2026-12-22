@@ -56,6 +56,25 @@ function SurfaceSkeleton() {
  return <div className="surface-skeleton" aria-busy="true"><i/><i/><i/></div>;
 }
 
+/** The settings cover and sidebar share the same loaded conversation, live updates and mutations. */
+function ConversationMemory({ ctx, onClose, onOpenAll, onDirty, onSource }: {
+  ctx: SurfaceCtx; onClose?: () => void; onOpenAll: () => void; onDirty?: (dirty: boolean) => void; onSource?: (id: string) => void;
+}) {
+  const { t } = useTranslation(["chat", "common"]);
+  const { active, activeBot } = ctx;
+  const heading = onClose && <div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={onClose}><Icon name="close" size={18}/></button></div>;
+  if (!active || (!onClose && (active.kind !== "dm" || activeBot?.dm_conversation_id !== active.id))) {
+    return <div className="detail-empty">{heading}<EmptyState name="memory-pick" look={CATS.azuki} pose="curious" size={56}><p>{t("detail.memory_pick")}</p></EmptyState></div>;
+  }
+  const loading = <div className={onClose ? "detail-content" : undefined}>{heading}{ctx.memoriesError ? <Note tone="error" as="div" role="alert">{ctx.memoriesError} <Button type="button" variant="link" onClick={ctx.retryMemories}>{t("common:action.retry")}</Button></Note> : <SurfaceSkeleton/>}</div>;
+  if (ctx.memoriesReady === false) return loading;
+  const memories = onClose ? ctx.memories : ctx.memories.filter(item => item.scope === "bot" && item.conversation_id === active.id && (!item.bot_id || item.bot_id === activeBot?.id));
+  return <Suspense fallback={loading}><MemoryPanel key={active.id} memories={memories} conversationId={active.id} scope={active.kind === "group" ? "group" : "bot"} onDirty={onDirty} onSource={onSource} onClose={onClose} onOpenAll={onOpenAll}
+      onCreate={async input => { const memory = await api.createMemory(active.id, input); ctx.setMemories(current => [...current.filter(item => item.id !== memory.id), memory]); }}
+      onUpdate={async (memoryId, input) => { const memory = await api.updateMemory(memoryId, input); ctx.setMemories(current => current.map(item => item.id === memoryId ? memory : item)); }}
+      onDelete={async memoryId => { await api.deleteMemory(memoryId); ctx.setMemories(current => current.filter(item => item.id !== memoryId)); }} /></Suspense>;
+}
+
 /** One sidebar view. The wide layout draws it under SidebarShell, the narrow drawer bare (the panels carry their own heading and close then). */
 export function SidebarView({ id, ctx }: { id: SidebarId; ctx: SurfaceCtx }) {
   const { t } = useTranslation(["chat", "common"]);
@@ -66,14 +85,7 @@ export function SidebarView({ id, ctx }: { id: SidebarId; ctx: SurfaceCtx }) {
     const bot = (ctx.terminalBotId && ctx.botById.get(ctx.terminalBotId)) || desktopBot;
     return bot ? <Suspense fallback={<DelayedFeedback><div className="inline-state" role="status">{t("detail.loading_terminal")}</div></DelayedFeedback>}><TerminalPanel key={bot.id} botId={bot.id} botName={bot.name} onClose={close} /></Suspense> : null;
   }
-  if (id === "memory") {
-    if (!active) return <div className="detail-empty"><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18} /></button><EmptyState name="memory-pick" look={CATS.azuki} pose="curious" size={56}><p>{t("detail.memory_pick")}</p></EmptyState></div>;
-    if (ctx.memoriesReady === false) return <div className="detail-content"><div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18}/></button></div>{ctx.memoriesError ? <Note tone="error" as="div" role="alert">{ctx.memoriesError} <Button type="button" variant="link" onClick={ctx.retryMemories}>{t("common:action.retry")}</Button></Note> : <SurfaceSkeleton/>}</div>;
-    return <Suspense fallback={<div className="detail-content"><div className="detail-heading"><h2>{t("contextCard.title.memory")}</h2><button className="close-button" aria-label={t("detail.close_memory")} onClick={close}><Icon name="close" size={18}/></button></div><SurfaceSkeleton/></div>}><MemoryPanel key={active.id} memories={ctx.memories} conversationId={active.id} scope={active.kind === "group" ? "group" : "bot"} onClose={close} onOpenAll={() => ctx.surf(current => openCover(current, "memories"))}
-      onCreate={async input => { const memory = await api.createMemory(active.id, input); ctx.setMemories(current => [...current.filter(item => item.id !== memory.id), memory]); }}
-      onUpdate={async (memoryId, input) => { const memory = await api.updateMemory(memoryId, input); ctx.setMemories(current => current.map(item => item.id === memoryId ? memory : item)); }}
-      onDelete={async memoryId => { await api.deleteMemory(memoryId); ctx.setMemories(current => current.filter(item => item.id !== memoryId)); }} /></Suspense>;
-  }
+  if (id === "memory") return <ConversationMemory ctx={ctx} onClose={close} onOpenAll={() => ctx.surf(current => openCover(current, "memories"))} />;
   if (id === "activity") return ctx.activityView ? <div className="detail-content activity-sidebar">{ctx.activityView}</div> : null;
   if (id === "tasks") return active ? <Suspense fallback={<Loading />}><WorkPanel key={active.id} conversation={active} conversations={ctx.conversations} bots={ctx.bots} refreshToken={ctx.refreshToken} onClose={close} onNavigate={ctx.openConversation} /></Suspense> : null;
   return null;
@@ -101,7 +113,11 @@ export function CoverView({ id, ctx }: { id: CoverId; ctx: SurfaceCtx }) {
   if (id === "bot-settings") {
     if (!activeBot) return null;
     const dm = ctx.conversations.find(item => item.id === activeBot.dm_conversation_id) ?? active;
-    return <Suspense fallback={null}><BotSettingsPanel key={activeBot.id} bot={activeBot} refreshToken={ctx.refreshToken} onUpdate={ctx.updateBot} onMakePrimary={ctx.makePrimary} onExportData={ctx.openSettingsAdvanced} onOpenSettings={ctx.openSettings} onDelete={() => { if (dm) ctx.confirmDelete(dm); }} /></Suspense>;
+    return <Suspense fallback={null}><BotSettingsPanel key={activeBot.id} bot={activeBot} refreshToken={ctx.refreshToken}
+      renderMemory={(onDirty, leaveTo) => <ConversationMemory ctx={ctx} onDirty={onDirty}
+        onSource={id => leaveTo(() => ctx.openMessage(activeBot.dm_conversation_id, id))}
+        onOpenAll={() => leaveTo(() => ctx.surf(current => openCover(current, "memories")))} />}
+      onUpdate={ctx.updateBot} onMakePrimary={ctx.makePrimary} onExportData={ctx.openSettingsAdvanced} onOpenSettings={ctx.openSettings} onDelete={() => { if (dm) ctx.confirmDelete(dm); }} /></Suspense>;
   }
   if (id === "new-group") return <NewGroupDialog bots={ctx.bots.filter(bot => !bot.archived)} onCreate={ctx.createGroup} />;
   if (id === "group-settings") return active?.kind === "group" ? <GroupSettingsPanel key={active.id} conversation={active} bots={ctx.bots} onSaved={ctx.updateGroup} onReload={ctx.reloadGroup} onOpenMemory={() => ctx.surf(current => openSidebar(current, "memory"))} onDelete={() => ctx.confirmDelete(active)} /> : null;

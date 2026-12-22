@@ -1,6 +1,7 @@
 package app
 
 import (
+	"context"
 	"database/sql"
 	"encoding/json"
 	"errors"
@@ -168,6 +169,11 @@ func (s *Store) RecordToolEvent(conversationID, botID, runID string, event runti
 	var runStatus string
 	if err = tx.QueryRow(`SELECT status FROM runs WHERE id=?`, runID).Scan(&runStatus); err != nil && err != sql.ErrNoRows {
 		return err
+	}
+	// A running callback is the dispatch boundary. Stop can commit before
+	// context cancellation arrives, so prevent the handler from starting too.
+	if err == nil && runStatus == "cancelled" && event.Status == "running" {
+		return context.Canceled
 	}
 	if err == nil && (runStatus == "failed" || runStatus == "cancelled" || runStatus == "interrupted" || runStatus == "done") {
 		return nil

@@ -18,6 +18,8 @@ import type { Bot } from "./types";
 import "./handover.css";
 import { Note } from "./ds/Notice/Notice";
 import { Banner } from "./ds/Banner/Banner";
+import { DIALOG_SCRIM, Dialog } from "./ds/Dialog/Dialog";
+import { ModalDialog } from "./overlays/ModalDialog";
 
 const TakeoverDialog = lazy(() => import("./TakeoverDialog").then(module => ({ default: module.TakeoverDialog })));
 
@@ -82,11 +84,11 @@ function Shell({ item, bot, group, children, active }: { item: Question; bot?: B
  *  handover.snapshot), taken no later than the card. null: none (old server, trace off, private site, redacted). */
 type Snapshot = { id: string; takenAt: string };
 type Capture = { seq: number; attachment_id?: string; action?: string; redacted?: boolean; taken_at: string };
-function useHandoverSnapshot(item: Question) {
+function useHandoverSnapshot(item: Question, enabled = true) {
   const [snap, setSnap] = useState<Snapshot | null>(null);
   const [image, setImage] = useState<"loading" | "ok" | "failed">("loading");
   useEffect(() => {
-    if (!item.run_id) return;
+    if (!enabled || !item.run_id) return;
     let live = true;
     const cardAt = Date.parse(item.created_at);
     void request<{ captures?: Capture[] }>(`/api/runs/${encodeURIComponent(item.run_id)}/captures`).then(result => {
@@ -95,7 +97,7 @@ function useHandoverSnapshot(item: Question) {
       if (live && newest) setSnap({ id: newest.attachment_id!, takenAt: newest.taken_at });
     }).catch(() => { /* No picture: the card stays the text card. */ });
     return () => { live = false; };
-  }, [item.run_id, item.created_at]);
+  }, [enabled, item.run_id, item.created_at]);
   useEffect(() => {
     if (!snap) return;
     let live = true;
@@ -116,6 +118,7 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
   const { t } = useTranslation("tasks");
   const { current, busy, error, send } = useHandoverAnswer(item, onChanged);
   const [open, setOpen] = useState(false);
+  const [owned, setOwned] = useState(false);
   const media = useRef<HTMLDivElement>(null);
   const shot = useHandoverSnapshot(item);
   const active = canAnswerQuestion(current, Boolean(archived));
@@ -130,8 +133,8 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
   let picture: React.ReactNode = null;
   if (shot.snap && active && shot.image !== "failed") {
     picture = <div className="takeover-media">
-      <ScreenPanel size="small" driver={open ? "you" : null} title={t("handover.takeover.shot_alt")} src={shot.image === "ok" ? shot.url : undefined} alt={t("handover.takeover.shot_alt")}
-        overlay={open ? t("handover.takeover.in_control") : undefined} screenClassName="takeover-shot"
+      <ScreenPanel size="small" driver={owned ? "you" : null} title={t("handover.takeover.shot_alt")} src={shot.image === "ok" ? shot.url : undefined} alt={t("handover.takeover.shot_alt")}
+        overlay={owned ? t("handover.takeover.in_control") : undefined} screenClassName="takeover-shot"
         screenProps={{ role: "button", tabIndex: busy || open ? -1 : 0, "aria-label": t("handover.takeover.take"), "aria-disabled": busy || open || undefined, onClick: take, onKeyDown: event => { if (event.key === "Enter" || event.key === " ") { event.preventDefault(); take(); } } }}>
         {shot.image === "loading" ? <Skeleton lines={1} /> : null}
       </ScreenPanel>
@@ -160,7 +163,7 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
       </> : null}
     </ApprovalCard>
     {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
-      still={shot.image === "ok" ? shot.url : ""} getFrom={screenRect} ended={!active}
+      still={shot.image === "ok" ? shot.url : ""} getFrom={screenRect} ended={!active} onOwnership={setOwned}
       onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
   </Frame>;
 }
@@ -170,12 +173,21 @@ export function TakeoverCard({ item, bot, group, archived, onChanged }: CardProp
  * that only they can do is never lost above the fold. In the chat, Take over opens the same control overlay as the card; on the
  * enlarged Bot computer the person is already at the screen (its own switch takes control), so the banner only closes the step.
  */
-export function TakeoverBanner({ item, botName, onChanged, inPanel = false, className }: { item: Question; botName: string; onChanged: CardProps["onChanged"]; /** Shown above the enlarged Bot computer. */ inPanel?: boolean; className?: string }) {
+export function TakeoverBanner({ item, botName, onChanged, inPanel = false, className, prompt, pinned }: { prompt?: boolean; pinned?: boolean; item: Question; botName: string; onChanged: CardProps["onChanged"]; /** Shown above the enlarged Bot computer. */ inPanel?: boolean; className?: string }) {
   const { t } = useTranslation("tasks");
   const { current, busy, error, send } = useHandoverAnswer(item, onChanged);
   const [open, setOpen] = useState(false);
+  // Offer control once, without acquiring it or forwarding a single key
+  // until the person explicitly opens the Bot computer.
+  const [ask, setAsk] = useState(() => {
+    if (!prompt || document.hidden || !document.hasFocus() || document.querySelector("[data-tofi-modal]")) return false;
+    const focused = document.activeElement;
+    // Sending a message normally leaves focus in the empty composer.
+    if (focused instanceof HTMLTextAreaElement && focused.closest(".composer")) return focused.value === "";
+    return !focused?.matches('input,textarea,[contenteditable="true"]');
+  });
   const host = siteHost(item.source_url);
-  const shot = useHandoverSnapshot(item);
+  const shot = useHandoverSnapshot(item, open);
   if (current.status !== "pending") return null;
   // Beside the text on a wide screen, under it on a phone: two placements of the same buttons, one shown (the kit's layout is not overridden).
   const actions = (place: string) => <div className={`takeover-banner-actions ${place}`}>
@@ -183,12 +195,21 @@ export function TakeoverBanner({ item, botName, onChanged, inPanel = false, clas
     <Button size="sm" variant={inPanel ? "primary" : "secondary"} disabled={busy || open} onClick={() => void send("done")}>{t("handover.done")}</Button>
     {!inPanel && <Button size="sm" variant="primary" disabled={busy || open} onClick={() => setOpen(true)}>{t("handover.takeover.take")}</Button>}
   </div>;
-  return <>
-    <Banner tone="warning" className={`takeover-banner${className ? ` ${className}` : ""}`} title={t("handover.banner.title", { name: botName })}
+  const banner = <Banner tone="warning" className={`takeover-banner${className ? ` ${className}` : ""}`} title={t("handover.banner.title", { name: botName })}
       action={actions("is-side")}
       more={<>{actions("is-below")}{error ? <Note tone="error" role="alert">{error}</Note> : null}</>}>
       {host ? <><span className="takeover-banner-host">{host}</span><span aria-hidden="true"> · </span></> : null}{item.question}
-    </Banner>
+    </Banner>;
+  return <>
+    {pinned === undefined ? banner : pinned ? <div className="takeover-banner-slot">{banner}</div> : null}
+    {ask && <ModalDialog overlayClassName={DIALOG_SCRIM} onClose={() => setAsk(false)}>
+      <Dialog className="takeover-request" title={t("handover.banner.title", { name: botName })} onClose={() => setAsk(false)}
+        actions={<><Button variant="ghost" onClick={() => setAsk(false)}>{t("handover.dialog.close")}</Button>
+          <Button variant="primary" onClick={() => { setAsk(false); setOpen(true); }}>{t("handover.takeover.take")}</Button></>}>
+        {host && <strong className="takeover-banner-host">{host}</strong>}
+        <MessageMarkdown content={item.question} />
+      </Dialog>
+    </ModalDialog>}
     {open && <Suspense fallback={null}><TakeoverDialog botId={item.bot_id} questionId={item.question_id} site={host} prompt={item.question} busy={busy} error={error}
       still={shot.image === "ok" ? shot.url : ""} getFrom={() => null} ended={false}
       onResult={result => void send(result)} onClose={() => setOpen(false)} /></Suspense>}
