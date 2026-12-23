@@ -1,0 +1,52 @@
+name: Stable UI checks
+
+# Run the stable gate on demand, without adding a full browser pass to pushes.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  stable-ui:
+    if: github.ref == 'refs/heads/main'
+    runs-on: macos-15
+    timeout-minutes: 340
+    env:
+      GOMAXPROCS: '4'
+      NODE_OPTIONS: --experimental-strip-types
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: go.mod
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+          cache-dependency-path: ui/package-lock.json
+      - run: npm --prefix ui ci
+      - name: Prepare Chromium and WebKit
+        run: |
+          mkdir -p "$RUNNER_TEMP/pw"
+          cd "$RUNNER_TEMP/pw"
+          npm init -y > /dev/null
+          npm install --no-audit --no-fund playwright@1.58.2
+          npx playwright install chromium webkit
+          echo "PLAYWRIGHT_MODULE=$RUNNER_TEMP/pw/node_modules/playwright/index.mjs" >> "$GITHUB_ENV"
+      - name: Run every UI suite in sequence
+        run: |
+          git rev-parse --verify origin/main
+          export UI_SUITES_OUT="$RUNNER_TEMP/ui-suites"
+          scripts/ui-suites-all.sh
+      - name: Collect test logs
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: stable-ui-logs
+          path: |
+            ${{ runner.temp }}/ui-suites/*.log
+            ${{ runner.temp }}/ui-suites/results.tsv
+          retention-days: 3
