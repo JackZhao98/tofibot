@@ -19,9 +19,14 @@ try {
   await page.route("**/blank.html", route => route.fulfill({ status: 200, contentType: "text/html", body: "<!doctype html><title>blank</title><body></body>" }));
   await page.goto(`${origin}/blank.html`);
   const result = await page.evaluate(async () => {
-    let registered = 0;
+    // All callbacks in a display frame receive the same timestamp. Count them
+    // directly so a 120 Hz screen doesn't look like two independent pumps.
+    const frames = new Map();
     const raf = window.requestAnimationFrame.bind(window);
-    window.requestAnimationFrame = (fn) => { registered++; return raf(fn); };
+    window.requestAnimationFrame = fn => raf(time => {
+      frames.set(time, (frames.get(time) ?? 0) + 1);
+      fn(time);
+    });
     const { mountCat } = await import("/src/lib/tofi-avatar/index.js");
     const root = document.createElement("div");
     root.style.cssText = "position:fixed;left:0;top:0";
@@ -38,15 +43,18 @@ try {
     const observer = new MutationObserver(records => { for (const r of records) if (r.target === hosts[0].querySelector("path")) steps++; });
     observer.observe(hosts[0], { attributes: true, attributeFilter: ["d"], subtree: true });
     await new Promise(r => setTimeout(r, 300));
-    registered = 0; steps = 0;
+    frames.clear(); steps = 0;
     const t0 = performance.now();
     await new Promise(r => setTimeout(r, 2000));
     const seconds = (performance.now() - t0) / 1000;
     cats.forEach(cat => cat.destroy());
-    return { rafPerSecond: registered / seconds, firstPathUpdatesPerSecond: steps / seconds };
+    window.requestAnimationFrame = raf;
+    observer.disconnect();
+    return { frames: frames.size, maxCallbacks: Math.max(0, ...frames.values()), firstPathUpdatesPerSecond: steps / seconds };
   });
   console.log(JSON.stringify(result));
-  assert.ok(result.rafPerSecond <= 75, `20 cats must share one frame pump, got ${result.rafPerSecond.toFixed(0)} rAF/s`);
+  assert.ok(result.frames > 0 && result.firstPathUpdatesPerSecond > 0, "the cats actually animated");
+  assert.equal(result.maxCallbacks, 1, "20 cats must share one frame pump");
   assert.ok(result.firstPathUpdatesPerSecond <= 30, `a 25 px cat must step at <= ~24 fps, got ${result.firstPathUpdatesPerSecond.toFixed(1)}/s`);
 
   // One style pass a frame: a cat must not read layout (its host's size) while it steps, or every cat after the first forces

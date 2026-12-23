@@ -23,6 +23,10 @@
 .workspace .message-list { --divider-gap: 22px; }
 /* Back to latest: centred on the message column, 8px above the composer (which has 14px of top padding); it moves left with the column when the widgets open. */
 .workspace .chat-body > .jump-latest { position: absolute; z-index: var(--z-pill); left: 0; right: var(--context-room, 0px); margin-inline: auto; bottom: calc(var(--composer-height, 90px) - 6px); }
+/* An idle DM reserves 18px plus a 10px gap. Only use that space when there is no status or banner above the field. */
+.workspace .chat-body:has(+ .composer > .working-members:not(.group-working-members)):not(:has(+ .composer .working-label, + .composer > :not([hidden]) ~ .working-members)) > .jump-latest {
+  bottom: calc(var(--composer-height, 90px) - 6px - 28px);
+}
 @media (min-width: 1100px) {
   .workspace .chat-body > .jump-latest { transition: right var(--m-panel-out) var(--ease-settle), transform var(--m-press) var(--ease-out); }
   .workspace .workspace-grid:is(.context-open, .sidebar-open) .chat-body > .jump-latest { transition-duration: var(--sidebar-dur); transition-timing-function: var(--ease-out); }
@@ -387,6 +391,7 @@
 .workspace .composer > .working-members:not(.group-working-members) { display:block; min-height:18px; margin:0 auto 10px; padding:0 8px; font:var(--type-meta); }
 /* The row keeps its height when the work ends, so the conversation above it never moves (owner 2026-12-04). */
 .workspace .composer > .working-members:not(.group-working-members):not(:has(.working-label)) { visibility:hidden; }
+.workspace .composer .working-member.work-companion { min-height:18px; }
 .workspace .composer .working-member.work-companion .working-label { margin:0; color:var(--muted); font:var(--type-meta); line-height:18px; }
 .workspace .working-member { display:flex; align-items:flex-end; gap:8px; min-width:0; }
 .workspace .working-member.work-active .working-label { margin:0 3px 19px 0; color:var(--muted); font:var(--type-meta); }

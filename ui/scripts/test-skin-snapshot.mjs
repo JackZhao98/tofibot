@@ -99,6 +99,23 @@ async function captureAll(page) {
   for (const size of WIDTHS) {
     await page.setViewportSize(size);
     await settle(page);
+    // Switching from the widget column to a phone moves the Bot avatar back
+    // to the header. Its shared-layout spring is driven by JS, so finishing
+    // document.getAnimations() alone can capture an intermediate transform.
+    if (size.width < WIDTHS[0].width && await page.locator(".tb-chathead-travel").count()) {
+      await page.evaluate(async () => {
+        const start = performance.now();
+        let last, stable = 0;
+        while (performance.now() - start < 2000) {
+          await new Promise(resolve => requestAnimationFrame(resolve));
+          const node = document.querySelector(".tb-chathead-travel");
+          const current = node?.getAttribute("style");
+          stable = current === last ? stable + 1 : 0;
+          last = current;
+          if (stable >= 4 && performance.now() - start >= 100) break;
+        }
+      });
+    }
     for (const theme of THEMES) {
       await page.evaluate(([value, desktop]) => { document.documentElement.dataset.theme = value; document.documentElement.style.colorScheme = value; if (desktop) document.documentElement.dataset.desktop = desktop; }, [theme, DESKTOP]);
       for (const media of MEDIA) {

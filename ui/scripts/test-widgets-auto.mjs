@@ -9,7 +9,7 @@
 import assert from "node:assert/strict";
 import { mkdirSync } from "node:fs";
 import { launch, startUi } from "./computer-window-fixture.mjs";
-import { BOT, DM, DM2, GROUP, NOW, botOwner, newState, openWorkspace, talk } from "./widgets-fixture.mjs";
+import { DM, DM2, GROUP, botOwner, desktopRuns, newState, openWorkspace, talk } from "./widgets-fixture.mjs";
 
 const shots = process.env.WIDGETS_AUTO_SHOTS;
 if (shots) mkdirSync(shots, { recursive: true });
@@ -20,16 +20,6 @@ const cards = page => page.locator(".widget-column [data-card]").evaluateAll(nod
 const settled = page => page.waitForTimeout(450);
 const poll = (page, fn, arg, timeout = 8000) => page.waitForFunction(fn, arg, { timeout });
 const live = page => poll(page, () => document.querySelector(".desktop-live-screen"), null, 20000);
-// Ownership alone must never auto-open the desktop for a browser run.
-function desktopRuns(state, conversation, ...ids) {
-  for (const id of ids) {
-    const common = { conversation_id: conversation.id, bot_id: BOT.id, status: "running", updated_at: NOW };
-    state.runs.push({ ...common, id, trigger_message_id: `msg-${conversation.id}-1`, created_at: NOW });
-    state.toolActivities.push({ ...common, run_id: id, call_id: `desktop-${id}`, name: "computer_desktop",
-      arguments: JSON.stringify({ action: "desktop.capture" }), result: "", truncated: false, started_at: NOW });
-  }
-}
-
 try {
   // 1. Artifacts.
   {

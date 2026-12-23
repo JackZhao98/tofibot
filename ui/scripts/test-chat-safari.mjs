@@ -96,7 +96,7 @@ async function open({ width = 1180, height = 820, touch = false, mobile = false,
       const message = { id: `${conv}_sent${seq}`, conversation_id: conv, role: "user", content: body.content, seq, created_at: iso(seq * 30), client_message_id: body.client_message_id };
       list.push(message);
       world.sends.push(message);
-      const run = { id: `run_sent_${seq}`, conversation_id: conv, bot_id: "bot_a", status: "queued", model: "synthetic-model", origin_conversation_id: conv, trigger_message_id: message.id, queue_seq: 1, created_at: iso(seq * 30), updated_at: iso(seq * 30) };
+      const run = { id: `run_sent_${seq}`, conversation_id: conv, bot_id: convs.find(item => item.id === conv).bot_id, status: "queued", model: "synthetic-model", origin_conversation_id: conv, trigger_message_id: message.id, queue_seq: 1, created_at: iso(seq * 30), updated_at: iso(seq * 30) };
       return later(60, { message, run, runs: [run] });
     }
     if (path.endsWith("/messages")) {

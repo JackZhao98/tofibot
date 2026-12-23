@@ -179,14 +179,24 @@ await check("dragged left of its start, the chat resists and gives at most 10% o
 await check("a finger that lands mid-flight catches the pane where it is and can take it back", async () => {
   const { page, context, finger } = await openChat(browser, engineName, server.origin);
   await startTrace(page);
-  await drag(finger, [...line(40, 270, Y, 20), [270, Y, 120]]);
+  // Use a text row for both touches. A horizontally scrollable code
+  // block owns a sideways drag by design (covered separately below).
+  const y = await page.evaluate(() => {
+    const pane = document.querySelector(".message-scroll").getBoundingClientRect();
+    for (const row of document.querySelectorAll(".message-user .message-content")) {
+      const box = row.getBoundingClientRect();
+      if (box.top > pane.top + 110 && box.bottom < document.querySelector(".composer").getBoundingClientRect().top) return Math.round(box.top + box.height / 2);
+    }
+    throw new Error("no visible user message for the catch gesture");
+  });
+  await drag(finger, [...line(40, 270, y, 20), [270, y, 120]]);
   // Land when the pane is in flight: wait for the pane itself (every frame), not for a fixed time that a loaded machine overruns.
   await page.waitForFunction(() => { const x = document.querySelector(".chat-pane").getBoundingClientRect().x; return x > 285; }, null, { polling: "raf", timeout: 2000 });
   const caught = await page.evaluate(() => document.querySelector(".chat-pane").getBoundingClientRect().x);
-  // The finger lands near the right edge, which the pane covers until it has left, so the time the input takes to arrive cannot
-  // make it miss the pane; it then drags left by 180 px.
-  const land = W - 6;
-  await drag(finger, [[land, Y + 40], ...line(land, land - 180, Y + 40, 16).slice(1), [land - 180, Y + 40, 140]]);
+  // The pane keeps moving between the sample and touch-down. Drag it back
+  // past halfway even if the second touch catches it near the far edge.
+  const land = W - 6, back = land - W * 0.6;
+  await drag(finger, [[land, y], ...line(land, back, y, 20).slice(1), [back, y, 140]]);
   await settle(page);
   const trace = await stopTrace(page);
   const state = await restState(page);

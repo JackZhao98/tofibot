@@ -77,6 +77,9 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/system/update") return {current: "v0.1.0", latest: "v0.1.0", update_available: false, notes_url: "https://github.com/example/tofibot/releases/tag/v0.1.0", checked_at: "2026-10-27T09:00:00Z", auto_update: "off"};
     if (path === "/api/bots") return {bots: [{id: "bot_research", name: "Research Bot", archived: false}]};
     if (path === "/api/preferences") return {timezone: "America/Los_Angeles", timezone_configured: true};
+    if (path === "/api/daily-brief") return {enabled: false, time: "08:00"};
+    if (path === "/api/shares") return {shares: []};
+    if (path === "/api/telegram") return {linked: false, paired: false};
     if (path === "/api/computers/firecracker/info") return {state: "ready", workspace_root: "/workspace", browser: "Chromium"};
     if (path === "/api/computers") return {computers: []};
     if (path === "/api/environments") return params.computer === "none"

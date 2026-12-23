@@ -9,7 +9,7 @@ import { readFileSync } from "node:fs";
 // Run: PLAYWRIGHT_MODULE=<playwright/index.mjs> npm run test:surfaces-browser
 import assert from "node:assert/strict";
 import { launch, startUi } from "./computer-window-fixture.mjs";
-import { BOT, DM, DM2, GROUP, botOwner, newState, openWorkspace } from "./widgets-fixture.mjs";
+import { BOT, DM, DM2, GROUP, botOwner, desktopRuns, newState, openWorkspace } from "./widgets-fixture.mjs";
 
 // V3 PR 3.2: Tasks is an item of the header's More menu, no longer a header button.
 async function toggleTasks(page) {
@@ -165,6 +165,7 @@ try {
   // 3. Escape, one surface per press, in order.
   {
     const state = newState();
+    desktopRuns(state, GROUP, "run-g");
     const { context, page, errors } = await openWorkspace(browser, origin, state, { group: true });
     await page.getByRole("button", { name: "Open artifacts" }).click();
     state.ownership = botOwner("run-g", GROUP);

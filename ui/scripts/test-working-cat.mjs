@@ -39,6 +39,9 @@ async function open({ path = "/b/bot_a", status = "running", tool = "web_search"
   const page = await context.newPage();
   const errors = [];
   page.on("pageerror", error => errors.push(error.message));
+  if (noWebGL) page.on("console", message => {
+    if (message.type() === "error" && /WebGL/i.test(message.text())) errors.push(message.text());
+  });
   const conversation = path.startsWith("/g/") ? "grp_1" : "dm_a";
   await page.route("**/api/**", route => {
     const url = new URL(route.request().url()), p = url.pathname;

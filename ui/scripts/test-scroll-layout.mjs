@@ -7,7 +7,7 @@ import { stripTypeScriptTypes } from "node:module";
 
 const source = readFileSync(new URL("../src/useConversationScroll.ts", import.meta.url), "utf8");
 function open(reduce = false) {
-  const effects = [], frames = new Map(), handlers = new Map();
+  const effects = [], frames = new Map(), handlers = new Map(), timers = new Map();
   let time = 1000, nextFrame = 0, top = 0;
   const list = { clientWidth: 700 };
   const pane = {
@@ -29,7 +29,12 @@ function open(reduce = false) {
     exports: {}, require: name => { assert.ok(modules[name], name); return modules[name]; },
     performance: { now: () => time },
     document: { visibilityState: "visible", addEventListener() {}, removeEventListener() {} },
-    window: { matchMedia: query => ({ matches: query.includes("reduced-motion") ? reduce : true, addEventListener() {}, removeEventListener() {} }), addEventListener() {}, removeEventListener() {} },
+    window: {
+      matchMedia: query => ({ matches: query.includes("reduced-motion") ? reduce : true, addEventListener() {}, removeEventListener() {} }),
+      addEventListener() {}, removeEventListener() {},
+      setTimeout(fn, delay) { timers.set(++nextFrame, { fn, due: time + delay }); return nextFrame; },
+      clearTimeout(id) { timers.delete(id); },
+    },
     requestAnimationFrame: fn => { frames.set(++nextFrame, fn); return nextFrame; },
     cancelAnimationFrame: id => frames.delete(id),
     ResizeObserver: class { observe() {} disconnect() {} },
@@ -48,6 +53,9 @@ exports.useConversationScroll = useConversationScroll;`, context);
   effects[0](); // Position the loaded history.
   effects[3](); // Register reading gestures and the resize observer.
   time += 800; // Beyond initial-layout settling.
+  for (const [id, timer] of timers) {
+    if (timer.due <= time) { timers.delete(id); timer.fn(); }
+  }
   const settle = () => {
     for (let n = 0; frames.size && n < 100; n++) {
       time += 16;

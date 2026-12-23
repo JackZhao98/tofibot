@@ -54,7 +54,15 @@ function inspect(directory) {
     // SendReceipt (read double tick) and GripGlyph (six-dot drag grip) are micro glyphs the 144-icon set has no counterpart for; like
     // ComposerGlyph they are drawn inline until the icon set gains them. So is PowerGlyph (the computer's power button).
     const inlineGlyphs = ["ComposerGlyph.tsx", "FileTile.tsx", "PowerGlyph.tsx", "SendReceipt.tsx", "GripGlyph.tsx"];
-    if (!inlineGlyphs.includes(entry.name)) assert.doesNotMatch(source, /<svg\b/, `Ad-hoc SVG in ${entry.name}`);
+    // The download progress meter surrounds a kit icon, and the chart plots
+    // data. Exempt only their opening tag, so extra icons still fail here.
+    let icons = source;
+    if (path === join(root, "src/AppUpdateButton.tsx") || path === join(root, "src/catalog/sections/workspace.tsx")) {
+      icons = source.replace('<svg className="sidebar-app-update-rim"', "");
+    } else if (path === join(root, "src/genui/MiniChart.tsx")) {
+      icons = source.replace('<svg width={width} height={height} viewBox={`0 0 ${width} ${height}`} role="img" aria-label={summary}', "");
+    }
+    if (!inlineGlyphs.includes(entry.name)) assert.doesNotMatch(icons, /<svg\b/, `Ad-hoc SVG in ${entry.name}`);
     assert.doesNotMatch(source, /from ["']\.\/UiIcon["']/, `Legacy icon adapter in ${entry.name}`);
     assert.doesNotMatch(source, />\s*[✓✕✖▣▧⧉⤢×⌄]\s*</u, `Character icon in ${entry.name}`);
   }

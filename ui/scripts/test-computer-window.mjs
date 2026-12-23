@@ -15,6 +15,20 @@ const browser = await launch();
 const results = [];
 const info = (state, extra = {}) => ({ kind: "firecracker", state, ...extra });
 
+// The lease says who is working. The run and its observed tool call say which
+// surface can open. Keep the lease independent so it can arrive after the call.
+function computerWork(id, mode = "desktop") {
+  const now = Date.now();
+  const iso = ms => new Date(now - ms).toISOString();
+  const scope = { bot_id: "bot-synthetic", conversation_id: "conv-synthetic" };
+  const message = { id: `msg-${id}`, seq: 1, conversation_id: scope.conversation_id, role: "user", content: "Check the screen.", created_at: iso(9000), run_id: id };
+  const run = { ...scope, id, origin_conversation_id: scope.conversation_id, queue_seq: 1, model: "synthetic-model", status: "running", trigger_message_id: message.id, created_at: iso(8000), updated_at: iso(0) };
+  const activity = { ...scope, run_id: id, call_id: `call-${id}`, name: `computer_${mode}`,
+    arguments: JSON.stringify({ action: mode === "browser" ? "browser.snapshot" : "desktop.capture" }),
+    result: "", status: "running", truncated: false, started_at: iso(4000), updated_at: iso(0) };
+  return { messages: [message], run, activity, lease: { owner: { ...scope, run_id: id, kind: "bot" }, waiting: [] }, ownership: { owner: null, waiting: [] } };
+}
+
 async function open({ width = 1440, height = 900, theme = "light", reducedMotion = false, state }) {
   const context = await browser.newContext({ viewport: { width, height }, reducedMotion: reducedMotion ? "reduce" : "no-preference", colorScheme: theme });
   const page = await context.newPage();
@@ -30,6 +44,17 @@ async function open({ width = 1440, height = 900, theme = "light", reducedMotion
     };
   });
   await installStubs(page, state);
+  if (state.run) {
+    const base = `/api/conversations/${state.run.conversation_id}`;
+    await page.route("**/api/**", route => {
+      const url = new URL(route.request().url());
+      const json = body => route.fulfill({ json: body });
+      if (url.pathname === base + "/runs") return json({ runs: [state.run] });
+      if (url.pathname === base + "/tools") return url.searchParams.has("run_ids") ? json({ summaries: [] }) : json({ activities: [state.activity], summaries: [], tool_count: 1, has_more: false });
+      if (url.pathname === "/api/automation-settings") return json({ items: [{ key: "widget_computer_auto", value: true }] });
+      return route.fallback();
+    });
+  }
   await page.goto(origin + "/");
   await page.evaluate(theme => { document.documentElement.dataset.theme = theme; }, theme);
   // On a phone the conversation list comes first.
@@ -387,8 +412,7 @@ try {
   // 7. A Bot using the computer opens the widget by itself, without a pill. The header button reports the
   //    power state (green on / neutral off, with aria-label + title, not colour alone) and a static dot while a Bot drives it.
   {
-    const owner = { owner: { bot_id: "bot-synthetic", run_id: "run-1", kind: "bot", conversation_id: "conv-synthetic" }, waiting: [] };
-    const state = { info: info("hibernated"), capture: "image", requests: [], ownership: { owner: null, waiting: [] } };
+    const state = { info: info("hibernated"), capture: "image", requests: [], ...computerWork("run-1") };
     const { context, page, errors, button } = await open({ state });
     const bg = () => button.evaluate(element => getComputedStyle(element).backgroundColor);
     // The info read may have answered before this line (waiting for the response races the page load): the header button is the proof it was read.
@@ -411,7 +435,7 @@ try {
     assert.notEqual(green, neutral, "the button changes colour when the Bot computer is on");
     const [r, g, b, a] = await page.evaluate(css => { const c = document.createElement("canvas").getContext("2d", { willReadFrequently: true }); c.clearRect(0, 0, 1, 1); c.fillStyle = css; c.fillRect(0, 0, 1, 1); return Array.from(c.getImageData(0, 0, 1, 1).data); }, green);
     assert.ok(a > 0 && g > r && g > b, `powered-on background ${green} (rgba ${r},${g},${b},${a}) is green`);
-    state.ownership = owner;
+    state.ownership = state.lease;
     await page.waitForFunction(() => document.querySelector("[data-computer-toggle]")?.getAttribute("data-computer-state") === "driven", null, { timeout: 8000 });
     assert.match(await button.getAttribute("aria-label"), /Mochi is working in it/);
     assert.equal(await page.locator(".computer-driven-dot").count(), 1, "a small dot marks a Bot driving the Bot computer");
@@ -423,7 +447,7 @@ try {
     assert.equal(await page.locator('[data-card="computer"] .context-card-header').count(), 0, "no card header: the Bot computer is the bare monitor");
     await page.locator("[data-desktop-frame].desktop-live-screen").waitFor({ timeout: 6000 });
     assert.equal(await page.getByText(/is using the Bot computer/).count(), 0, "no 'using the Bot computer' pill");
-    assert.equal(await page.locator(".desktop-mini-status, .desktop-presence-launcher").count(), 0);
+    assert.equal(await page.locator("[data-computer-toggle]").count(), 1, "one computer launcher in the header");
     await shot(page, "quiet-open-driven-light-1440");
     // Back to neutral when the computer sleeps.
     await page.keyboard.press("Escape");
@@ -556,15 +580,13 @@ try {
   }
   results.push("mini window drag/menu/keyboard");
 
-  // 10. A Bot taking the desktop opens the mini window by itself on a narrow page too (all layouts), while TOFI is in front; the
-  //     step row's look button opens it by hand; it folds away 30 s after the Bot lets go only when it came up by itself.
+  // 10. A narrow desktop layout opens the mini window while TOFI is in front.
   {
-    const owner = { owner: { bot_id: "bot-synthetic", run_id: "run-2", kind: "bot", conversation_id: "conv-synthetic" }, waiting: [] };
-    const state = { info: info("ready"), capture: "image", requests: [], ownership: { owner: null, waiting: [] } };
+    const state = { info: info("ready"), capture: "image", requests: [], ...computerWork("run-2") };
     const { context, page, errors } = await open({ width: 1024, height: 768, state });
     await page.waitForTimeout(800);
     assert.equal(await shell(page).count(), 0, "closed until a Bot takes the computer");
-    state.ownership = owner;
+    state.ownership = state.lease;
     await page.evaluate(() => document.dispatchEvent(new Event("visibilitychange")));
     await shell(page, "is-small").waitFor({ timeout: 8000 });
     assert.equal(await shell(page, "is-docked").count(), 0, "narrow page: the floating mini window, not the column");
@@ -574,23 +596,28 @@ try {
   }
   results.push("auto-show on a narrow page");
 
+  // A browser session stays in the chat, as does a desktop session on a phone.
+  // Even if the preview is unavailable the full desktop must stay closed.
+  for (const [mode, width] of [["browser", 1440], ["desktop", 390]]) {
+    const state = { info: info("ready"), capture: "image", requests: [], ...computerWork(`run-${mode}`, mode) };
+    const { context, page, errors } = await open({ width, height: 844, state });
+    const preview = `/api/runs/${state.run.id}/${mode}-preview`;
+    await page.route(`**${preview}`, route => route.fulfill({ status: 409, json: { error: { code: "preview_unavailable" } } }));
+    state.ownership = state.lease;
+    const frame = page.locator(`.computer-session[data-mode="${mode}"][data-state="live"] .computer-session-frame`);
+    await frame.getByText("Preview unavailable. Retrying…").waitFor({ timeout: 10000 });
+    assert.ok(!state.requests.some(path => path.endsWith("-preview")), "no request for another preview mode or run");
+    assert.equal(await shell(page).count(), 0, `${mode} at ${width}px stays inline`);
+    assert.equal(state.requests.includes("/api/computers/firecracker/actions"), false, "no whole-desktop capture");
+    assert.deepEqual(errors, []);
+    await context.close();
+  }
+  results.push("browser and phone previews stay in chat");
+
   // 11. A computer step's live line ends in a look button: it opens the mini window by hand, whatever the automatic setting says.
   {
-    const now = Date.now();
-    const iso = ms => new Date(now - ms).toISOString();
-    const messages = [{ id: "u-live", seq: 1, conversation_id: "conv-synthetic", role: "user", content: "Open the page.", created_at: iso(9000), run_id: "run_live" }];
-    const runs = [{ id: "run_live", bot_id: "bot-synthetic", conversation_id: "conv-synthetic", origin_conversation_id: "conv-synthetic", queue_seq: 1, model: "synthetic-model", status: "running", trigger_message_id: "u-live", created_at: iso(8000), updated_at: iso(0) }];
-    const tools = [{ conversation_id: "conv-synthetic", bot_id: "bot-synthetic", run_id: "run_live", call_id: "live_1", name: "computer_action", arguments: "{\"action\":\"mouse.click\"}", result: "", status: "running", truncated: false, started_at: iso(4000), updated_at: iso(0) }];
-    const state = { info: info("ready"), capture: "image", requests: [], messages, ownership: { owner: null, waiting: [] } };
+    const state = { info: info("ready"), capture: "image", requests: [], ...computerWork("run_live") };
     const { context, page, errors } = await open({ width: 1024, height: 768, state });
-    await page.route("**/api/**", route => {
-      const url = new URL(route.request().url());
-      const json = body => route.fulfill({ status: 200, contentType: "application/json", body: JSON.stringify(body) });
-      if (url.pathname.endsWith("/runs")) return json({ runs });
-      if (url.pathname.endsWith("/tools")) return url.searchParams.has("run_ids") ? json({ summaries: [] }) : json({ activities: tools, summaries: [], tool_count: 1, has_more: false });
-      return route.fallback();
-    });
-    await page.reload();
     const look = page.locator(".computer-look");
     await look.waitFor({ timeout: 8000 });
     assert.equal(await shell(page).count(), 0, "nothing opens by itself here (no Bot holds the computer)");

@@ -78,7 +78,12 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
   const detail = en.page.locator(".mcp-detail");
   await detail.waitFor();
   assert.ok((await detail.locator(".mcp-detail-title p").textContent()).includes(`Community · ${PACKAGE} ${VERSION}`), "the page names the package and version");
-  assert.ok((await detail.textContent()).includes("its tools ask for approval until you mark them read-only"), "the page says how its tools are treated");
+  // Community packages now follow the same three approval tiers as other servers.
+  const policy = await detail.locator('[data-section="tools"]').innerText();
+  assert.match(policy, /Runs without asking: tools the service marks read only, or you mark/);
+  assert.match(policy, /Asks when unsure: each call is reviewed/);
+  assert.match(policy, /Always asks me: you decide every call/);
+  assert.doesNotMatch(policy, /until you mark them read-only/);
   await detail.getByRole("button", {name: "Back to Connections"}).click();
   assert.equal(await en.page.locator('.mcp-service[aria-label="curated_docs"]').count(), 1);
 

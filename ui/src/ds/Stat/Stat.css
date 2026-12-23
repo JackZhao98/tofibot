@@ -9,6 +9,8 @@
 /* reel: the digits are columns one line high; each strip slides to its face on --ease-settle, later columns first-to-land last (the Usage numbers). */
 /* Each column is as wide as the digit it lands on (the hidden face), so a 1 sits as close as in plain text; a strip of ten faces sized
    the column to its widest digit and opened gaps around every 1 (owner 2026-12-16). Only the top and bottom are clipped. */
+/* Wider digits on a rolling strip can extend past a narrow resting digit. */
+.tb-stat--reel { padding-inline: 18px; }
 .tb-reel { display: inline-flex; }
 .tb-reel-col { position: relative; display: block; height: 1.1em; clip-path: inset(0 -0.5em); }
 .tb-reel-face { display: block; height: 1.1em; line-height: 1.1em; visibility: hidden; }

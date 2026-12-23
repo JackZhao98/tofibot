@@ -143,8 +143,9 @@ async function shot(page, name) {
   await page.screenshot({path: resolve(dir, `${name}.png`)});
 }
 async function openConnections(page) {
-  await page.getByRole('button', {name: 'Settings', exact: true}).click();
-  await page.getByRole('button', {name: 'Connections'}).first().click();
+  await page.locator('.sidebar-account-identity').click();
+  await page.getByRole('menuitem', {name: 'Settings', exact: true}).click();
+  await page.locator('.settings-tabs [data-tab="connections"]').click();
   await page.getByText(/^Connected|Not connected|Needs/).first().waitFor({timeout: 15000}).catch(() => {});
   await page.getByText('notion', {exact: true}).first().waitFor({timeout: 15000});
   // The permission list lives on the connection's own page.
@@ -400,6 +401,8 @@ async function scenarioAlwaysAsk(page, fx) {
   check('changing update-page to "Always ask me" regroups it and says "Set by you"', groups.high_risk?.label === 'Always asks me' && ask?.select === 'high_risk' && ask.marks.includes('Set by you'), JSON.stringify(ask));
   check('the change asked no model', (await since(fx, before)).model === 0, '');
   await shot(page, 's1b-always-ask-set');
+  await page.getByRole('button', {name: 'Close settings'}).first().click();
+  await composer(page).waitFor();
   await page.reload();
   await composer(page).waitFor();
   await openConnections(page);

@@ -15,7 +15,13 @@ const STAGE_W=112,STAGE_H=72
 let shared
 function stage(){
   if(shared&&!shared.lost) return shared
-  const renderer=new T.WebGLRenderer({alpha:true,antialias:true,preserveDrawingBuffer:true})
+  // Let the header keep its still avatar if the browser cannot provide WebGL.
+  // Pass the same context to Three so probing support never costs a second one.
+  const canvas=document.createElement('canvas')
+  const options={alpha:true,antialias:true,preserveDrawingBuffer:true}
+  const context=canvas.getContext('webgl2',options)
+  if(!context)throw new Error('WebGL 2 unavailable')
+  const renderer=new T.WebGLRenderer({canvas,context,...options})
   renderer.setSize(256,256,false)
   const scene=new T.Scene()
   const camera=new T.OrthographicCamera(-160,160,160,-160,1,1500)

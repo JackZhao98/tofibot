@@ -18,6 +18,16 @@ const text = (n, role, content, conversation = DM) => ({ id: `msg-${conversation
 export const talk = (conversation = DM) => [text(1, "user", "Can you pull the quarterly numbers together?", conversation), text(2, "assistant", "On it. I will put the results in files you can open.", conversation)];
 export const botOwner = (run = "run-1", conversation = DM) => ({ owner: { kind: "bot", bot_id: BOT.id, run_id: run, conversation_id: conversation.id }, waiting: [] });
 
+// Ownership alone must never auto-open the desktop for a browser run.
+export function desktopRuns(state, conversation, ...ids) {
+  for (const id of ids) {
+    const common = { conversation_id: conversation.id, bot_id: BOT.id, status: "running", updated_at: NOW };
+    state.runs.push({ ...common, id, trigger_message_id: `msg-${conversation.id}-1`, created_at: NOW });
+    state.toolActivities.push({ ...common, run_id: id, call_id: `desktop-${id}`, name: "computer_desktop",
+      arguments: JSON.stringify({ action: "desktop.capture" }), result: "", truncated: false, started_at: NOW });
+  }
+}
+
 /** GET /api/conversations/{id}/usage as the Usage widget reads it (internal/app/conversation_usage.go). */
 export const usageFor = (conversationId, { split = true, snapshot = true, total = 61_400 } = {}) => ({
   conversation_id: conversationId,

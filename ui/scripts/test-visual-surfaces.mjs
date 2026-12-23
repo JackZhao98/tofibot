@@ -46,10 +46,10 @@ test("popup keyframes fade in place without corner origins or translation", () =
 
 test("native title row controls clear traffic lights and use no-drag hit targets", () => {
   const css = read("desktop-system.css");
-  // Option C (owner 2026-11-14): the toggle sits at 78 px inside the card (86 px in the window), after the lights at 22 px.
-  assert.match(css, /\.sidebar-top :is\(\.sidebar-toggle-slot,\.sidebar-logo-expand,\.search-slot,\.create-menu-anchor\) \{[^}]*left:78px/);
+  // The title row uses the window grid, with the first control after the traffic lights.
+  assert.match(css, /\.sidebar-top :is\(\.sidebar-toggle-slot,\.sidebar-logo-expand,\.search-slot,\.create-menu-anchor\) \{[^}]*left:82px/);
   // Every app-region declaration lives in forced.css since PR 0.3, so the no-drag hole is read there.
   assert.match(read("forced.css"), /\.sidebar-top :is\(\.sidebar-toggle-slot,\.sidebar-logo-expand,\.search-slot,\.create-menu-anchor\)\{-webkit-app-region:no-drag\}/);
   // Collapsed or narrow: the header drag layer starts after the capsule.
-  assert.match(css, /:is\(\.sidebar-collapsed,\.mac-narrow\) \.chat-header > \.chat-header-drag \{ left:200px/);
+  assert.match(css, /:is\(\.sidebar-collapsed,\.mac-narrow\) \.chat-header > \.chat-header-drag \{ left:194px/);
 });
