@@ -299,8 +299,11 @@ func TestProductionPromptSizeMatrix(t *testing.T) {
 				// 10975: plus the directory rows of the seven batch-1 Skills (pdf, docx-edit, image-edit,
 				// video-edit, file-convert, data-chart, web-to-sheet), all of which now fit the Skill rows'
 				// own budget (+926 measured: 10048 -> 10974).
-				if tc.name == "dm" && len([]rune(system))+runtime.SystemPromptOverheadRunes() > 10975 {
-					t.Errorf("ordinary DM provider system exceeds 10975 runes")
+				// 11580: plus the voice guidance's stance, language-mirroring and example
+				// lines, less the identity line's dropped Bot label and UUID (+603 measured:
+				// 10974 -> 11577).
+				if tc.name == "dm" && len([]rune(system))+runtime.SystemPromptOverheadRunes() > 11580 {
+					t.Errorf("ordinary DM provider system exceeds 11580 runes")
 				}
 				// 7000: the lookup line's works-newer-than-the-model clause (~45) lands in
 				// every prompt, the longest of which sat 23 under 6950.
@@ -383,8 +386,10 @@ func TestProductionPromptSizeMatrix(t *testing.T) {
 					// 9401: plus the delivery sentence naming send_message attachments (+6 measured: 9394 -> 9400).
 					// 9890: plus the same four Skill rows, header and work-guidance line (+486 measured: 9400 -> 9886).
 					// 10815: plus the seven batch-1 Skill rows, as above (+926 measured: 9886 -> 10812).
-					if tc.name == "dm" && len([]rune(system))+runtime.StructuredPromptOverheadRunes() > 10815 {
-						t.Errorf("structured DM provider system exceeds 10815 runes: %d", len([]rune(system))+runtime.StructuredPromptOverheadRunes())
+					// 11420: plus the same voice-guidance lines, less the identity line's
+					// dropped Bot label and UUID (+603 measured: 10812 -> 11415).
+					if tc.name == "dm" && len([]rune(system))+runtime.StructuredPromptOverheadRunes() > 11420 {
+						t.Errorf("structured DM provider system exceeds 11420 runes: %d", len([]rune(system))+runtime.StructuredPromptOverheadRunes())
 					}
 					if tc.kind == runKindGroupChat && !strings.Contains(system, "send_message(answer)") {
 						t.Error("structured group prompt does not name say(answer)")
@@ -490,6 +495,28 @@ func TestPolicyNotesStayWithinBudget(t *testing.T) {
 	for _, line := range strings.Split(strings.Trim(both, "[]/policy\n"), "\n") {
 		if words := len(strings.Fields(line)); words > 25 {
 			t.Fatalf("a policy line has %d words: %q", words, line)
+		}
+	}
+}
+
+// The standing voice guidance asks for a stance, taste-ranked recommendations,
+// light humor and curiosity, mirrors the person's language, and shows the
+// voice in a few short examples instead of only stating principles.
+func TestVoiceGuidanceHasStanceLanguageAndExamples(t *testing.T) {
+	for _, want := range []string{
+		"Have a stance",
+		"when you disagree with the person, say so directly and say why",
+		"Rank recommendations by this person's taste",
+		"Light humor and gentle teasing",
+		"be curious about the person",
+		"Reply in the language the person is currently using",
+		"mirror their code-switching",
+		`Short: "`,
+		`Disagreeing: "`,
+		`Playful: "`,
+	} {
+		if !strings.Contains(voiceGuidance, want) {
+			t.Fatalf("voiceGuidance missing %q", want)
 		}
 	}
 }

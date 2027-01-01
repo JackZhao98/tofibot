@@ -384,11 +384,16 @@ func memoryAlias(id string) string {
 	return "m:" + id
 }
 
-// resolveMemoryAlias accepts the injected [m:abcd1234] alias or an unambiguous
-// id prefix of at least the alias length within the already scoped memories.
+// resolveMemoryAlias accepts the injected [m:abcd1234] alias (with or without
+// the date/source metadata the injected line carries after it) or an
+// unambiguous id prefix of at least the alias length within the already
+// scoped memories.
 func resolveMemoryAlias(ms []Memory, ref string) (Memory, bool) {
 	ref = strings.TrimSpace(strings.TrimSuffix(strings.TrimPrefix(strings.TrimSpace(ref), "["), "]"))
 	ref = strings.TrimPrefix(ref, "m:")
+	if fields := strings.Fields(ref); len(fields) > 0 {
+		ref = fields[0]
+	}
 	if len(ref) < memoryAliasLength {
 		return Memory{}, false
 	}
@@ -463,9 +468,43 @@ func memoryPage(ms []Memory, offset int) memoryListPage {
 	return page
 }
 
-// memoryContext renders memories newest first with short aliases. Older
-// entries that do not fit the unchanged budget are counted, not silently lost.
-func memoryContext(ms []Memory) string {
+// memorySourceLabel is the short provenance word an injected memory line
+// carries, so the model can weigh what the person said against what a Bot
+// inferred. Origins are the memory_provenance values (memory_review.go); a
+// memory with no provenance row reads as unrecorded.
+func memorySourceLabel(origin string) string {
+	switch {
+	case strings.HasPrefix(origin, memorySourceUserStated):
+		return "user-stated"
+	case origin == memoryOriginInferred:
+		return "inferred"
+	case origin == memoryOriginUnspecified:
+		return "unspecified"
+	default:
+		return memoryOriginUnrecorded
+	}
+}
+
+// memoryLineTag is the bracket an injected memory line opens with: the alias
+// tools resolve, the date the memory was last written (YYYY-MM-DD, from the
+// stored UTC timestamps), and its provenance label. The date is omitted when
+// neither timestamp carries one.
+func memoryLineTag(m Memory, origin string) string {
+	stamp := m.CreatedAt
+	if m.UpdatedAt > stamp {
+		stamp = m.UpdatedAt
+	}
+	tag := "[" + memoryAlias(m.ID)
+	if len(stamp) >= len("2006-01-02") && stamp[4] == '-' && stamp[7] == '-' {
+		tag += " · " + stamp[:len("2006-01-02")]
+	}
+	return tag + " · " + memorySourceLabel(origin) + "]"
+}
+
+// memoryContext renders memories newest first with short aliases, each line
+// tagged with its date and provenance. Older entries that do not fit the
+// unchanged budget are counted, not silently lost.
+func memoryContext(ms []Memory, origins map[string]string) string {
 	var b strings.Builder
 	used, omitted := 0, 0
 	for i := len(ms) - 1; i >= 0; i-- {
@@ -474,7 +513,7 @@ func memoryContext(ms []Memory) string {
 			omitted = i + 1
 			break
 		}
-		line := "[" + memoryAlias(ms[i].ID) + "] " + ms[i].Content
+		line := memoryLineTag(ms[i], origins[ms[i].ID]) + " " + ms[i].Content
 		cost := len([]rune(line))
 		if cost > remaining {
 			line = trimRunesMarker(line, remaining, "\n[… truncated; use list_memory for the full memory …]")
