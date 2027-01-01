@@ -124,6 +124,17 @@
         "verify": "After adding, confirm the granted scope and the tool connection."
       }
     },
+    "microsoft_365": {
+      "description": "Outlook mail and calendar, OneDrive and SharePoint files, Teams and Planner, through Microsoft's official Work IQ server.",
+      "note": "Work or school accounts only. Personal Microsoft accounts (Outlook.com, personal OneDrive) cannot use Work IQ; Microsoft's official route for them is the Graph API, which is not an MCP server. Changes follow your tenant's policy, which blocks them until an administrator allows them, and Tofi still asks before a Bot changes anything.",
+      "setup": {
+        "work_account": "You need a Microsoft 365 work or school account in a tenant that is enabled for Work IQ, with usage-based billing (Copilot Credits) set up by an administrator. Personal Microsoft accounts cannot connect here.",
+        "tenant": "Enter your Directory (tenant) ID below. It is on the Overview page of your app registration in the Microsoft Entra admin center.",
+        "register_app": "In the Microsoft Entra admin center, register an app for this tenant only (App registrations > New registration), add the callback URL shown below as a Web redirect URI, and create a client secret.",
+        "permission": "On the app, add the delegated Work IQ permission WorkIQAgent.Ask (API permissions > APIs my organization uses, search fdcc1f02-fc51-4226-8753-f668596af7f7) and have a tenant administrator grant admin consent. If the API is not listed, the tenant is not enabled for Work IQ yet.",
+        "credentials": "Paste the Application (client) ID and the client secret value below, then add the connection and sign in with your work or school account."
+      }
+    },
     "microsoft_learn": {
       "description": "Search official technical docs and code samples.",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "Headers must be a JSON object of names and text values",
     "headers_note": "Dots or an empty value keep the saved credential; delete the field to remove it. If you change the server URL, re-enter or remove credentials.",
     "metadata_url": "Authorization metadata URL",
+    "microsoft_tenant": "Directory (tenant) ID",
+    "microsoft_tenant_hint": "The tenant that owns your work or school account. A verified domain of the tenant works too; “common” and personal accounts do not.",
+    "microsoft_tenant_invalid": "Enter a Directory (tenant) ID (a GUID) or a verified domain of your tenant.",
     "name": "Service ID",
     "name_invalid": "Service ID must be 1–64 letters, digits, dots, underscores or hyphens",
     "save": "Save",
@@ -220,6 +234,9 @@
       "deadline": "From 2026-11-11 Workspace MCP rejects OAuth clients that are not marked “Use this client for an AI-powered agent”. From 2026-11-12 an existing client cannot be changed: create a new one.",
       "deadline_past": "Workspace MCP now rejects OAuth clients that are not marked “Use this client for an AI-powered agent”, and an existing client cannot be changed: create a new one."
     }
+  },
+  "microsoft": {
+    "redirect_hint": "In the Microsoft Entra admin center, open your app registration > Authentication > Add a platform > Web, and add each callback URL you'll use under Redirect URIs. Address, port and path must match exactly."
   },
   "held": {
     "discord": {

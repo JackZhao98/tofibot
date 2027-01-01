@@ -38,6 +38,7 @@ export const brandIcons: BrandIcon[] = [
   { key: "robinhood", ids: ["robinhood"], match: /\bRobinhood\b/i, src: dir + "robinhood.svg", tile: "dark", label: "Robinhood" },
   { key: "homeassistant", ids: ["home-assistant"], match: /\bHome Assistant\b/i, src: dir + "homeassistant.svg", label: "Home Assistant" },
   { key: "context7", ids: ["context7"], match: /\bContext7\b/i, src: dir + "context7.svg", label: "Context7" },
+  { key: "microsoft-365", ids: ["microsoft-365"], match: /\bMicrosoft 365\b/i, src: dir + "microsoft-learn.svg", label: "Microsoft 365" },
   { key: "microsoft-learn", ids: ["microsoft-learn"], match: /\bMicrosoft\b/i, src: dir + "microsoft-learn.svg", label: "Microsoft Learn" },
   { key: "discord", ids: ["discord"], match: /\bDiscord\b/i, src: dir + "discord-color.svg", label: "Discord" },
   { key: "slack", ids: ["slack"], match: /\bSlack\b/i, src: dir + "slack.png", label: "Slack" },

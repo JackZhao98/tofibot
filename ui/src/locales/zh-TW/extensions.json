@@ -124,6 +124,17 @@
         "verify": "新增後確認授權範圍與工具連線。"
       }
     },
+    "microsoft_365": {
+      "description": "透過微軟官方 Work IQ 伺服器存取 Outlook 郵件與行事曆、OneDrive 與 SharePoint 檔案、Teams 和 Planner。",
+      "note": "僅支援工作或學校帳號。個人 Microsoft 帳號（Outlook.com、個人 OneDrive）無法使用 Work IQ；微軟為個人帳號提供的官方途徑是 Graph API，它不是 MCP 伺服器。寫入受租戶原則約束，管理員允許之前會被封鎖；Bot 做任何變更前，Tofi 仍會先詢問。",
+      "setup": {
+        "work_account": "你需要一個 Microsoft 365 工作或學校帳號，且所在租戶已啟用 Work IQ 並由管理員設定了依用量計費（Copilot Credits）。個人 Microsoft 帳號無法在此連接。",
+        "tenant": "在下方填入目錄（租戶）ID。它位於 Microsoft Entra 系統管理中心裡你的應用程式註冊的「概觀」頁。",
+        "register_app": "在 Microsoft Entra 系統管理中心註冊一個僅限本租戶的應用程式（應用程式註冊 > 新增註冊），把下方顯示的回呼 URL 新增為 Web 重新導向 URI，並建立一個用戶端密碼。",
+        "permission": "在該應用程式上新增委派權限 WorkIQAgent.Ask（API 權限 > 我的組織使用的 API，搜尋 fdcc1f02-fc51-4226-8753-f668596af7f7），並請租戶管理員授予系統管理員同意。如果清單中沒有該 API，說明租戶尚未啟用 Work IQ。",
+        "credentials": "在下方貼上應用程式（用戶端）ID 和用戶端密碼的值，然後新增連接並用工作或學校帳號登入。"
+      }
+    },
     "microsoft_learn": {
       "description": "搜尋官方技術文件與程式碼範例。",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "請求標頭必須是名稱與文字值的 JSON 物件",
     "headers_note": "圓點或空值會保留現有憑證；刪除對應欄位即可移除。變更服務網址時，請重新輸入或移除憑證。",
     "metadata_url": "授權中繼資料網址",
+    "microsoft_tenant": "目錄（租戶）ID",
+    "microsoft_tenant_hint": "你的工作或學校帳號所在的租戶。也可以填租戶的已驗證網域；不能填 “common”，個人帳號也不行。",
+    "microsoft_tenant_invalid": "請輸入目錄（租戶）ID（GUID）或租戶的已驗證網域。",
     "name": "服務識別碼",
     "name_invalid": "服務識別碼請使用 1–64 個英文字母、數字、點、底線或連字號",
     "save": "儲存",
@@ -220,6 +234,9 @@
       "deadline": "從 2026-11-11 起,Workspace MCP 會拒絕未勾選「Use this client for an AI-powered agent」的 OAuth 用戶端;從 2026-11-12 起既有用戶端無法再修改,只能新建。",
       "deadline_past": "Workspace MCP 現在會拒絕未勾選「Use this client for an AI-powered agent」的 OAuth 用戶端,既有用戶端也無法再修改,只能新建。"
     }
+  },
+  "microsoft": {
+    "redirect_hint": "在 Microsoft Entra 系統管理中心開啟你的應用程式註冊 > 驗證 > 新增平台 > Web，把你要用的每個回呼 URL 新增到「重新導向 URI」。位址、連接埠和路徑必須完全一致。"
   },
   "held": {
     "discord": {

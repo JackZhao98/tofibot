@@ -842,9 +842,12 @@ func oauthMetadataCandidates(issuer string) []string {
 	path := strings.Trim(u.EscapedPath(), "/")
 	root := u.Scheme + "://" + u.Host
 	if path == "" {
-		return []string{root + "/.well-known/oauth-authorization-server"}
+		return []string{root + "/.well-known/oauth-authorization-server", root + "/.well-known/openid-configuration"}
 	}
-	return []string{root + "/.well-known/oauth-authorization-server/" + path, root + "/.well-known/oauth-authorization-server"}
+	// Microsoft Entra ID publishes only OpenID Connect discovery, under the
+	// tenant path (https://login.microsoftonline.com/{tenant}/v2.0/.well-known/openid-configuration);
+	// it has no RFC 8414 document. Try both spellings for every issuer.
+	return []string{root + "/.well-known/oauth-authorization-server/" + path, root + "/" + path + "/.well-known/openid-configuration", root + "/.well-known/openid-configuration/" + path, root + "/.well-known/oauth-authorization-server"}
 }
 
 func fetchOAuthJSON(ctx context.Context, endpoint string, out any) (int, error) {

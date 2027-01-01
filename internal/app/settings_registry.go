@@ -200,7 +200,7 @@ var sidebarViews = []string{"tasks", "memory", "terminal", "archive"}
 var manualGuideIDs = []string{
 	"setup", "permissions", "memory", "schedules", "sidebar", "update", "bots", "groups",
 	"computer/none", "computer/kvm", "computer/mac-folders",
-	"connections/connect", "connections/google", "connections/pause", "connections/disconnect", "connections/tool-permissions",
+	"connections/connect", "connections/google", "connections/microsoft", "connections/pause", "connections/disconnect", "connections/tool-permissions",
 }
 
 const (

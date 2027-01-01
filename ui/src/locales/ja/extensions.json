@@ -124,6 +124,17 @@
         "verify": "追加後、許可範囲とツールの接続を確認します。"
       }
     },
+    "microsoft_365": {
+      "description": "Microsoft 公式の Work IQ サーバー経由で、Outlook のメールと予定表、OneDrive と SharePoint のファイル、Teams、Planner にアクセスします。",
+      "note": "職場または学校のアカウント専用です。個人用 Microsoft アカウント（Outlook.com、個人用 OneDrive）は Work IQ を使えません。個人用アカウント向けの公式経路は Graph API で、MCP サーバーではありません。変更はテナントのポリシーに従い、管理者が許可するまでブロックされます。Bot が何かを変更する前には、Tofi が必ず確認します。",
+      "setup": {
+        "work_account": "Work IQ が有効化され、管理者が従量課金（Copilot Credits）を設定したテナントの Microsoft 365 職場または学校アカウントが必要です。個人用 Microsoft アカウントはここでは接続できません。",
+        "tenant": "下にディレクトリ (テナント) ID を入力してください。Microsoft Entra 管理センターのアプリ登録の [概要] ページにあります。",
+        "register_app": "Microsoft Entra 管理センターで、このテナント専用のアプリを登録し（アプリの登録 > 新規登録）、下に表示されるコールバック URL を Web リダイレクト URI として追加して、クライアント シークレットを作成します。",
+        "permission": "アプリに委任された Work IQ アクセス許可 WorkIQAgent.Ask を追加し（API のアクセス許可 > 所属する組織で使用している API、fdcc1f02-fc51-4226-8753-f668596af7f7 を検索）、テナント管理者に管理者の同意を付与してもらいます。API が一覧にない場合、テナントで Work IQ がまだ有効化されていません。",
+        "credentials": "下にアプリケーション (クライアント) ID とクライアント シークレットの値を貼り付け、接続を追加して職場または学校のアカウントでサインインします。"
+      }
+    },
     "microsoft_learn": {
       "description": "公式の技術ドキュメントとコードサンプルを検索。",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "ヘッダーは名前とテキスト値の JSON オブジェクトにしてください",
     "headers_note": "ドットまたは空の値は保存済みの認証情報を維持します。項目を削除すると認証情報も削除されます。サーバーの URL を変えるときは、認証情報を入力し直すか削除してください。",
     "metadata_url": "認可メタデータの URL",
+    "microsoft_tenant": "ディレクトリ (テナント) ID",
+    "microsoft_tenant_hint": "職場または学校のアカウントが属するテナントです。テナントの確認済みドメインでも構いません。「common」や個人用アカウントは使えません。",
+    "microsoft_tenant_invalid": "ディレクトリ (テナント) ID（GUID）か、テナントの確認済みドメインを入力してください。",
     "name": "サービス ID",
     "name_invalid": "サービス ID は 1〜64 文字の英字、数字、ドット、アンダースコア、ハイフンで入力してください",
     "save": "保存",
@@ -220,6 +234,9 @@
       "deadline": "2026-11-11 以降、Workspace MCP は「Use this client for an AI-powered agent」にチェックのない OAuth クライアントを拒否します。2026-11-12 以降は既存のクライアントを変更できないため、新しく作成してください。",
       "deadline_past": "Workspace MCP は「Use this client for an AI-powered agent」にチェックのない OAuth クライアントを拒否します。既存のクライアントは変更できないため、新しく作成してください。"
     }
+  },
+  "microsoft": {
+    "redirect_hint": "Microsoft Entra 管理センターでアプリ登録 > 認証 > プラットフォームの追加 > Web を開き、使用するコールバック URL をリダイレクト URI に追加してください。アドレス、ポート、パスは完全に一致する必要があります。"
   },
   "held": {
     "discord": {

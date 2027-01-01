@@ -124,6 +124,17 @@
         "verify": "Après l’ajout, vérifiez la portée accordée et la connexion des outils."
       }
     },
+    "microsoft_365": {
+      "description": "Courrier et calendrier Outlook, fichiers OneDrive et SharePoint, Teams et Planner, via le serveur Work IQ officiel de Microsoft.",
+      "note": "Comptes professionnels ou scolaires uniquement. Les comptes Microsoft personnels (Outlook.com, OneDrive personnel) ne peuvent pas utiliser Work IQ ; la voie officielle de Microsoft pour eux est l’API Graph, qui n’est pas un serveur MCP. Les modifications suivent la stratégie de votre locataire, qui les bloque jusqu’à ce qu’un administrateur les autorise, et Tofi demande toujours avant qu’un Bot modifie quoi que ce soit.",
+      "setup": {
+        "work_account": "Il vous faut un compte Microsoft 365 professionnel ou scolaire dans un locataire où Work IQ est activé et où un administrateur a configuré la facturation à l’usage (Copilot Credits). Les comptes Microsoft personnels ne peuvent pas se connecter ici.",
+        "tenant": "Saisissez ci-dessous votre ID d’annuaire (locataire). Il se trouve sur la page Vue d’ensemble de l’inscription de votre application dans le centre d’administration Microsoft Entra.",
+        "register_app": "Dans le centre d’administration Microsoft Entra, inscrivez une application pour ce locataire uniquement (Inscriptions d’applications > Nouvelle inscription), ajoutez l’URL de rappel affichée ci-dessous comme URI de redirection Web et créez un secret client.",
+        "permission": "Ajoutez à l’application l’autorisation déléguée Work IQ WorkIQAgent.Ask (Autorisations d’API > API utilisées par mon organisation, recherchez fdcc1f02-fc51-4226-8753-f668596af7f7) et faites accorder le consentement administrateur par un administrateur du locataire. Si l’API n’est pas répertoriée, le locataire n’est pas encore activé pour Work IQ.",
+        "credentials": "Collez ci-dessous l’ID d’application (client) et la valeur du secret client, puis ajoutez la connexion et connectez-vous avec votre compte professionnel ou scolaire."
+      }
+    },
     "microsoft_learn": {
       "description": "Recherchez dans la documentation technique officielle et les exemples de code.",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "Les en-têtes doivent être un objet JSON de noms et de valeurs texte",
     "headers_note": "Des points ou une valeur vide conservent l’identifiant enregistré ; supprimez le champ pour le retirer. Si vous changez l’URL du serveur, saisissez à nouveau ou supprimez les identifiants.",
     "metadata_url": "URL des métadonnées d’autorisation",
+    "microsoft_tenant": "ID d’annuaire (locataire)",
+    "microsoft_tenant_hint": "Le locataire de votre compte professionnel ou scolaire. Un domaine vérifié du locataire convient aussi ; « common » et les comptes personnels ne conviennent pas.",
+    "microsoft_tenant_invalid": "Saisissez un ID d’annuaire (locataire) (un GUID) ou un domaine vérifié de votre locataire.",
     "name": "Identifiant du service",
     "name_invalid": "L’identifiant du service doit contenir 1 à 64 lettres, chiffres, points, tirets bas ou tirets",
     "save": "Enregistrer",
@@ -220,6 +234,9 @@
       "deadline": "À partir du 2026-11-11, Workspace MCP rejette les clients OAuth non marqués « Use this client for an AI-powered agent ». À partir du 2026-11-12, un client existant ne peut plus être modifié : créez-en un nouveau.",
       "deadline_past": "Workspace MCP rejette désormais les clients OAuth non marqués « Use this client for an AI-powered agent », et un client existant ne peut plus être modifié : créez-en un nouveau."
     }
+  },
+  "microsoft": {
+    "redirect_hint": "Dans le centre d’administration Microsoft Entra, ouvrez l’inscription de votre application > Authentification > Ajouter une plateforme > Web et ajoutez chaque URL de rappel que vous utiliserez sous URI de redirection. L’adresse, le port et le chemin doivent correspondre exactement."
   },
   "held": {
     "discord": {

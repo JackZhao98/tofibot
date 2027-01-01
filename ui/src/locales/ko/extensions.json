@@ -124,6 +124,17 @@
         "verify": "추가한 뒤 승인 범위와 도구 연결을 확인하세요."
       }
     },
+    "microsoft_365": {
+      "description": "Microsoft 공식 Work IQ 서버를 통해 Outlook 메일과 일정, OneDrive 및 SharePoint 파일, Teams, Planner에 액세스합니다.",
+      "note": "회사 또는 학교 계정 전용입니다. 개인 Microsoft 계정(Outlook.com, 개인 OneDrive)은 Work IQ를 사용할 수 없습니다. 개인 계정을 위한 공식 경로는 Graph API이며 MCP 서버가 아닙니다. 변경 사항은 테넌트 정책을 따르며 관리자가 허용하기 전까지 차단되고, Bot이 무언가를 바꾸기 전에는 Tofi가 먼저 묻습니다.",
+      "setup": {
+        "work_account": "Work IQ가 활성화되고 관리자가 사용량 기반 요금(Copilot Credits)을 설정한 테넌트의 Microsoft 365 회사 또는 학교 계정이 필요합니다. 개인 Microsoft 계정은 여기서 연결할 수 없습니다.",
+        "tenant": "아래에 디렉터리(테넌트) ID를 입력하세요. Microsoft Entra 관리 센터의 앱 등록 개요 페이지에 있습니다.",
+        "register_app": "Microsoft Entra 관리 센터에서 이 테넌트 전용 앱을 등록하고(앱 등록 > 새 등록), 아래에 표시된 콜백 URL을 웹 리디렉션 URI로 추가한 뒤 클라이언트 비밀을 만드세요.",
+        "permission": "앱에 위임된 Work IQ 권한 WorkIQAgent.Ask를 추가하고(API 권한 > 내 조직에서 사용하는 API, fdcc1f02-fc51-4226-8753-f668596af7f7 검색) 테넌트 관리자가 관리자 동의를 부여하게 하세요. API가 목록에 없으면 테넌트에 Work IQ가 아직 활성화되지 않은 것입니다.",
+        "credentials": "아래에 애플리케이션(클라이언트) ID와 클라이언트 비밀 값을 붙여넣은 뒤 연결을 추가하고 회사 또는 학교 계정으로 로그인하세요."
+      }
+    },
     "microsoft_learn": {
       "description": "공식 기술 문서와 코드 샘플을 검색합니다.",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "헤더는 이름과 텍스트 값으로 된 JSON 객체여야 합니다",
     "headers_note": "점이나 빈 값은 저장된 자격 증명을 유지하며, 해당 필드를 지우면 삭제됩니다. 서버 URL을 바꿀 때는 자격 증명을 다시 입력하거나 삭제하세요.",
     "metadata_url": "승인 메타데이터 URL",
+    "microsoft_tenant": "디렉터리(테넌트) ID",
+    "microsoft_tenant_hint": "회사 또는 학교 계정이 속한 테넌트입니다. 테넌트의 확인된 도메인도 됩니다. “common”이나 개인 계정은 안 됩니다.",
+    "microsoft_tenant_invalid": "디렉터리(테넌트) ID(GUID) 또는 테넌트의 확인된 도메인을 입력하세요.",
     "name": "서비스 ID",
     "name_invalid": "서비스 ID는 1~64자의 영문자, 숫자, 점, 밑줄, 하이픈만 사용할 수 있습니다",
     "save": "저장",
@@ -220,6 +234,9 @@
       "deadline": "2026-11-11부터 Workspace MCP는 “Use this client for an AI-powered agent”가 체크되지 않은 OAuth 클라이언트를 거부합니다. 2026-11-12부터는 기존 클라이언트를 바꿀 수 없으므로 새로 만드세요.",
       "deadline_past": "Workspace MCP는 “Use this client for an AI-powered agent”가 체크되지 않은 OAuth 클라이언트를 거부하며, 기존 클라이언트는 바꿀 수 없으므로 새로 만드세요."
     }
+  },
+  "microsoft": {
+    "redirect_hint": "Microsoft Entra 관리 센터에서 앱 등록 > 인증 > 플랫폼 추가 > 웹을 열고 사용할 콜백 URL을 리디렉션 URI에 추가하세요. 주소, 포트, 경로가 정확히 일치해야 합니다."
   },
   "held": {
     "discord": {
