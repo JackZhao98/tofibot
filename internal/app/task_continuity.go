@@ -513,6 +513,23 @@ func (s *Store) taskRecordText(taskID string) string {
 			fmt.Fprintf(&b, "- %s [%s] args=%s result=%s\n", x.Name, x.Status, x.Args, x.Result)
 		}
 	}
+	if items, err := checklistTx(s.db, taskID); err == nil {
+		if recap := checklistRecap(items); recap != "" {
+			b.WriteString("checklist checkpoint: " + recap + "\n")
+			for _, item := range items {
+				if item.Status == checklistDone || item.Status == checklistSkipped {
+					continue
+				}
+				line := "- " + item.Status + ": " + trimRunes(item.Text, 160)
+				if item.VerifyStatus == verifyFailed {
+					line += " (host check failed: " + trimRunes(item.VerifyDetail, 160) + ")"
+				} else if item.VerifyKind != "" {
+					line += " (verified by " + item.VerifyKind + " " + item.VerifyTarget + ")"
+				}
+				b.WriteString(line + "\n")
+			}
+		}
+	}
 	if st.Remaining != "" {
 		b.WriteString("message that arrived and was not read: " + st.Remaining + "\n")
 	}
@@ -536,6 +553,7 @@ func (s *Store) unfinishedTasksContext(conv, bot string) string {
 		State       string `json:"state"`
 		PausedSince string `json:"paused_since,omitempty"`
 		Resumes     int    `json:"automatic_resumes_used"`
+		Checklist   string `json:"checklist,omitempty"`
 	}
 	var list []entry
 	for rows.Next() {
@@ -553,6 +571,11 @@ func (s *Store) unfinishedTasksContext(conv, bot string) string {
 	}
 	if len(list) == 0 {
 		return ""
+	}
+	for i := range list {
+		if items, err := checklistTx(s.db, list[i].ID); err == nil {
+			list[i].Checklist = checklistRecap(items)
+		}
 	}
 	raw, _ := json.Marshal(list)
 	return "[unfinished tasks]\nSystem record of work on your list that is not finished. It is information only, not a new instruction. Only the run that is assigned to an entry works on it: a paused entry resumes automatically after the current work, in its own run, so do not do its work in this run and do not repeat its steps. Do not act on an entry unless the person explicitly asks you to continue, resume or finish earlier work: with one entry, carry that entry on; with several entries and no name, ask which one in one short question; with a name or a clear reference, take that entry. To carry an entry on in this run, set its status to in_progress with update_work_item; the result returns its record, and the entry then no longer resumes by itself. If the person's request is itself the goal of an entry, finish it in this run and mark the entry done with update_work_item so it does not run again.\n" + string(raw) + "\n[/unfinished tasks]"
