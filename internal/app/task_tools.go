@@ -23,7 +23,7 @@ const (
 
 	cancelWaitToolDescription = "End a wait you no longer need, for example when its event came another way or the work changed. A wait you end does not wake you."
 
-	taskUpdateToolDescription = "Change a task you gave or hold. Either side may edit it when new information needs it: change the request (the version goes up), add, remove, rewrite or reorder checklist items, change what a blocked task that has not started waits on, or absorb another task of the same tree into this one. Every edit needs a reason. The other side is told and the edit is recorded. Do not remove an item, or end it as skipped, to avoid hard work. The holder also reports its status and ends each checklist item as done, skipped or blocked with a reason. The giver also answers a question about the task, accepts it as done, or cancels it. Work on one item at a time. The holder also sets progress: one short line, at most 140 characters, that says what the holder does now. It replaces the earlier line, shows on the task card and in the live line, and posts no message."
+	taskUpdateToolDescription = "Change a task you gave or hold. Either side may edit it: change the request (the version goes up), add, remove, rewrite or reorder checklist items, change what a blocked task waits on, or absorb another task of the same tree. Every edit needs a reason; the other side is told and the edit is recorded. Do not remove an item, or end it as skipped, to avoid hard work. The holder reports its status and ends each item as done, skipped or blocked with a reason; the giver answers a question, accepts the task as done, or cancels it. Work on one item at a time and mark it active, so an interrupted run resumes where it stopped. For a long task, decompose it with add_steps and give checkable steps a verify kind (attachment_exists, message_exists, task_done, output_nonempty): the host checks it against your evidence when you end the step, and a failed check keeps the step open. The holder also sets progress: one short line, at most 140 characters, shown on the task card; it posts no message."
 
 	taskAskToolDescription = "Ask the member that gave you a task a question about it. The task becomes input_required, and the question wakes that member after your turn ends. End your turn after you ask; you wake when the answer arrives. When the person gave the task, ask the person with the question tool."
 
@@ -355,12 +355,17 @@ func (s *Server) cancelWaitTool(r Run) Tool {
 func (s *Server) taskUpdateTool(r Run) Tool {
 	return Tool{Name: "task_update", Description: taskUpdateToolDescription, Local: true,
 		Parameters: objectSchema(map[string]any{
-			"task_id":      stringProp("The id of the task."),
-			"status":       map[string]any{"type": "string", "enum": []string{"in_progress", "blocked", "done", "cancelled"}, "description": "The holder reports in_progress or blocked. The giver accepts the task as done or cancels it."},
-			"reason":       stringProp("The reason for an edit, or for a blocked status."),
-			"brief":        stringProp("The new request. The version goes up."),
-			"answer":       stringProp("The giver's answer to a question about the task."),
-			"add_items":    map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Checklist items to add."},
+			"task_id":   stringProp("The id of the task."),
+			"status":    map[string]any{"type": "string", "enum": []string{"in_progress", "blocked", "done", "cancelled"}, "description": "The holder reports in_progress or blocked. The giver accepts the task as done or cancels it."},
+			"reason":    stringProp("The reason for an edit, or for a blocked status."),
+			"brief":     stringProp("The new request. The version goes up."),
+			"answer":    stringProp("The giver's answer to a question about the task."),
+			"add_items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Checklist items to add."},
+			"add_steps": map[string]any{"type": "array", "description": "Checklist steps to add, each with an optional host-checkable criterion. Prefer this for a long task: decompose it, and declare how each step is verified.", "items": objectSchema(map[string]any{
+				"text":          map[string]any{"type": "string"},
+				"verify_kind":   map[string]any{"type": "string", "enum": []string{verifyAttachmentExists, verifyMessageExists, verifyTaskDone, verifyOutputNonempty}, "description": "What the host checks before the step may end as done."},
+				"verify_target": map[string]any{"type": "string", "description": "The attachment, message or task id the check reads. Not for output_nonempty."},
+			}, []string{"text"})},
 			"remove_items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Ids of checklist items to remove."},
 			"rewrite_items": map[string]any{"type": "array", "description": "Checklist items whose text changes.", "items": objectSchema(map[string]any{
 				"id":   map[string]any{"type": "string"},
@@ -372,9 +377,12 @@ func (s *Server) taskUpdateTool(r Run) Tool {
 			"remove_depends_on": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "Tasks that a blocked task, not yet started, no longer waits on. A task that waits on nothing starts."},
 			"progress":          stringProp("The holder's one-line status, at most 140 characters. An empty string clears it."),
 			"items": map[string]any{"type": "array", "description": "The holder sets the status and reason of checklist items.", "items": objectSchema(map[string]any{
-				"id":     map[string]any{"type": "string"},
-				"status": map[string]any{"type": "string", "enum": []string{checklistOpen, checklistDone, checklistSkipped, checklistBlocked}},
-				"reason": map[string]any{"type": "string"},
+				"id":            map[string]any{"type": "string"},
+				"status":        map[string]any{"type": "string", "enum": []string{checklistOpen, checklistActive, checklistDone, checklistSkipped, checklistBlocked}, "description": "active marks the step being worked on now; it stays open with a checkpoint."},
+				"reason":        map[string]any{"type": "string"},
+				"evidence":      map[string]any{"type": "string", "description": "The output or reference the step produced; required by an output_nonempty check."},
+				"verify_kind":   map[string]any{"type": "string", "enum": []string{verifyAttachmentExists, verifyMessageExists, verifyTaskDone, verifyOutputNonempty}, "description": "Declare the criterion when ending a step that has none. A declared criterion cannot be changed here."},
+				"verify_target": map[string]any{"type": "string"},
 			}, []string{"id", "status"})},
 		}, []string{"task_id"}),
 		Execute: func(ctx context.Context, raw json.RawMessage) (string, error) {
@@ -388,6 +396,7 @@ func (s *Server) taskUpdateTool(r Run) Tool {
 				Brief       *string            `json:"brief"`
 				Answer      string             `json:"answer"`
 				AddItems    []string           `json:"add_items"`
+				AddSteps    []ChecklistStep    `json:"add_steps"`
 				RemoveItems []string           `json:"remove_items"`
 				Rewrite     []ChecklistRewrite `json:"rewrite_items"`
 				Order       []string           `json:"order"`
@@ -400,12 +409,12 @@ func (s *Server) taskUpdateTool(r Run) Tool {
 			if json.Unmarshal(raw, &in) != nil || strings.TrimSpace(in.TaskID) == "" {
 				return "", errors.New("task_id is required")
 			}
-			item, err := s.store.updateTask(r.BotID, TaskUpdate{TaskID: strings.TrimSpace(in.TaskID), Status: in.Status, Brief: in.Brief, AddItems: in.AddItems, RemoveItems: in.RemoveItems, RewriteItems: in.Rewrite, Order: in.Order, Absorb: in.Absorb, Items: in.Items, Reason: in.Reason, Answer: strings.TrimSpace(in.Answer), AddDependsOn: in.AddDeps, RemoveDependsOn: in.RemoveDeps, Progress: in.Progress})
+			item, err := s.store.updateTask(r.BotID, TaskUpdate{TaskID: strings.TrimSpace(in.TaskID), Status: in.Status, Brief: in.Brief, AddItems: in.AddItems, AddSteps: in.AddSteps, RemoveItems: in.RemoveItems, RewriteItems: in.Rewrite, Order: in.Order, Absorb: in.Absorb, Items: in.Items, Reason: in.Reason, Answer: strings.TrimSpace(in.Answer), AddDependsOn: in.AddDeps, RemoveDependsOn: in.RemoveDeps, Progress: in.Progress})
 			if err != nil {
 				return "", err
 			}
 			s.flushInbox()
-			return receiptJSON(map[string]any{"task_id": item.ID, "status": item.Status, "version": item.SpecVersion, "checklist": item.Checklist})
+			return receiptJSON(map[string]any{"task_id": item.ID, "status": item.Status, "version": item.SpecVersion, "checklist": item.Checklist, "checklist_recap": checklistRecap(item.Checklist)})
 		}}
 }
 

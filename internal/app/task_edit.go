@@ -280,7 +280,7 @@ func mergeTasksTx(tx *sql.Tx, survivor *WorkItem, absorbedID, actor, reason stri
 		}
 		have[id] = true
 		ord++
-		if _, err = tx.Exec(`INSERT INTO task_checklist(task_id,item_id,ord,text,status,reason,created_at,updated_at,mark) VALUES(?,?,?,?,?,?,?,?,?)`, survivor.ID, id, ord, it.Text, it.Status, it.Reason, t, t, mark); err != nil {
+		if _, err = tx.Exec(`INSERT INTO task_checklist(task_id,item_id,ord,text,status,reason,created_at,updated_at,mark,started_at,evidence,verify_kind,verify_target,verify_status,verify_detail,verify_at) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?,?,?,?)`, survivor.ID, id, ord, it.Text, it.Status, it.Reason, t, t, mark, it.StartedAt, it.Evidence, it.VerifyKind, it.VerifyTarget, it.VerifyStatus, it.VerifyDetail, it.VerifyAt); err != nil {
 			return "", err
 		}
 	}

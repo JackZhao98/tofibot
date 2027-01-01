@@ -115,6 +115,14 @@ CREATE INDEX IF NOT EXISTS command_waits_bot ON command_waits(bot_id);`); err !=
 	if err := ensureColumn(db, "bot_inbox", "drained", `ALTER TABLE bot_inbox ADD COLUMN drained INTEGER NOT NULL DEFAULT 0`); err != nil {
 		return err
 	}
+	// Checklist steps carry a checkpoint (started_at), the evidence the
+	// holder produced and an optional host-checkable criterion with its
+	// last outcome (task_verify.go).
+	for _, column := range []string{"started_at", "evidence", "verify_kind", "verify_target", "verify_status", "verify_detail", "verify_at"} {
+		if err := ensureColumn(db, "task_checklist", column, `ALTER TABLE task_checklist ADD COLUMN `+column+` TEXT NOT NULL DEFAULT ''`); err != nil {
+			return err
+		}
+	}
 	if err := ensureTaskClaimTables(db); err != nil {
 		return err
 	}

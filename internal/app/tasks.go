@@ -39,6 +39,17 @@ type ChecklistItem struct {
 	Status    string `json:"status"`
 	Reason    string `json:"reason,omitempty"`
 	UpdatedAt string `json:"updated_at,omitempty"`
+	// StartedAt is the checkpoint of a step the holder marked active; an
+	// open step with one is the step work stopped in.
+	StartedAt string `json:"started_at,omitempty"`
+	// Evidence is what the holder produced for the step, and the verify
+	// fields are its declared host-checkable criterion and last outcome.
+	Evidence     string `json:"evidence,omitempty"`
+	VerifyKind   string `json:"verify_kind,omitempty"`
+	VerifyTarget string `json:"verify_target,omitempty"`
+	VerifyStatus string `json:"verify_status,omitempty"`
+	VerifyDetail string `json:"verify_detail,omitempty"`
+	VerifyAt     string `json:"verify_at,omitempty"`
 	// Mark is the progress mark of the item ("p:<task id>" for a plan item).
 	Mark string `json:"-"`
 	// A plan item stands for a task the lead gave: the task, who holds it, its
@@ -55,6 +66,13 @@ type ChecklistChange struct {
 	ID     string `json:"id"`
 	Status string `json:"status"`
 	Reason string `json:"reason"`
+	// Evidence is the output or reference the step produced. VerifyKind
+	// and VerifyTarget declare a host-checkable criterion; they may only
+	// be set before or in the first attempt to end the step, never swapped
+	// for an easier one afterwards (task_verify.go).
+	Evidence     string `json:"evidence,omitempty"`
+	VerifyKind   string `json:"verify_kind,omitempty"`
+	VerifyTarget string `json:"verify_target,omitempty"`
 }
 
 func isClosedWorkStatus(status string) bool {
@@ -63,7 +81,7 @@ func isClosedWorkStatus(status string) bool {
 
 func validChecklistStatus(status string) bool {
 	switch status {
-	case checklistOpen, checklistDone, checklistSkipped, checklistBlocked:
+	case checklistOpen, checklistActive, checklistDone, checklistSkipped, checklistBlocked:
 		return true
 	}
 	return false
@@ -75,14 +93,14 @@ func taskRefusal(code, message string) error {
 }
 
 func checklistTx(q queryer, taskID string) ([]ChecklistItem, error) {
-	rows, err := q.Query(`SELECT item_id,text,status,reason,updated_at,mark FROM task_checklist WHERE task_id=? ORDER BY ord,item_id`, taskID)
+	rows, err := q.Query(`SELECT item_id,text,status,reason,updated_at,mark,started_at,evidence,verify_kind,verify_target,verify_status,verify_detail,verify_at FROM task_checklist WHERE task_id=? ORDER BY ord,item_id`, taskID)
 	if err != nil {
 		return nil, err
 	}
 	var items []ChecklistItem
 	for rows.Next() {
 		var item ChecklistItem
-		if err := rows.Scan(&item.ID, &item.Text, &item.Status, &item.Reason, &item.UpdatedAt, &item.Mark); err != nil {
+		if err := rows.Scan(&item.ID, &item.Text, &item.Status, &item.Reason, &item.UpdatedAt, &item.Mark, &item.StartedAt, &item.Evidence, &item.VerifyKind, &item.VerifyTarget, &item.VerifyStatus, &item.VerifyDetail, &item.VerifyAt); err != nil {
 			rows.Close()
 			return nil, err
 		}
@@ -113,18 +131,32 @@ func addChecklistItemsTx(tx *sql.Tx, taskID string, texts []string) error {
 // removing and adding items cannot manufacture progress. Any item shows a hidden
 // task: a checklist makes it a long task.
 func addChecklistItemsAsTx(tx *sql.Tx, taskID string, texts []string, byHolder bool) error {
+	steps := make([]ChecklistStep, len(texts))
+	for i, text := range texts {
+		steps[i].Text = text
+	}
+	return addChecklistStepsAsTx(tx, taskID, steps, byHolder)
+}
+
+// addChecklistStepsAsTx appends steps, each with its optional declared
+// verification criterion (task_verify.go).
+func addChecklistStepsAsTx(tx *sql.Tx, taskID string, steps []ChecklistStep, byHolder bool) error {
 	var have, ord int
 	if err := tx.QueryRow(`SELECT COUNT(*),COALESCE(MAX(ord),0) FROM task_checklist WHERE task_id=?`, taskID).Scan(&have, &ord); err != nil {
 		return err
 	}
-	if have+len(texts) > maxChecklistItems {
+	if have+len(steps) > maxChecklistItems {
 		return taskRefusal("checklist_too_long", fmt.Sprintf("A checklist holds at most %d items.", maxChecklistItems))
 	}
 	t := now()
-	for _, text := range texts {
-		text = strings.TrimSpace(text)
+	for _, step := range steps {
+		text := strings.TrimSpace(step.Text)
 		if text == "" || utf8.RuneCountInString(text) > maxChecklistTextRunes {
 			return taskRefusal("checklist_item_invalid", fmt.Sprintf("Each item needs 1-%d characters.", maxChecklistTextRunes))
+		}
+		kind, target := strings.TrimSpace(step.VerifyKind), strings.TrimSpace(step.VerifyTarget)
+		if err := validateVerifySpec(kind, target); err != nil {
+			return err
 		}
 		ord++
 		id := newItemID()
@@ -132,12 +164,12 @@ func addChecklistItemsAsTx(tx *sql.Tx, taskID string, texts []string, byHolder b
 		if byHolder {
 			mark = holderMarkPrefix + id
 		}
-		if _, err := tx.Exec(`INSERT INTO task_checklist(task_id,item_id,ord,text,status,reason,created_at,updated_at,mark) VALUES(?,?,?,?,?,?,?,?,?)`,
-			taskID, id, ord, text, checklistOpen, "", t, t, mark); err != nil {
+		if _, err := tx.Exec(`INSERT INTO task_checklist(task_id,item_id,ord,text,status,reason,created_at,updated_at,mark,verify_kind,verify_target) VALUES(?,?,?,?,?,?,?,?,?,?,?)`,
+			taskID, id, ord, text, checklistOpen, "", t, t, mark, kind, target); err != nil {
 			return err
 		}
 	}
-	if len(texts) > 0 {
+	if len(steps) > 0 {
 		return promoteTaskVisibleTx(tx, taskID)
 	}
 	return nil
@@ -721,6 +753,7 @@ type TaskUpdate struct {
 	Status       string
 	Brief        *string
 	AddItems     []string
+	AddSteps     []ChecklistStep
 	RemoveItems  []string
 	RewriteItems []ChecklistRewrite
 	Order        []string
@@ -739,7 +772,7 @@ type TaskUpdate struct {
 }
 
 func (in TaskUpdate) structural() bool {
-	return len(in.AddItems) > 0 || len(in.RemoveItems) > 0 || len(in.RewriteItems) > 0 || len(in.Order) > 0 || in.Brief != nil ||
+	return len(in.AddItems) > 0 || len(in.AddSteps) > 0 || len(in.RemoveItems) > 0 || len(in.RewriteItems) > 0 || len(in.Order) > 0 || in.Brief != nil ||
 		len(in.AddDependsOn) > 0 || len(in.RemoveDependsOn) > 0 || strings.TrimSpace(in.Absorb) != ""
 }
 
@@ -798,6 +831,21 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 			return out, tx.Commit()
 		}
 	}
+	// A step that declares a criterion ends only when the host check
+	// passes. A failed check is recorded and committed, the step stays
+	// open, and no other change of this call is applied.
+	if len(in.Items) > 0 {
+		refusal, err := verifyChecklistChangesTx(tx, item.ID, in.Items, t)
+		if err != nil {
+			return WorkItem{}, err
+		}
+		if refusal != nil {
+			if err := tx.Commit(); err != nil {
+				return WorkItem{}, err
+			}
+			return WorkItem{}, refusal
+		}
+	}
 	editReason := strings.TrimSpace(in.Reason)
 	if in.structural() {
 		if editReason == "" {
@@ -815,6 +863,17 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 		}
 		kinds = append(kinds, "add_items")
 		summary = append(summary, fmt.Sprintf("Added items: %s.", trimRunes(strings.Join(in.AddItems, "; "), 600)))
+	}
+	if len(in.AddSteps) > 0 {
+		if err = addChecklistStepsAsTx(tx, item.ID, in.AddSteps, byHolder); err != nil {
+			return WorkItem{}, err
+		}
+		kinds = append(kinds, "add_items")
+		var texts []string
+		for _, step := range in.AddSteps {
+			texts = append(texts, strings.TrimSpace(step.Text))
+		}
+		summary = append(summary, fmt.Sprintf("Added items: %s.", trimRunes(strings.Join(texts, "; "), 600)))
 	}
 	if len(in.RemoveItems) > 0 {
 		var gone []string
@@ -851,10 +910,10 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 	}
 	for _, change := range in.Items {
 		if !validChecklistStatus(change.Status) {
-			return WorkItem{}, taskRefusal("checklist_status_invalid", "An item is open, done, skipped or blocked.")
+			return WorkItem{}, taskRefusal("checklist_status_invalid", "An item is open, active, done, skipped or blocked.")
 		}
 		reason := strings.TrimSpace(change.Reason)
-		if change.Status != checklistOpen && reason == "" {
+		if change.Status != checklistOpen && change.Status != checklistActive && reason == "" {
 			return WorkItem{}, taskRefusal("checklist_reason_required", "Every item that ends, as done, skipped or blocked, carries a reason.")
 		}
 		if utf8.RuneCountInString(reason) > maxChecklistReason {
@@ -864,7 +923,12 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 		if e := tx.QueryRow(`SELECT status,text,mark FROM task_checklist WHERE task_id=? AND item_id=?`, item.ID, change.ID).Scan(&before, &text, &mark); e != nil {
 			return WorkItem{}, taskRefusal("checklist_item_unknown", "No checklist item has that id: "+change.ID)
 		}
-		if _, e := tx.Exec(`UPDATE task_checklist SET status=?,reason=?,updated_at=? WHERE task_id=? AND item_id=?`, change.Status, reason, t, item.ID, change.ID); e != nil {
+		stored := change.Status
+		if stored == checklistActive {
+			stored = checklistOpen
+		}
+		if _, e := tx.Exec(`UPDATE task_checklist SET status=?,reason=?,updated_at=?,started_at=CASE WHEN ? IN ('active','done') THEN ? ELSE started_at END,evidence=CASE WHEN ?<>'' THEN ? ELSE evidence END WHERE task_id=? AND item_id=?`,
+			stored, reason, t, change.Status, t, strings.TrimSpace(change.Evidence), strings.TrimSpace(change.Evidence), item.ID, change.ID); e != nil {
 			return WorkItem{}, e
 		}
 		if before == checklistBlocked && change.Status == checklistSkipped {
@@ -875,7 +939,7 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 				editReason = reason
 			}
 		}
-		if change.Status != checklistOpen && !holderOwnedMark(mark) {
+		if change.Status != checklistOpen && change.Status != checklistActive && !holderOwnedMark(mark) {
 			// An item that ends for the first time is progress: the tree's
 			// idle-message count restarts. Reopening and ending it again is not,
 			// and an item the holder added is not (it could add items to restart the count).
@@ -975,6 +1039,9 @@ func (s *Store) updateTask(actor string, in TaskUpdate) (WorkItem, error) {
 		}
 		item.Status = in.Status
 	case "cancelled", "done":
+		if in.Status == "done" && failedVerifyCount(tx, item.ID) > 0 {
+			return WorkItem{}, taskRefusal("checklist_verify_failed", "A checklist step of this task failed its host check and is still open. The task is accepted as done only after the check passes or the step is edited with a reason.")
+		}
 		if !creator {
 			return WorkItem{}, taskRefusal("task_creator_only", "Only the member that gave the task may accept it as done or cancel it. As the holder, hand in your result by answering with send_message (outcome done, task_id set to this task), which submits it for the giver to accept; if you cannot finish, set the status to blocked with a reason.")
 		}
