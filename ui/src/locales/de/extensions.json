@@ -124,6 +124,17 @@
         "verify": "Prüfen Sie nach dem Hinzufügen Berechtigungsumfang und Tool-Verbindung."
       }
     },
+    "microsoft_365": {
+      "description": "Outlook-E-Mail und -Kalender, OneDrive- und SharePoint-Dateien, Teams und Planner über Microsofts offiziellen Work-IQ-Server.",
+      "note": "Nur für Geschäfts- oder Schulkonten. Persönliche Microsoft-Konten (Outlook.com, persönliches OneDrive) können Work IQ nicht nutzen; Microsofts offizieller Weg dafür ist die Graph-API, kein MCP-Server. Änderungen folgen der Richtlinie deines Mandanten, die sie blockiert, bis ein Administrator sie erlaubt, und Tofi fragt weiterhin nach, bevor ein Bot etwas ändert.",
+      "setup": {
+        "work_account": "Du brauchst ein Microsoft-365-Geschäfts- oder Schulkonto in einem Mandanten, für den Work IQ aktiviert ist und ein Administrator nutzungsbasierte Abrechnung (Copilot Credits) eingerichtet hat. Persönliche Microsoft-Konten können sich hier nicht verbinden.",
+        "tenant": "Trage unten deine Verzeichnis- (Mandanten-) ID ein. Sie steht auf der Übersichtsseite deiner App-Registrierung im Microsoft Entra Admin Center.",
+        "register_app": "Registriere im Microsoft Entra Admin Center eine App nur für diesen Mandanten (App-Registrierungen > Neue Registrierung), füge die unten gezeigte Callback-URL als Web-Umleitungs-URI hinzu und erstelle einen geheimen Clientschlüssel.",
+        "permission": "Füge der App die delegierte Work-IQ-Berechtigung WorkIQAgent.Ask hinzu (API-Berechtigungen > APIs, die meine Organisation verwendet, suche nach fdcc1f02-fc51-4226-8753-f668596af7f7) und lass einen Mandantenadministrator die Administratoreinwilligung erteilen. Steht die API nicht in der Liste, ist der Mandant noch nicht für Work IQ aktiviert.",
+        "credentials": "Füge unten die Anwendungs- (Client-) ID und den Wert des geheimen Clientschlüssels ein, füge dann die Verbindung hinzu und melde dich mit deinem Geschäfts- oder Schulkonto an."
+      }
+    },
     "microsoft_learn": {
       "description": "Offizielle technische Dokumentation und Codebeispiele durchsuchen.",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "Header müssen ein JSON-Objekt aus Namen und Textwerten sein",
     "headers_note": "Punkte oder ein leerer Wert behalten die gespeicherten Zugangsdaten; löschen Sie das Feld, um sie zu entfernen. Wenn Sie die Server-URL ändern, geben Sie die Zugangsdaten neu ein oder entfernen Sie sie.",
     "metadata_url": "Metadaten-URL der Autorisierung",
+    "microsoft_tenant": "Verzeichnis- (Mandanten-) ID",
+    "microsoft_tenant_hint": "Der Mandant deines Geschäfts- oder Schulkontos. Eine verifizierte Domain des Mandanten geht auch; „common“ und persönliche Konten gehen nicht.",
+    "microsoft_tenant_invalid": "Gib eine Verzeichnis- (Mandanten-) ID (eine GUID) oder eine verifizierte Domain deines Mandanten ein.",
     "name": "Dienst-ID",
     "name_invalid": "Die Dienst-ID muss aus 1–64 Buchstaben, Ziffern, Punkten, Unterstrichen oder Bindestrichen bestehen",
     "save": "Speichern",
@@ -220,6 +234,9 @@
       "deadline": "Ab 2026-11-11 lehnt Workspace MCP OAuth-Clients ohne „Use this client for an AI-powered agent“ ab. Ab 2026-11-12 lässt sich ein bestehender Client nicht mehr ändern: Erstelle einen neuen.",
       "deadline_past": "Workspace MCP lehnt OAuth-Clients ohne „Use this client for an AI-powered agent“ ab, und ein bestehender Client lässt sich nicht ändern: Erstelle einen neuen."
     }
+  },
+  "microsoft": {
+    "redirect_hint": "Öffne im Microsoft Entra Admin Center deine App-Registrierung > Authentifizierung > Plattform hinzufügen > Web und füge jede Callback-URL, die du nutzt, unter Umleitungs-URIs hinzu. Adresse, Port und Pfad müssen exakt übereinstimmen."
   },
   "held": {
     "discord": {

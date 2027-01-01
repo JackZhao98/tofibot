@@ -124,6 +124,17 @@
         "verify": "添加后确认授权范围和工具连接。"
       }
     },
+    "microsoft_365": {
+      "description": "通过微软官方 Work IQ 服务器访问 Outlook 邮件与日历、OneDrive 与 SharePoint 文件、Teams 和 Planner。",
+      "note": "仅支持工作或学校账号。个人 Microsoft 账号（Outlook.com、个人 OneDrive）无法使用 Work IQ；微软为个人账号提供的官方途径是 Graph API，它不是 MCP 服务器。写入受租户策略约束，管理员允许之前会被阻止；Bot 做任何更改前，Tofi 仍会先询问。",
+      "setup": {
+        "work_account": "你需要一个 Microsoft 365 工作或学校账号，且所在租户已启用 Work IQ 并由管理员设置了按量计费（Copilot Credits）。个人 Microsoft 账号无法在此连接。",
+        "tenant": "在下方填入目录（租户）ID。它位于 Microsoft Entra 管理中心里你的应用注册的“概述”页。",
+        "register_app": "在 Microsoft Entra 管理中心注册一个仅限本租户的应用（应用注册 > 新注册），把下方显示的回调 URL 添加为 Web 重定向 URI，并创建一个客户端密码。",
+        "permission": "在该应用上添加委托权限 WorkIQAgent.Ask（API 权限 > 我的组织使用的 API，搜索 fdcc1f02-fc51-4226-8753-f668596af7f7），并请租户管理员授予管理员同意。如果列表中没有该 API，说明租户尚未启用 Work IQ。",
+        "credentials": "在下方粘贴应用程序（客户端）ID 和客户端密码的值，然后添加连接并用工作或学校账号登录。"
+      }
+    },
     "microsoft_learn": {
       "description": "搜索官方技术文档与代码示例。",
       "setup": {
@@ -192,6 +203,9 @@
     "headers_invalid": "请求头需要是名称与文本值的 JSON 对象",
     "headers_note": "圆点或空值保留已有凭据；删除对应字段可移除。更换服务地址时，请重新输入或移除凭据。",
     "metadata_url": "授权元数据地址",
+    "microsoft_tenant": "目录（租户）ID",
+    "microsoft_tenant_hint": "你的工作或学校账号所在的租户。也可以填租户的已验证域名；不能填 “common”，个人账号也不行。",
+    "microsoft_tenant_invalid": "请输入目录（租户）ID（GUID）或租户的已验证域名。",
     "name": "服务标识",
     "name_invalid": "服务标识请使用 1–64 个英文字母、数字、点、下划线或短横线",
     "save": "保存",
@@ -220,6 +234,9 @@
       "deadline": "从 2026-11-11 起,Workspace MCP 拒绝没有勾选“Use this client for an AI-powered agent”的 OAuth 客户端;从 2026-11-12 起已有客户端不能再改,只能新建。",
       "deadline_past": "Workspace MCP 现在会拒绝没有勾选“Use this client for an AI-powered agent”的 OAuth 客户端,已有客户端也不能再改,只能新建。"
     }
+  },
+  "microsoft": {
+    "redirect_hint": "在 Microsoft Entra 管理中心打开你的应用注册 > 身份验证 > 添加平台 > Web，把你要用的每个回调 URL 添加到“重定向 URI”。地址、端口和路径必须完全一致。"
   },
   "held": {
     "discord": {

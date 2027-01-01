@@ -35,6 +35,8 @@ export type IntegrationPreset = {
   metadataURL?: string;
   /** The provider accepts only a 127.0.0.1 redirect URI (native and CLI clients). Stored on the connection as `oauth.redirect_policy`; Tofi never registers or uses another redirect for it (decision 0055). */
   oauthRedirect?: "loopback";
+  /** Sign-in happens in the person's own Microsoft Entra tenant: the form asks for the Directory (tenant) ID and derives the authorization metadata address from it (connections/microsoft.ts). The client is the person's own Entra app registration; there is no dynamic registration and no shared Tofi client. */
+  microsoftTenant?: true;
   /** Header used when auth is token based, e.g. Context7-API-Key. */
   tokenHeader?: string;
   /** Prefix used before a token value, e.g. `Bearer `. */
@@ -62,6 +64,35 @@ const googleSetup = () => [
  * represented as six presets rather than a fictional all-in-one endpoint.
  */
 export const integrationCatalog: IntegrationPreset[] = [
+  {
+    // Microsoft's official Work IQ MCP server: one consolidated endpoint for Outlook mail and calendar, OneDrive and
+    // SharePoint documents, Teams and Planner, generally available. It is a work-or-school service only: the tenant
+    // must be enabled for Work IQ, a tenant administrator consents to WorkIQAgent.Ask, and calls are billed to the
+    // tenant in Copilot Credits. Personal Microsoft accounts (Outlook.com, personal OneDrive) cannot use it; their
+    // official route is the Microsoft Graph API, which is not an MCP server. Writes follow tenant policy, which
+    // blocks changes until an administrator allows them.
+    id: "microsoft-365",
+    name: "Microsoft 365 (Work IQ)",
+    get description() { return i18n.t("extensions:catalog.microsoft_365.description"); },
+    category: "service",
+    upstream: "vendor",
+    url: "https://workiq.svc.cloud.microsoft/mcp",
+    docsURL: "https://learn.microsoft.com/en-us/microsoft-365/copilot/extensibility/work-iq/api-overview",
+    get setup() {
+      return [
+        i18n.t("extensions:catalog.microsoft_365.setup.work_account"),
+        i18n.t("extensions:catalog.microsoft_365.setup.tenant"),
+        i18n.t("extensions:catalog.microsoft_365.setup.register_app"),
+        i18n.t("extensions:catalog.microsoft_365.setup.permission"),
+        i18n.t("extensions:catalog.microsoft_365.setup.credentials"),
+      ];
+    },
+    auth: "oauth",
+    microsoftTenant: true,
+    scopes: ["api://workiq.svc.cloud.microsoft/WorkIQAgent.Ask", "offline_access"],
+    get note() { return i18n.t("extensions:catalog.microsoft_365.note"); },
+    status: "active",
+  },
   {id:"microsoft-learn", repo: "MicrosoftDocs/mcp", name:"Microsoft Learn", get description() { return i18n.t("extensions:catalog.microsoft_learn.description"); }, category:"service", url:"https://learn.microsoft.com/api/mcp", docsURL:"https://learn.microsoft.com/en-us/training/support/mcp", upstream:"vendor", get setup() { return [i18n.t("extensions:catalog.microsoft_learn.setup.no_account")]; }, auth:"none", status:"active"},
   {
     id: "google-gmail",

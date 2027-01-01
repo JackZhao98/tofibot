@@ -4,7 +4,7 @@ title: Connect a service
 summary: How a person connects a service, and how a Bot starts the sign-in.
 link: /settings/connections
 kind: guide
-see_also: connections/google, connections/pause, connections/disconnect, connections/tool-permissions, settings/connections
+see_also: connections/google, connections/microsoft, connections/pause, connections/disconnect, connections/tool-permissions, settings/connections
 ---
 # Connect a service
 

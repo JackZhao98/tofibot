@@ -57,6 +57,27 @@ async function run() {
   assert.equal(robinhood.dcr, true, "the client is registered dynamically, like Notion");
   assert.equal(robinhood.upstream, "vendor");
   assert.ok(!robinhood.metadataURL && !robinhood.scopes, "discovered from the server, nothing hard-coded");
+  // Microsoft 365: Microsoft's official Work IQ MCP server, signed in through the person's own Entra tenant.
+  // Work-or-school only; personal accounts have no tenant and no preset.
+  const microsoft = getIntegrationPreset("microsoft-365");
+  assert.equal(microsoft.url, "https://workiq.svc.cloud.microsoft/mcp");
+  assert.equal(microsoft.upstream, "vendor");
+  assert.equal(microsoft.auth, "oauth");
+  assert.equal(microsoft.microsoftTenant, true, "the form asks for the Directory (tenant) ID");
+  assert.ok(!microsoft.dcr, "Entra has no dynamic client registration; the person registers their own app");
+  assert.deepEqual(microsoft.scopes, ["api://workiq.svc.cloud.microsoft/WorkIQAgent.Ask", "offline_access"]);
+  assert.ok(microsoft.setup.length >= 4 && microsoft.note, "tenant, app registration, admin consent and billing are stated before saving");
+  const ms = await ui.load("/src/connections/microsoft.ts");
+  const tenantID = "11111111-2222-3333-4444-555555555555";
+  assert.equal(ms.microsoftMetadataURL(tenantID), `https://login.microsoftonline.com/${tenantID}/v2.0/.well-known/openid-configuration`);
+  assert.equal(ms.microsoftMetadataURL("contoso.com"), "https://login.microsoftonline.com/contoso.com/v2.0/.well-known/openid-configuration");
+  assert.equal(ms.microsoftTenantFromMetadataURL(ms.microsoftMetadataURL(tenantID)), tenantID, "editing a saved connection recovers its tenant");
+  for (const bad of ["", "common", "organizations", "consumers", "not a tenant", "evil.example.com/path", "../x", "11111111-2222-3333-4444"]) {
+    assert.equal(ms.isMicrosoftTenant(bad), false, `refused tenant: ${bad}`);
+    assert.equal(ms.microsoftMetadataURL(bad), "", `no metadata address for: ${bad}`);
+  }
+  assert.equal(ms.microsoftTenantFromMetadataURL("https://login.microsoftonline.com.evil.example/x/v2.0/.well-known/openid-configuration"), "");
+  assert.equal(ms.microsoftTenantFromMetadataURL("https://example.com/.well-known/openid-configuration"), "");
   const linearReadOnly = getIntegrationPreset("linear-readonly");
   assert.equal(linearReadOnly.url, "https://mcp.linear.app/mcp/readonly");
   assert.equal(linearReadOnly.upstream, "vendor");

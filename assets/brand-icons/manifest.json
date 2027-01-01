@@ -452,6 +452,16 @@
       "note": "Project-published icon (no Simple Icons entry exists)."
     },
     {
+      "id": "microsoft-365",
+      "title": "Microsoft 365",
+      "variants": {
+        "monochrome": null,
+        "color": "microsoft-learn.svg",
+        "soft": null
+      },
+      "note": "Microsoft four-square symbol as served by learn.microsoft.com (no Simple Icons entry exists); the same vendored asset identifies Microsoft Learn."
+    },
+    {
       "id": "microsoft-learn",
       "title": "Microsoft Learn",
       "variants": {

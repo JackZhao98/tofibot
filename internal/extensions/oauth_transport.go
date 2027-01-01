@@ -87,6 +87,12 @@ type OAuthHandler struct {
 	baseURL, expectedState string
 	metadata               *AuthServerMetadata
 	issParamSupported      bool
+	// entra records that the authorization server is Microsoft Entra ID, which
+	// rejects the RFC 8707 resource parameter next to v2.0 scopes
+	// (AADSTS9010010: the resource does not match the requested scopes). The
+	// scope itself names the resource (api://workiq.svc.cloud.microsoft/...),
+	// so the parameter is omitted for Entra and kept for everyone else.
+	entra bool
 }
 
 func NewOAuthHandler(cfg OAuthFlowConfig) *OAuthHandler { return &OAuthHandler{cfg: cfg} }
@@ -143,6 +149,7 @@ func (h *OAuthHandler) GetServerMetadata(ctx context.Context) (*AuthServerMetada
 	}
 	h.metadata = &md
 	h.issParamSupported = extra.IssParameterSupported
+	h.entra = isEntraEndpoint(md.AuthorizationEndpoint) || isEntraEndpoint(md.TokenEndpoint)
 	return &md, nil
 }
 
@@ -194,12 +201,38 @@ func (h *OAuthHandler) config(ctx context.Context) (*oauth2.Config, error) {
 	}
 	return &oauth2.Config{ClientID: h.cfg.ClientID, ClientSecret: h.cfg.ClientSecret, RedirectURL: h.cfg.RedirectURI, Scopes: h.cfg.Scopes, Endpoint: oauth2.Endpoint{AuthURL: md.AuthorizationEndpoint, TokenURL: md.TokenEndpoint, AuthStyle: style}}, nil
 }
+
+// isEntraEndpoint reports whether an OAuth endpoint is Microsoft Entra ID's
+// (the public cloud and the sovereign clouds), by exact host.
+func isEntraEndpoint(raw string) bool {
+	u, err := url.Parse(raw)
+	if err != nil || u.Scheme != "https" {
+		return false
+	}
+	switch strings.ToLower(u.Hostname()) {
+	case "login.microsoftonline.com", "login.microsoftonline.us", "login.partner.microsoftonline.cn", "login.microsoftonline.de", "sts.windows.net":
+		return true
+	}
+	return false
+}
+
+// resourceOption is the RFC 8707 resource binding for the MCP endpoint, or
+// nothing when the authorization server is Entra ID (see the entra field).
+// Callers must have resolved metadata through config first.
+func (h *OAuthHandler) resourceOption() []oauth2.AuthCodeOption {
+	if h.entra || h.baseURL == "" {
+		return nil
+	}
+	return []oauth2.AuthCodeOption{oauth2.SetAuthURLParam("resource", h.baseURL)}
+}
+
 func (h *OAuthHandler) GetAuthorizationURL(ctx context.Context, state, challenge string) (string, error) {
 	cfg, err := h.config(ctx)
 	if err != nil {
 		return "", err
 	}
-	return cfg.AuthCodeURL(state, oauth2.SetAuthURLParam("code_challenge", challenge), oauth2.SetAuthURLParam("code_challenge_method", "S256"), oauth2.SetAuthURLParam("resource", h.baseURL)), nil
+	opts := append([]oauth2.AuthCodeOption{oauth2.SetAuthURLParam("code_challenge", challenge), oauth2.SetAuthURLParam("code_challenge_method", "S256")}, h.resourceOption()...)
+	return cfg.AuthCodeURL(state, opts...), nil
 }
 func (h *OAuthHandler) ProcessAuthorizationResponse(ctx context.Context, code, state, verifier string) error {
 	if subtle.ConstantTimeCompare([]byte(state), []byte(h.expectedState)) != 1 {
@@ -209,7 +242,8 @@ func (h *OAuthHandler) ProcessAuthorizationResponse(ctx context.Context, code, s
 	if err != nil {
 		return err
 	}
-	token, err := cfg.Exchange(ctx, code, oauth2.VerifierOption(verifier), oauth2.SetAuthURLParam("resource", h.baseURL))
+	opts := append([]oauth2.AuthCodeOption{oauth2.VerifierOption(verifier)}, h.resourceOption()...)
+	token, err := cfg.Exchange(ctx, code, opts...)
 	if err != nil {
 		return err
 	}
@@ -232,7 +266,8 @@ func (h *OAuthHandler) RefreshToken(ctx context.Context, refresh string) (*Token
 		return nil, err
 	}
 	// Preserve RFC 8707 resource binding during the RFC 6749 refresh grant.
-	token, err := cfg.Exchange(ctx, "", oauth2.SetAuthURLParam("grant_type", "refresh_token"), oauth2.SetAuthURLParam("refresh_token", refresh), oauth2.SetAuthURLParam("resource", h.baseURL))
+	opts := append([]oauth2.AuthCodeOption{oauth2.SetAuthURLParam("grant_type", "refresh_token"), oauth2.SetAuthURLParam("refresh_token", refresh)}, h.resourceOption()...)
+	token, err := cfg.Exchange(ctx, "", opts...)
 	if err != nil {
 		return nil, err
 	}
