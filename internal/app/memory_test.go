@@ -174,3 +174,31 @@ func TestMemoryMutationAndEventRollbackTogether(t *testing.T) {
 		t.Fatalf("failed delete removed memory: %v", err)
 	}
 }
+
+// Injected memory lines carry the date last written and the provenance, so
+// the model can tell a fresh user-stated fact from an old inference. The
+// alias still resolves when copied back with its metadata.
+func TestMemoryContextTagsDateAndProvenance(t *testing.T) {
+	ms := []Memory{
+		{ID: "aaaaaaaa-0000-0000-0000-000000000000", Content: "likes green tea", CreatedAt: "2026-12-01T10:00:00.000000000Z", UpdatedAt: "2026-12-31T10:00:00.000000000Z"},
+		{ID: "bbbbbbbb-0000-0000-0000-000000000000", Content: "probably a night owl", CreatedAt: "2026-11-02T10:00:00.000000000Z", UpdatedAt: "2026-11-02T10:00:00.000000000Z"},
+		{ID: "cccccccc-0000-0000-0000-000000000000", Content: "legacy fact", CreatedAt: "2026-10-03T10:00:00.000000000Z", UpdatedAt: "2026-10-03T10:00:00.000000000Z"},
+	}
+	origins := map[string]string{
+		ms[0].ID: memoryOriginUserTurn,
+		ms[1].ID: memoryOriginInferred,
+	}
+	got := memoryContext(ms, origins)
+	for _, want := range []string{
+		"[m:aaaaaaaa · 2026-12-31 · user-stated] likes green tea",
+		"[m:bbbbbbbb · 2026-11-02 · inferred] probably a night owl",
+		"[m:cccccccc · 2026-10-03 · unrecorded] legacy fact",
+	} {
+		if !strings.Contains(got, want) {
+			t.Fatalf("memoryContext missing %q in %q", want, got)
+		}
+	}
+	if m, ok := resolveMemoryAlias(ms, "[m:aaaaaaaa · 2026-12-31 · user-stated]"); !ok || m.ID != ms[0].ID {
+		t.Fatalf("full tagged alias did not resolve: %+v %v", m, ok)
+	}
+}

@@ -144,9 +144,11 @@ func TestMemoryContextIsNewestFirstWithAliases(t *testing.T) {
 	run := contextSurfaceRun(t, s, conv, bot, "hello")
 	messages, _ := s.buildContextParts(conv, run, bot)
 	block := memoryBlock(messages)
-	newest, oldest := strings.Index(block, "[m:"+ids[2][:8]+"] newest"), strings.Index(block, "[m:"+ids[0][:8]+"] oldest")
-	if newest < 0 || oldest < 0 || newest > oldest {
-		t.Fatalf("memory block not newest-first with aliases: %q", block)
+	newest, oldest := strings.Index(block, "[m:"+ids[2][:8]+" · "), strings.Index(block, "[m:"+ids[0][:8]+" · ")
+	if newest < 0 || oldest < 0 || newest > oldest ||
+		!strings.Contains(block, "· unrecorded] newest synthetic fact") ||
+		!strings.Contains(block, "· unrecorded] oldest synthetic fact") {
+		t.Fatalf("memory block not newest-first with dated aliases: %q", block)
 	}
 	update, _ := toolNamed(s.longTermMemoryTools(conv, run), "update_memory")
 	raw, _ := json.Marshal(map[string]string{"id": "[m:" + ids[0][:8] + "]", "title": "Fact", "description": "Corrected", "content": "corrected synthetic fact"})
@@ -430,5 +432,19 @@ func TestMicroVMStatusDoesNotBlockRunStart(t *testing.T) {
 			t.Fatal("background refresh never populated the cache")
 		}
 		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+// The identity line presents the Bot by name and persona, without the
+// machine-facing "Bot" label or its UUID; ids stay in the tool layer.
+func TestIdentityLineIsNameNotBotUUID(t *testing.T) {
+	s, bot, conv := contextSurfaceServer(t)
+	run := contextSurfaceRun(t, s, conv, bot, "hello")
+	_, system := s.buildContextParts(conv, run, bot)
+	if !strings.Contains(system, "You are "+bot.Name+".") {
+		t.Fatalf("identity line missing name: %q", system)
+	}
+	if strings.Contains(system, "You are Bot") || strings.Contains(system, bot.ID) {
+		t.Fatalf("identity line still exposes Bot label or UUID: %q", system)
 	}
 }
