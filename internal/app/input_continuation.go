@@ -144,7 +144,7 @@ func (s *Store) refreshInputWaits(conv string) error {
 				}
 			}
 		}
-		if q.Type == questionApproval && q.Status == questionExpired {
+		if q.Type == questionApproval && q.Status == questionExpired && !degradableApproval(q) {
 			if e = enqueueApprovalExpiryTx(tx, q); e != nil {
 				return e
 			}
@@ -250,6 +250,9 @@ func (s *Server) inputResumeResult(q Question) string {
 	if isHandoverType(q.Type) {
 		return handoverResult(q)
 	}
+	if q.Status == questionExpired && degradableApproval(q) {
+		return approvalExpiredDegradeOutcome().JSON()
+	}
 	if q.Status == questionCancelled && q.AnsweredBy == questionSupersededBy {
 		return supersededResult
 	}
@@ -300,6 +303,10 @@ func (s *Server) inputResumeResult(q Question) string {
 // Only the backend approval binding may create control metadata. User answers
 // and returned JSON remain ordinary content even if they resemble an Outcome.
 func (s *Server) inputResumeOutcome(q Question) *tooloutcome.Outcome {
+	if q.Status == questionExpired && degradableApproval(q) {
+		o := approvalExpiredDegradeOutcome()
+		return &o
+	}
 	if q.Type != questionApproval || q.Status != questionAnswered {
 		return nil
 	}
@@ -308,14 +315,22 @@ func (s *Server) inputResumeOutcome(q Question) *tooloutcome.Outcome {
 		return &o
 	}
 	var bound bool
-	if s.store.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM mcp_call_approvals WHERE question_id=?)`, q.ID).Scan(&bound) != nil || !bound {
-		return nil
+	_ = s.store.db.QueryRow(`SELECT EXISTS(SELECT 1 FROM mcp_call_approvals WHERE question_id=?)`, q.ID).Scan(&bound)
+	if bound {
+		o := mcpApprovalRecordedOutcome()
+		if string(q.Answer) != "true" {
+			o = tooloutcome.New(tooloutcome.Denied, "approval_denied", "not_executed", "The human did not approve this external tool call. Do not execute or repeat it.", "explain_blocker")
+		}
+		return &o
 	}
-	o := mcpApprovalRecordedOutcome()
-	if string(q.Answer) != "true" {
-		o = tooloutcome.New(tooloutcome.Denied, "approval_denied", "not_executed", "The human did not approve this external tool call. Do not execute or repeat it.", "explain_blocker")
+	// A host action card (guarded browser/computer action): the approval
+	// covers exactly the bound payload, claimed once when the model repeats
+	// the identical action. A denial skips that action; the run continues.
+	if q.Approval != nil && q.Approval.DegradeOnExpiry && q.Approval.Payload != "" && q.Approval.Review == nil && !q.Approval.ReviewOnly {
+		o := hostActionApprovalOutcome(string(q.Answer) == "true")
+		return &o
 	}
-	return &o
+	return nil
 }
 
 // Shared native control record, never inferred from returned tool text.

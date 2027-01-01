@@ -125,6 +125,7 @@ func TestClickApprovalIsExactAndSingleUse(t *testing.T) {
 	if _, _, err := s.store.AnswerQuestion(q.ID, "user", true); err != nil {
 		t.Fatal(err)
 	}
+	denyHostCards(t, s, conv.ID)
 	click := func(label string) error {
 		_, err := s.guardAction(context.Background(), run, actionReview{Kind: "click", Effect: "send", Element: label})
 		return err

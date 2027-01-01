@@ -241,6 +241,7 @@ func computerDesktopServer(t *testing.T, decision string) (*Server, *captureComp
 		return &provider.ChatResponse{Content: `{"decision":"` + decision + `","reason":"stub"}`}, nil
 	}}
 	s.autoReviewProvider = stub
+	denyHostCards(t, s, run.ConversationID)
 	return s, vm, mac, run, stub
 }
 
@@ -317,7 +318,7 @@ func TestComputerDesktopRoutesToAPersonalComputer(t *testing.T) {
 		`{"computer_id":"` + mac.id + `","action":"key","key":"Return"}`,
 	} {
 		_, job, err = send(a, `{"ok":true}`)
-		if job != nil || toolCode(err) != "user_confirmation_required" {
+		if job != nil || toolCode(err) != "approval_denied" {
 			t.Fatalf("%s: job=%+v err=%v", a, job, err)
 		}
 	}
@@ -464,11 +465,12 @@ func TestComputerDesktopToolByComputerKind(t *testing.T) {
 	if err := <-done; err != nil {
 		t.Fatal(err)
 	}
+	denyHostCards(t, s, run.ConversationID)
 	// Input there is still gated when it declares nothing.
 	s.autoReviewProvider = &reviewStub{t: t, reply: func(context.Context, *provider.ChatRequest) (*provider.ChatResponse, error) {
 		return &provider.ChatResponse{Content: `{"decision":"confirm","reason":"stub"}`}, nil
 	}}
-	if _, err := runDesktop(tool, `{"action":"click","x":1,"y":1}`); toolCode(err) != "user_confirmation_required" {
+	if _, err := runDesktop(tool, `{"action":"click","x":1,"y":1}`); toolCode(err) != "approval_denied" {
 		t.Fatalf("Mac only, undeclared click: %v", err)
 	}
 	// With two Macs the first connected desktop in pairing order stays the default.

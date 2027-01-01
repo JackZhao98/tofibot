@@ -57,7 +57,8 @@ func TestActionReviewSupersededBeforeDispatch(t *testing.T) {
 		}
 	}
 	read()
-	if _, err := s.guardAction(t.Context(), r, action); toolCode(err) != "user_confirmation_required" {
+	denyHostCards(t, s, c.ID)
+	if _, err := s.guardAction(t.Context(), r, action); toolCode(err) != "approval_denied" {
 		t.Fatalf("review missed pause: %v", err)
 	}
 	sendWhileWorking(t, s, c, r, "Send the approved draft now.", "resume")
@@ -232,7 +233,8 @@ func TestActionReviewKeepsCompletePayload(t *testing.T) {
 		return nil, nil
 	}}
 	s.autoReviewProvider = reviewer
-	if _, err := s.guardAction(t.Context(), run, actionReview{Kind: "type", Effect: "send", Text: strings.Repeat("x", 4097)}); toolCode(err) != "user_confirmation_required" || reviewer.calls.Load() != 0 {
+	denyHostCards(t, s, conv.ID)
+	if _, err := s.guardAction(t.Context(), run, actionReview{Kind: "type", Effect: "send", Text: strings.Repeat("x", 4097)}); toolCode(err) != "approval_denied" || reviewer.calls.Load() != 0 {
 		t.Fatalf("over-limit payload: err=%v reviewer calls=%d", err, reviewer.calls.Load())
 	}
 }

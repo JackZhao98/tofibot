@@ -239,16 +239,17 @@ func TestMacFolderReviewByEffect(t *testing.T) {
 	if err != nil || job == nil || !strings.Contains(string(job.Args), `"effect":"none"`) || stub.calls.Load() != 0 {
 		t.Fatalf("none: err=%v job=%+v reviews=%d", err, job, stub.calls.Load())
 	}
+	denyHostCards(t, s, run.ConversationID)
 	long := "npm test -- " + strings.Repeat("--flag ", 80)
 	_, err = shell.Execute(context.Background(), json.RawMessage(`{"computer_id":"`+m.id+`","command":"`+long+`","effect":"change"}`))
-	if toolCode(err) != "user_confirmation_required" || stub.calls.Load() != 1 {
+	if toolCode(err) != "approval_denied" || stub.calls.Load() != 1 {
 		t.Fatalf("change: %v reviews=%d", err, stub.calls.Load())
 	}
 	if !strings.Contains(seen, strings.TrimSpace(long[len(long)-30:])) {
 		t.Fatalf("the reviewer did not see the whole command: %s", seen)
 	}
-	if !strings.Contains(err.Error(), "sha256:") {
-		t.Fatalf("a long command's label carries its digest: %v", err)
+	if target := latestCardTarget(t, s, run.ConversationID); !strings.Contains(target, "sha256:") {
+		t.Fatalf("a long command's card label carries its digest: %q", target)
 	}
 	_, err, _ = callAndServe(t, m, files, `{"computer_id":"`+m.id+`","action":"files.write","path":"/Users/a/proj/a.txt","content":"x"}`, func(*ComputerJob) (string, string) { return `{"path":"/Users/a/proj/a.txt"}`, "" })
 	if err != nil || stub.calls.Load() != 1 {
@@ -259,7 +260,7 @@ func TestMacFolderReviewByEffect(t *testing.T) {
 		t.Fatal(err)
 	}
 	_, err = files.Execute(context.Background(), json.RawMessage(`{"computer_id":"`+m.id+`","action":"files.edit","path":"/Users/a/proj/a.txt","old_string":"x","new_string":"y"}`))
-	if toolCode(err) != "user_confirmation_required" || stub.calls.Load() != 2 || !strings.Contains(err.Error(), "/Users/a/proj/a.txt · sha256:") {
+	if toolCode(err) != "approval_denied" || stub.calls.Load() != 2 || !strings.Contains(latestCardTarget(t, s, run.ConversationID), "/Users/a/proj/a.txt · sha256:") {
 		t.Fatalf("changes mode edit: %v reviews=%d", err, stub.calls.Load())
 	}
 }

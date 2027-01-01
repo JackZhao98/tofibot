@@ -193,7 +193,7 @@ func (s *Store) claimRun(ctx context.Context, runID string) (runClaim, bool, err
 		if qe != nil {
 			return claim, false, qe
 		}
-		if q.RunID != runID || (q.Type == questionApproval && q.Status == questionExpired) || (q.Status != questionAnswered && q.Status != questionCancelled && q.Status != questionExpired) {
+		if q.RunID != runID || (q.Type == questionApproval && q.Status == questionExpired && !degradableApproval(q)) || (q.Status != questionAnswered && q.Status != questionCancelled && q.Status != questionExpired) {
 			return claim, false, errors.New("input continuation is not ready")
 		}
 		if _, err = tx.ExecContext(ctx, `UPDATE run_input_waits SET state='claimed' WHERE run_id=? AND state='waiting'`, runID); err != nil {

@@ -82,6 +82,13 @@ type ApprovalDetails struct {
 	// available (write-tier call in a conversation a person can see). The
 	// model-visible request_approval tool cannot set it.
 	Standing *MCPStandingOffer `json:"standing,omitempty"`
+	// DegradeOnExpiry is set only by a host gate (MCP call, guarded action,
+	// local CLI): if the card times out unanswered, that one action is
+	// skipped and the run continues with the rest of the work instead of
+	// concluding as approval_expired. The model-visible request_approval
+	// tool cannot set it; normalizeQuestionInput rejects it and host gates
+	// set it after normalizing.
+	DegradeOnExpiry bool `json:"degrade_on_expiry,omitempty"`
 	// Facts are server-built, model-independent facts about an extension
 	// change, shown above the model's wording. request_approval cannot set them.
 	Facts *ApprovalFacts `json:"facts,omitempty"`
@@ -291,7 +298,7 @@ func normalizeQuestionInput(x askQuestionInput) (askQuestionInput, error) {
 		if x.Approval == nil {
 			return x, errors.New("approval details are required")
 		}
-		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Standing != nil || x.Approval.Facts != nil {
+		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Standing != nil || x.Approval.Facts != nil || x.Approval.DegradeOnExpiry {
 			return x, errors.New("AutoReview metadata is reserved for the internal MCP gate")
 		}
 		for _, field := range []*string{&x.Approval.Action, &x.Approval.Target, &x.Approval.Impact} {
@@ -529,6 +536,9 @@ func (q Question) Card() QuestionCard {
 		}
 		if q.Status == questionExpired {
 			status, code, message, next = tooloutcome.Expired, "approval_window_expired", "The approval window expired. This workflow is concluding; the expired proposal is not permission to execute or retry.", "finish_summary"
+			if q.Approval != nil && q.Approval.DegradeOnExpiry {
+				message, next = "The approval window expired, so this one action was skipped. The rest of the work continues; the expired proposal is not permission to execute or retry it.", "explain_blocker"
+			}
 		}
 		o := tooloutcome.New(status, code, "not_executed", message, next)
 		card.Outcome = &o
