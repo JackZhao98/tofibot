@@ -8,8 +8,10 @@ import (
 	"testing"
 )
 
-// The agentic-client requirement is guidance in every UI language: the setup
-// step and the hint must exist and name the console checkbox.
+// The agentic-client requirement and the Personal mode quick setup are
+// guidance in every UI language: the setup steps and hints must exist, name
+// the console checkbox, and no longer send people to Developer Preview
+// enrolment (the Workspace MCP servers are generally available).
 func TestGoogleAgenticGuidanceExistsInEveryLocale(t *testing.T) {
 	for _, locale := range []string{"en", "zh-CN", "zh-TW", "ja", "ko", "de", "fr"} {
 		raw, err := os.ReadFile(filepath.Join("..", "..", "ui", "src", "locales", locale, "extensions.json"))
@@ -26,12 +28,12 @@ func TestGoogleAgenticGuidanceExistsInEveryLocale(t *testing.T) {
 			t.Fatal(err)
 		}
 		for name, text := range map[string]string{"catalog.google_setup.agentic_client": doc.Catalog.GoogleSetup["agentic_client"], "google.agentic_hint": str(doc.Google["agentic_hint"])} {
-			if !strings.Contains(text, "AI-powered agent") || !strings.Contains(text, "2026-11-12") {
+			if !strings.Contains(text, "AI-powered agent") {
 				t.Errorf("%s %s: %q", locale, name, text)
 			}
 		}
-		for name, text := range map[string]string{"catalog.google_setup.preview_access": doc.Catalog.GoogleSetup["preview_access"], "google.preview_hint": str(doc.Google["preview_hint"])} {
-			if !strings.Contains(text, "Developer Preview Program") {
+		for name, text := range map[string]string{"catalog.google_setup.personal_mode": doc.Catalog.GoogleSetup["personal_mode"], "google.personal_hint": str(doc.Google["personal_hint"])} {
+			if !strings.Contains(text, "Personal mode") || strings.Contains(text, "Developer Preview Program") {
 				t.Errorf("%s %s: %q", locale, name, text)
 			}
 		}

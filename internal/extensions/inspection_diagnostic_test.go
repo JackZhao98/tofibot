@@ -67,7 +67,7 @@ func TestOpenMCPClientRecordsRejectingHTTPStatus(t *testing.T) {
 	}
 }
 
-func TestToolCallRejectedWithAuthStatusNamesPreviewThenAgentic(t *testing.T) {
+func TestToolCallRejectedWithAuthStatusNamesAgenticThenPersonalMode(t *testing.T) {
 	server := mcp.NewServer(&mcp.Implementation{Name: "g", Version: "1"}, &mcp.ServerOptions{SupportedProtocolVersions: []string{requiredMCPProtocolVersion}})
 	server.AddTool(fixtureTool("list"), fixtureNoop)
 	inner := fixtureHTTPHandler(server)
@@ -101,8 +101,8 @@ func TestToolCallRejectedWithAuthStatusNamesPreviewThenAgentic(t *testing.T) {
 				t.Fatalf("err=%v", err)
 			}
 			msg := err.Error()
-			named := strings.Contains(msg, "Developer Preview Program") && strings.Contains(msg, "AI-powered agent")
-			if named != google || (google && strings.Index(msg, "Developer Preview Program") > strings.Index(msg, "AI-powered agent")) {
+			named := strings.Contains(msg, "AI-powered agent") && strings.Contains(msg, "Personal mode") && !strings.Contains(msg, "Developer Preview")
+			if named != google || (google && strings.Index(msg, "AI-powered agent") > strings.Index(msg, "Personal mode")) {
 				t.Fatalf("readOnly=%v google=%v: %v", readOnly, google, err)
 			}
 		}
@@ -114,9 +114,9 @@ func TestMCPInspectionDiagnosticNamesAgenticClientForGoogleHosts(t *testing.T) {
 		// The wrapped error carries no status text: classification is by host
 		// plus the structured HTTP status only.
 		err := &mcpHTTPStatusError{Status: status, Err: errors.New("connect MCP: rejected PRIVATE")}
-		for _, host := range []string{"gmailmcp", "drivemcp", "docsmcp", "sheetsmcp", "slidesmcp", "calendarmcp"} {
-			got := mcpInspectionDiagnostic("google", "https://"+host+".googleapis.com/mcp/v1", err)
-			if got.Code != "permission_denied" || !strings.Contains(got.Message, "AI-powered agent") || !strings.Contains(got.Message, "Developer Preview Program") || strings.Contains(got.Message, "PRIVATE") {
+		for _, host := range []string{"gmailmcp", "drivemcp", "docsmcp", "sheetsmcp", "slidesmcp", "calendarmcp", "chatmcp", "tasksmcp"} {
+			got := mcpInspectionDiagnostic("google", "https://"+host+".googleapis.com/mcp/v1self", err)
+			if got.Code != "permission_denied" || !strings.Contains(got.Message, "AI-powered agent") || !strings.Contains(got.Message, "Personal mode") || strings.Contains(got.Message, "Developer Preview") || strings.Contains(got.Message, "PRIVATE") {
 				t.Fatalf("%s %d: %+v", host, status, got)
 			}
 		}

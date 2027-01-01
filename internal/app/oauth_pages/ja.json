@@ -19,8 +19,8 @@
  "return_link": "Tofi に戻る",
  "setup_enable_heading": "サービスを有効化",
  "setup_enable_body": "OAuth クライアントと同じ Google Cloud プロジェクトで下のサービスを有効にし、Tofi に戻ってツールを更新してください。",
- "setup_preview": "Cloud プロジェクトが Google Workspace Developer Preview Program（developers.google.com/workspace/preview）に参加している必要があります。参加していないと、認可に成功してもツール呼び出しは毎回拒否されます。",
- "setup_agent_client": "OAuth クライアントで「Use this client for an AI-powered agent」にチェックを入れてください。2026-11-11 以降、Workspace MCP は未設定のクライアントを拒否し、2026-11-12 以降はこの設定が固定されるため、新しいクライアントの作成が必要です。",
+ "setup_personal": "個人の Google アカウントでは、Google Cloud コンソールの Personal mode onboarding で、プロジェクト作成、API と MCP サービスの有効化、OAuth クライアント作成を 1 ページで行えます。アプリ審査も Developer Preview への参加も不要です。",
+ "setup_agent_client": "OAuth クライアントで「Use this client for an AI-powered agent」にチェックを入れてください。Workspace MCP は未設定のクライアントを拒否し、この設定は既存のクライアントでは変更できないため、新しいクライアントを作成してください。",
  "nav_label": "Google の設定",
  "enable_named": "{label} を有効化",
  "enable_api": "プロダクト API を有効化",
@@ -39,10 +39,7 @@
  "msg_auth_rejected": "認可は保存されましたが、サービスはまだこのサインインを受け付けていません。Tofi に戻って認可し直してください。",
  "msg_saved_unusable": "認可は保存されましたが、ツールはまだ使えません。",
  "msg_saved_unreadable": "認可は保存されましたが、現在ツールを読み取れません。",
- "msg_gog_failed": "Google の認可を完了できませんでした。Tofi に戻ってもう一度お試しください。",
- "msg_gog_saved": "認可は保存されましたが、現在 Gmail を読み取れません。Tofi で確認してください。",
- "msg_gog_ok": "接続しました。Gmail を読み取れます。",
  "diag_api_disabled": "Google から API が有効化されていないと返されました。OAuth クライアントと同じプロジェクトでプロダクト API と MCP サービスを有効にし、ツールを更新してください。",
  "diag_access_denied": "Google がアクセスを拒否しました。アプリがテストモードの場合は、現在のアカウントがテストユーザーに含まれているか確認してください。アカウントや組織の制限の可能性もあります。",
- "diag_permission_denied": "Google がツールの読み取りを拒否しました。まず Cloud プロジェクトが Google Workspace Developer Preview Program に参加していることを確認し、次に OAuth クライアントで「Use this client for an AI-powered agent」にチェックが入っていることを確認してください（2026-11-11 以降 Workspace MCP は未設定のクライアントを拒否し、11-12 以降は設定が固定されるため新しいクライアントが必要です）。最後に API / MCP の有効化状態とアカウントの権限を確認してください。401 / 403 だけでは、どれが原因か判別できません。"
+ "diag_permission_denied": "Google がツールの読み取りを拒否しました。OAuth クライアントで「Use this client for an AI-powered agent」にチェックが入っていること（Workspace MCP は未設定のクライアントを拒否し、この設定は既存のクライアントでは変更できないため新しいクライアントが必要です）、クライアントのプロジェクトで API と MCP が有効になっていること、アカウントの権限を確認してください。401 / 403 だけでは原因を特定できません。"
 }

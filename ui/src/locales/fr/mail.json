@@ -20,6 +20,7 @@
     "edit": "Modifier",
     "demo_badge": "Démo · aucun envoi",
     "demo_hint": "Démo de l’interface uniquement ; Gmail n’est pas contacté",
+    "gmail_hint": "Approuvez ici, puis demandez au Bot de créer le brouillon dans Gmail ; vous le relisez et l'envoyez là-bas.",
     "add_recipient": "Ajouter un destinataire",
     "add_cc": "Ajouter en Cc",
     "add_bcc": "Ajouter en Cci",
@@ -27,7 +28,6 @@
     "hold": "Pas encore",
     "sending": "Envoi…",
     "demo_send": "Envoi de démo",
-    "send": "Envoyer l’e-mail",
     "sending_now": "Envoi…",
     "motion_lab_note": "Données de démo Motion Lab ; Gmail n’est pas contacté.",
     "restore_to_act": "Restaurez la conversation pour agir sur ce brouillon."

@@ -119,9 +119,6 @@ type Config struct {
 	// ExpandToolQuery is an optional, bounded AI fallback for lexical misses.
 	// Search remains usable when it is nil or returns an error.
 	ExpandToolQuery func(context.Context, string) ([]string, error)
-	// ServerUsable may hide a configured server from a run while its setup is
-	// incomplete (for example, no connected account). Nil offers every server.
-	ServerUsable func(context.Context, string) bool
 	// SkillAccess reports which of the named skills are enabled for the Bot:
 	// one global library, one enabled set per Bot, built-in skills on unless
 	// the Bot's set turns them off. Nil permits every skill; a returned error
@@ -422,13 +419,6 @@ func (m *Manager) prepareMode(ctx context.Context, botID string, scoped, discove
 	// below sees the unfiltered slice.
 	skills, skillDiags = m.filterSkillsForBot(ctx, botID, skills, skillDiags)
 	skills, needsComputer := m.withoutComputerSkills(skills)
-	if m.cfg.ServerUsable != nil {
-		for name := range servers {
-			if !m.cfg.ServerUsable(ctx, name) {
-				delete(servers, name)
-			}
-		}
-	}
 	servers, accessDiags := m.filterServersForBot(ctx, botID, servers)
 	p.Diagnostics = append(p.Diagnostics, accessDiags...)
 	if err != nil {

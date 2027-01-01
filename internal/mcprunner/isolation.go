@@ -334,11 +334,7 @@ func validateSpecWithin(spec Spec, stateDir string) error {
 	if !within(plugin, spec.WorkDir) {
 		return fmt.Errorf("plugin %q work directory is outside the account state", spec.ID)
 	}
-	if spec.Kind == "builtin_gog" {
-		if spec.Command != gogBinary {
-			return fmt.Errorf("plugin %q command is not the bundled gogcli", spec.ID)
-		}
-	} else if !within(plugin, spec.Command) {
+	if !within(plugin, spec.Command) {
 		return fmt.Errorf("plugin %q command is outside the account state", spec.ID)
 	}
 	for key, path := range spec.SecretEnv {

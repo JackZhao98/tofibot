@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Disclosure } from "../InteractionPrimitives";
 import { TofiIcon } from "../icons";
 import { Banner } from "../settings/components";
-import { googleAPIEnableURL, googleAudienceURL, type IntegrationPreset } from "../integrationCatalog";
+import { googleAPIEnableURL, googleAudienceURL, googlePersonalModeURL, type IntegrationPreset } from "../integrationCatalog";
 import type { OAuthOptions, OAuthRoute } from "../mcpOAuthRoute";
 import { mcpTokenHeaders } from "../mcpTokenHeaders";
 import { useTranslation } from "../i18n";
@@ -21,9 +21,10 @@ export function GoogleSetupLinks({ preset, docs = false }: { preset: Integration
   if (!preset.googleAPIs) return null;
   return <section className="mcp-google-setup" aria-label={t("google.links_label", { name: preset.name })}>
     <p>{t("google.project_hint")}</p>
-    <p>{t("google.preview_hint")}</p>
+    <p>{t("google.personal_hint")}</p>
     <p>{t("google.agentic_hint")}</p>
     <nav aria-label={t("google.nav_label", { name: preset.name })}>
+      <a href={googlePersonalModeURL} target="_blank" rel="noopener noreferrer">{t("google.personal_mode")}</a>
       <a href={googleAPIEnableURL(preset.googleAPIs.api)} target="_blank" rel="noopener noreferrer">{t("google.enable_api")}</a>
       <a href={googleAPIEnableURL(preset.googleAPIs.mcp)} target="_blank" rel="noopener noreferrer">{t("google.enable_mcp")}</a>
       <a href={googleAudienceURL} target="_blank" rel="noopener noreferrer">{t("google.test_users")}</a>

@@ -21,16 +21,14 @@
     "retired_origin": "Ancien projet du fournisseur",
     "search": "Rechercher un service",
     "services": "Services",
-    "local_details": "S’exécute sur ce serveur · OAuth",
     "custom_section": "Personnalisé",
     "custom_url": "Connecteur personnalisé",
     "custom_url_hint": "Connectez n’importe quel serveur MCP distant par URL.",
     "custom_package": "Paquet local",
     "custom_package_hint": "Installez sur ce serveur un serveur MCP npm ou PyPI à version figée.",
     "preview_title": "Aperçu Workspace (entreprise)",
-    "preview_toggle": "Afficher les serveurs Google Workspace",
     "community_note": "Les connecteurs communautaires sont maintenus par des tiers ; leurs actions d’écriture demandent toujours confirmation.",
-    "google_workspace_details": "Serveurs Google Workspace · OAuth · Developer Preview"
+    "google_workspace_details": "Serveurs Google Workspace · OAuth · Officiel"
   },
   "callback": {
     "copied": "Copié",
@@ -70,32 +68,40 @@
       "description": "Consultez vos événements et disponibilités.",
       "note": "Ce préréglage se limite à la lecture des événements et des disponibilités. Activez calendar-json.googleapis.com et calendarmcp.googleapis.com."
     },
+    "google_chat": {
+      "description": "Lire les conversations et envoyer des messages.",
+      "note": "Le serveur MCP Chat officiel de Google. Activez chat.googleapis.com et chatmcp.googleapis.com. L'envoi exige aussi une application Chat configurée dans le projet (Google Chat API → Configuration)."
+    },
     "google_docs": {
       "description": "Lisez et modifiez vos documents.",
-      "note": "Google Docs MCP est en Developer Preview. Activez docs.googleapis.com et docsmcp.googleapis.com."
+      "note": "Le serveur MCP Docs officiel de Google. Activez docs.googleapis.com et docsmcp.googleapis.com."
     },
     "google_drive": {
       "description": "Trouvez et organisez vos fichiers dans le cloud.",
-      "note": "Google Drive MCP est en Developer Preview. Activez drive.googleapis.com et drivemcp.googleapis.com."
+      "note": "Le serveur MCP Drive officiel de Google. Activez drive.googleapis.com et drivemcp.googleapis.com."
     },
     "google_gmail": {
       "description": "Trouvez et lisez vos e-mails, rédigez des brouillons.",
-      "note": "Google Workspace Developer Preview. Activez gmail.googleapis.com et gmailmcp.googleapis.com. Certains outils peuvent exiger gmail.modify ou mail.google.com."
+      "note": "Le serveur MCP Gmail officiel de Google. Activez gmail.googleapis.com et gmailmcp.googleapis.com. Certains outils peuvent exiger gmail.modify ou mail.google.com."
     },
     "google_setup": {
-      "client_credentials": "Saisissez l’ID client et le secret ci-dessous, puis terminez l’autorisation Google après l’ajout.",
-      "consent_screen": "Configurez l’écran de consentement OAuth et les utilisateurs test, puis créez un client Application Web et enregistrez l’URL de redirection.",
-      "agentic_client": "À la création du client, cochez « Use this client for an AI-powered agent ». Dès le 2026-11-11, Workspace MCP refuse les autres clients ; dès le 2026-11-12, ce réglage n’est plus modifiable sur un client existant : créez-en un nouveau.",
-      "enable_apis": "Dans votre projet Google Cloud, activez l’API du produit et son service MCP.",
-      "preview_access": "Inscrivez le projet Cloud au Google Workspace Developer Preview Program (developers.google.com/workspace/preview) ; sans cela, chaque appel d’outil est refusé alors que la connexion fonctionne."
+      "client_credentials": "Ajoutez l'URL de redirection ci-dessous sous Authorized redirect URIs, puis saisissez le Client ID et le Secret et terminez l'autorisation Google après l'ajout.",
+      "consent_screen": "Manuelle uniquement : configurez l'écran de consentement OAuth et les utilisateurs de test, puis créez un client Web application et enregistrez l'URL de redirection ci-dessous.",
+      "agentic_client": "Cochez « Use this client for an AI-powered agent » sur le client. Workspace MCP rejette les clients non marqués, et ce réglage ne peut pas être modifié sur un client existant : créez-en un nouveau.",
+      "enable_apis": "Configuration manuelle : dans votre projet Google Cloud, activez l'API du produit et son service MCP.",
+      "personal_mode": "Compte personnel : ouvrez le Personal mode onboarding dans la console Google Cloud. Une page crée ou choisit votre projet, active les API Workspace et les services MCP, et crée un client OAuth Web application. Ni vérification d'application ni écran de consentement."
     },
     "google_sheets": {
       "description": "Lisez les données, modifiez feuilles et formules.",
-      "note": "Google Sheets MCP est en Developer Preview. Activez sheets.googleapis.com et sheetsmcp.googleapis.com."
+      "note": "Le serveur MCP Sheets officiel de Google. Activez sheets.googleapis.com et sheetsmcp.googleapis.com."
     },
     "google_slides": {
       "description": "Lisez et créez des présentations.",
-      "note": "Google Slides MCP est en Developer Preview. Activez slides.googleapis.com et slidesmcp.googleapis.com."
+      "note": "Le serveur MCP Slides officiel de Google. Activez slides.googleapis.com et slidesmcp.googleapis.com."
+    },
+    "google_tasks": {
+      "description": "Voir et gérer vos listes de tâches.",
+      "note": "Le serveur MCP Tasks officiel de Google. Activez tasksmcp.googleapis.com ; aucune API produit séparée n'est requise."
     },
     "home_assistant": {
       "description": "Lumières, climat, capteurs et scènes de votre maison.",
@@ -210,15 +216,15 @@
     "help": "Aide à la configuration Google",
     "links_label": "Liens de configuration {{name}}",
     "nav_label": "Réglages Google Cloud pour {{name}}",
-    "project_hint": "Dans Google Cloud, choisissez le même projet que le client OAuth. Tant que l’application est en mode test, ajoutez votre compte comme utilisateur test dans Audience.",
-    "preview_hint": "Inscrivez le projet Cloud au Google Workspace Developer Preview Program (developers.google.com/workspace/preview) ; sans cela, chaque appel d’outil est refusé alors que la connexion fonctionne.",
-    "agentic_hint": "Cochez « Use this client for an AI-powered agent » (Google Auth Platform → Clients). Dès le 2026-11-11, Workspace MCP refuse les clients sans cette case ; dès le 2026-11-12 elle est définitive, un client non coché doit être remplacé.",
+    "project_hint": "Dans Google Cloud, choisissez le même projet que le client OAuth. Avec un client créé à la main en test, ajoutez votre compte comme utilisateur de test sous Audience.",
+    "personal_hint": "Compte personnel : le Personal mode onboarding crée le projet, active les API et les services MCP et crée le client OAuth sur une seule page. Aucune vérification d'application.",
+    "agentic_hint": "Cochez « Use this client for an AI-powered agent » (Google Auth Platform → Clients). Workspace MCP rejette les clients sans cette marque, et elle ne peut pas être modifiée sur un client existant : créez-en un nouveau.",
+    "personal_mode": "Configuration rapide Personal mode",
     "redirect_hint": "Dans Google Auth Platform → Clients, ouvrez votre application Web et ajoutez chaque URL utilisée dans Authorized redirect URIs (pas dans JavaScript origins). Les deux accès peuvent partager ces identifiants. Adresse, port et chemin doivent correspondre exactement. La redirection HTTP dynamique de l’ordinateur Bot ne fonctionne pas avec cette configuration fixe ; préférez HTTPS ou l’application.",
     "test_users": "Configurer les utilisateurs test",
     "workspace": {
-      "title": "Avancé : Google Workspace MCP (Developer Preview)",
-      "deadline": "À partir du 2026-11-11, Workspace MCP rejette les clients OAuth non marqués « Use this client for an AI-powered agent ». À partir du 2026-11-12, un client existant ne peut plus être modifié : créez-en un nouveau.",
-      "deadline_past": "Workspace MCP rejette désormais les clients OAuth non marqués « Use this client for an AI-powered agent », et un client existant ne peut plus être modifié : créez-en un nouveau."
+      "title": "Google Workspace MCP (officiel)",
+      "note": "Les serveurs officiels de Google pour Gmail, Agenda, Drive, Docs, Sheets, Slides, Chat et Tasks. Un compte personnel n'a besoin que de son propre client OAuth, créé via l'onboarding Personal mode."
     }
   },
   "held": {
@@ -281,47 +287,6 @@
       "env_name": "Nom de la variable",
       "env_value": "Valeur",
       "env_add": "Ajouter une variable"
-    },
-    "gog": {
-      "install": "Installer gogcli",
-      "installing": "Installation…",
-      "intro": "Lisez votre propre Gmail avec un compte Google que vous autorisez. Choisissez la lecture seule, ou autorisez lecture et envoi. Chaque e-mail doit toujours être confirmé avant envoi."
-    },
-    "google": {
-      "client_json": "JSON du client OAuth",
-      "choose_file": "Choisir un fichier…",
-      "no_file": "Aucun fichier choisi",
-      "client_setup": "Dans Google Cloud, créez un client OAuth de type <strong>Application Web</strong>, ajoutez l’adresse ci-dessous dans « URI de redirection autorisés », puis importez le JSON téléchargé.",
-      "connect": "Autoriser avec Google",
-      "connected_as": "Autorisé : {{email}}",
-      "continue": "Continuer vers l’autorisation Google",
-      "disconnect": "Déconnecter le compte Google",
-      "disconnect_confirm": "Supprimer l’autorisation Google enregistrée ?",
-      "disconnect_submit": "Révoquer l’autorisation",
-      "disconnected": "Autorisation Google supprimée du Runner.",
-      "email": "E-mail Google",
-      "finish_in_google": "Terminez l’autorisation sur la page Google. L’état se met à jour à votre retour dans Tofi.",
-      "generating_link": "Création du lien d’autorisation Google…",
-      "granted_read_send": "Lecture et envoi autorisés. Chaque e-mail doit toujours être confirmé avant envoi.",
-      "granted_readonly": "Lecture seule autorisée. Pour envoyer, déconnectez puis choisissez lecture et envoi.",
-      "invalid_json": "Importez un JSON de client OAuth Google valide.",
-      "needs_https": "Ouvrez cette page depuis l’adresse HTTPS publique configurée pour Tofi.",
-      "open_console": "Ouvrir Google Cloud",
-      "preparing": "Préparation de l’autorisation…",
-      "preparing_popup": "Préparation de l’autorisation Google…",
-      "scope": "Accès Gmail",
-      "scope_read_send": "Lecture et envoi : je confirme chaque e-mail",
-      "scope_readonly": "Lecture seule : rechercher et consulter les e-mails",
-      "services": "Services Google",
-      "services_note": "Seuls des outils en lecture seule sont proposés pour chaque service choisi. Ajouter un service conserve l’autorisation existante.",
-      "verified": "Lecture du Gmail personnel vérifiée.",
-      "verify": "Vérifier la lecture Gmail",
-      "verifying": "Vérification…",
-      "waiting": "En attente de l’autorisation Google",
-      "scope_readonly_note": "Les Bots peuvent lire e-mails, événements et fichiers. Rien n'est envoyé ni modifié.",
-      "scope_read_send_note": "Gmail uniquement. Chaque e-mail qu'un Bot veut envoyer attend votre confirmation.",
-      "scope_readonly_title": "Lecture seule",
-      "scope_read_send_title": "Lire et envoyer"
     }
   },
   "mcp": {
@@ -482,9 +447,7 @@
     "waiting": "En attente d’autorisation",
     "connected": "Connecté",
     "setup": "Configuration requise",
-    "paused": "En pause",
-    "not_connected": "Non connecté",
-    "reauth": "Autorisation expirée"
+    "paused": "En pause"
   },
   "vm": {
     "cancel": "Annuler l’autorisation",
@@ -543,43 +506,27 @@
     "action": {
       "authorize": "Se connecter",
       "enable_api": "Activer l’API {{name}}",
-      "resume": "Reprendre",
-      "reconnect": "Reconnecter"
-    },
-    "menu": {
-      "sign_in_again": "Se reconnecter"
+      "resume": "Reprendre"
     },
     "dialog": {
       "title": "Ajouter une connexion"
     },
-    "local": {
-      "gog": {
-        "name": "Gmail (compte personnel)",
-        "description": "Lisez votre propre Gmail avec un compte Google que vous autorisez."
-      }
-    },
     "source": {
-      "gog": "Intégré · gogcli · API Gmail",
       "local": "Communauté · {{name}}",
       "vendor": "Officiel · {{host}}",
       "community": "Communauté · {{host}}",
       "custom": "Personnalisé · {{host}}",
       "package": "Communauté · {{package}} {{version}}"
     },
-    "details": {
-      "account": "Compte : {{email}}",
-      "project": "Projet Google Cloud : {{project}}"
-    },
-    "preview_note": "Nécessite un projet Google Cloud inscrit au Workspace Developer Preview Program, réservé aux comptes professionnels ou d’entreprise. Tant qu’il ne l’est pas, les appels d’outils peuvent échouer avec une erreur d’autorisation.",
+    "workspace_note": "Le serveur MCP Workspace officiel de Google. Il se connecte avec votre propre client OAuth ; le Personal mode onboarding crée le projet, active les API et les services MCP et crée ce client sur une seule page.",
     "error": {
       "api_disabled": "L’API {{name}} n’est pas activée dans votre projet Google Cloud. Activez-la, puis actualisez."
     },
     "google": {
       "using_client": "Le client Google enregistré est utilisé (projet {{project}}). Aucun nouvel envoi nécessaire.",
       "replace_client": "Remplacer le client",
-      "project_found": "Ce client appartient au projet {{project}}.",
       "tile_name": "Google",
-      "tile_description": "Gmail, Agenda et Drive de votre propre compte Google."
+      "tile_description": "Gmail, Agenda, Drive, Docs, Sheets, Slides, Chat et Tasks pour votre propre compte Google."
     },
     "repo": {
       "label": "Code source sur GitHub : {{repo}}",

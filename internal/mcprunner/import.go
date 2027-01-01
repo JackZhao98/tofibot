@@ -73,9 +73,6 @@ func importablePath(kind, rel string) bool {
 	if strings.HasPrefix(rel, "home/") {
 		return true
 	}
-	if kind == "builtin_gog" {
-		return rel == "keyring-password" || rel == "gog-account.json"
-	}
 	return false
 }
 

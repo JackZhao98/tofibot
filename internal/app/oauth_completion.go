@@ -199,7 +199,7 @@ var oauthCompletionTemplate = template.Must(template.New("oauth-connection").Par
     <section class="oauth-setup" aria-labelledby="setup-heading">
       <h2 id="setup-heading">{{index .T "setup_enable_heading"}}</h2>
       <p>{{index .T "setup_enable_body"}}</p>
-      <p>{{index .T "setup_preview"}}</p>
+      <p>{{index .T "setup_personal"}}</p>
       <p>{{index .T "setup_agent_client"}}</p>
       <nav aria-label="{{index .T "nav_label"}}">
         {{if .EnableURL}}<a class="oauth-enable" href="{{.EnableURL}}" target="_blank" rel="noopener noreferrer">{{.EnableButton}}</a>{{else}}

@@ -13,7 +13,6 @@ import {ScheduleCard} from "./ds/ScheduleCard/ScheduleCard";
 import {weeklyCadence} from "./scheduleCadence";
 import {useUserTimezone} from "./UserTimezone";
 import {linkRuntime} from "./settings/deepLinks";
-import type {GoogleStatus} from "./connections/localPlugins";
 import type {Schedule} from "./types";
 import "./layout/day-one.css";
 
@@ -45,7 +44,7 @@ export default function DayOneTemplates({conversationId, botId, onOpenTasks}: {c
  const [existing, setExisting] = useState<boolean | null>(null);
  const [open, setOpen] = useState<Template | null>(null);
  const [created, setCreated] = useState<Schedule | null>(null);
- const [google, setGoogle] = useState<GoogleStatus | null | undefined>(undefined);
+ const [google, setGoogle] = useState<boolean | undefined>(undefined);
  const [topics, setTopics] = useState("");
  const [focus, setFocus] = useState("");
  const [url, setUrl] = useState("");
@@ -64,13 +63,13 @@ export default function DayOneTemplates({conversationId, botId, onOpenTasks}: {c
  useEffect(() => {
   if (open !== "inbox" || google !== undefined) return;
   let alive = true;
-  request<GoogleStatus>("/api/extensions/local-mcp/gog/oauth/status").then(status => { if (alive) setGoogle(status); }).catch(() => { if (alive) setGoogle(null); });
+  request<{servers: {name: string; oauth?: {connected?: boolean}}[]}>("/api/extensions/mcp").then(result => { if (alive) setGoogle(result.servers.some(server => server.name === "google-gmail" && server.oauth?.connected)); }).catch(() => { if (alive) setGoogle(false); });
   return () => { alive = false; };
  }, [open, google]);
 
  if (hidden || (existing !== false && !created)) return null;
  const cadence = (schedule: Schedule) => schedule.kind === "daily" ? t("dayone.cadence_daily", {time: schedule.daily_time}) : schedule.kind === "weekly" ? weeklyCadence(schedule.weekdays, schedule.daily_time) : schedule.kind === "interval" ? t("dayone.cadence_hours", {count: Math.max(1, Math.round((schedule.interval_seconds ?? 3600) / 3600))}) : t("dayone.cadence_once");
- const gmailReady = Boolean(google?.connected && !google.reauth_required && (google.services ? google.services.includes("gmail") : true));
+ const gmailReady = google === true;
  const choose = (template: Template) => {
   setOpen(current => current === template ? null : template);
   setError("");

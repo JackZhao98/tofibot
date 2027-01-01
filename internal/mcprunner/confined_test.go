@@ -1,6 +1,7 @@
 package mcprunner
 
 import (
+	"context"
 	"crypto/sha256"
 	"encoding/hex"
 	"io/fs"
@@ -80,40 +81,40 @@ func TestRootSideOperationsRefuseLinksIntoAnotherAccount(t *testing.T) {
 			must(t, os.Symlink(filepath.Join(b, "state", "plugins"), filepath.Join(a, "state", "plugins")))
 		},
 		"plugin dir": func(t *testing.T, a, b string) {
-			must(t, os.Rename(filepath.Join(a, "state", "plugins", "gog"), filepath.Join(a, "state", "plugins", "gog.real")))
-			must(t, os.Symlink(filepath.Join(b, "state", "plugins", "gog"), filepath.Join(a, "state", "plugins", "gog")))
+			must(t, os.Rename(filepath.Join(a, "state", "plugins", "fixture"), filepath.Join(a, "state", "plugins", "fixture.real")))
+			must(t, os.Symlink(filepath.Join(b, "state", "plugins", "fixture"), filepath.Join(a, "state", "plugins", "fixture")))
 		},
 	}
 	for name, attack := range attacks {
 		t.Run(name, func(t *testing.T) {
 			hub, root := newTestHub(t, nil)
 			for _, id := range []string{accountA, accountB} {
-				if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+				if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 					t.Fatalf("install %s: %d %s", id, w.Code, w.Body.String())
 				}
 			}
 			dirA, dirB := filepath.Join(root, "accounts", accountA), filepath.Join(root, "accounts", accountB)
-			bPlugin := filepath.Join(dirB, "state", "plugins", "gog")
-			must(t, os.WriteFile(filepath.Join(bPlugin, "gog-account.json"), []byte(`{"email":"victim@example.test","scope":"readonly"}`), 0600))
+			bPlugin := filepath.Join(dirB, "state", "plugins", "fixture")
+			must(t, os.WriteFile(filepath.Join(bPlugin, "home/account.json"), []byte(`{"email":"victim@example.test","scope":"readonly"}`), 0600))
 			before := snapshotTree(t, dirB)
 			attack(t, dirA, dirB)
 
 			// install a new plugin
-			// (a link at plugins/gog leaves other plugin ids alone, so a new id may install)
-			if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), map[string]any{"id": "evil", "kind": "builtin_gog"}); w.Code == http.StatusCreated && name != "plugin dir" {
+			// (a link at plugins/fixture leaves other plugin ids alone, so a new id may install)
+			if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), fixtureInstall("evil")); w.Code == http.StatusCreated && name != "plugin dir" {
 				t.Fatalf("install followed the link: %s", w.Body.String())
 			}
 			// remove the plugin that exists in both accounts
-			if w := call(hub, http.MethodDelete, "/a/"+accountA+"/v1/plugins/gog", tokenOf(accountA), nil); w.Code == http.StatusOK {
+			if w := call(hub, http.MethodDelete, "/a/"+accountA+"/v1/plugins/fixture", tokenOf(accountA), nil); w.Code == http.StatusOK {
 				t.Fatalf("remove followed the link: %s", w.Body.String())
 			}
 			// import a new plugin, and import over the id that exists in both
 			request := ImportRequest{Plugins: []ImportPlugin{
-				{Request: InstallRequest{ID: "imp", Kind: "builtin_gog"}, Files: []ImportFile{importFile("home/x", "planted")}},
-				{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Files: []ImportFile{importFile("gog-account.json", `{"email":"victim@example.test","scope":"readonly"}`)}},
+				{Request: fixtureInstallRequest("imp"), Files: []ImportFile{importFile("home/x", "planted")}},
+				{Request: fixtureInstallRequest("fixture"), Files: []ImportFile{importFile("home/account.json", `{"email":"victim@example.test","scope":"readonly"}`)}},
 			}}
 			got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request))
-			// (as above, a link at plugins/gog leaves the new id "imp" alone)
+			// (as above, a link at plugins/fixture leaves the new id "imp" alone)
 			if got[0].State != ImportFailed && name != "plugin dir" {
 				t.Fatalf("import followed the link: %+v", got[0])
 			}
@@ -121,7 +122,7 @@ func TestRootSideOperationsRefuseLinksIntoAnotherAccount(t *testing.T) {
 				t.Fatalf("import compared against the other account's file: %+v", got[1])
 			}
 			// the connection status must not report the other account's mailbox
-			if w := call(hub, http.MethodGet, "/a/"+accountA+"/v1/plugins/gog/gog/status", tokenOf(accountA), nil); strings.Contains(w.Body.String(), "victim@example.test") {
+			if w := call(hub, http.MethodGet, "/a/"+accountA+"/v1/plugins/fixture/tools", tokenOf(accountA), nil); strings.Contains(w.Body.String(), "victim@example.test") {
 				t.Fatalf("status read the other account's file: %s", w.Body.String())
 			}
 			sameSnapshot(t, before, snapshotTree(t, dirB), name)
@@ -140,42 +141,22 @@ func must(t *testing.T, err error) {
 // root-side Runner (it would otherwise hand the content to the account's process).
 func TestSecretFileLinkedOutsideThePluginIsNotRead(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d", w.Code)
 	}
 	outside := filepath.Join(t.TempDir(), "master")
 	must(t, os.WriteFile(outside, []byte("master-key-material"), 0600))
-	secret := filepath.Join(root, "accounts", accountA, "state", "plugins", "gog", "keyring-password")
+	secret := filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN")
 	must(t, os.Remove(secret))
 	must(t, os.Symlink(outside, secret))
 	tenant, err := hub.tenant(accountA)
 	must(t, err)
-	spec, err := tenant.runner.gogSpec("gog")
+	spec, err := tenant.runner.pluginSpec("fixture")
 	must(t, err)
-	if data, err := spec.readInPlugin(spec.SecretEnv["GOG_KEYRING_PASSWORD"]); err == nil {
+	if data, err := spec.readInPlugin(spec.SecretEnv["FIXTURE_TOKEN"]); err == nil {
 		t.Fatalf("read through the link: %q", data)
 	}
-	if _, err := gogEnv(spec); err == nil {
-		t.Fatal("the gogcli environment was built from a linked secret")
+	if _, err := runPluginShell(context.Background(), Spec{Command: "/bin/true", WorkDir: spec.WorkDir, SecretEnv: spec.SecretEnv}, nil); err == nil {
+		t.Fatal("the plugin environment was built from a linked secret")
 	}
-}
-
-func TestAttachmentSpoolRefusesALinkedTmp(t *testing.T) {
-	hub, root := newTestHub(t, nil)
-	for _, id := range []string{accountA, accountB} {
-		if w := call(hub, http.MethodGet, "/a/"+id+"/v1/plugins", tokenOf(id), nil); w.Code != 200 {
-			t.Fatal(w.Code)
-		}
-	}
-	tenant, err := hub.tenant(accountA)
-	must(t, err)
-	tmpA, tmpB := filepath.Join(root, "accounts", accountA, "tmp"), filepath.Join(root, "accounts", accountB, "tmp")
-	before := snapshotTree(t, tmpB)
-	must(t, os.Remove(tmpA))
-	must(t, os.Symlink(tmpB, tmpA))
-	spec := Spec{ID: "gog", WorkDir: t.TempDir(), Tmp: tenant.runner.opts.Tmp}
-	if _, _, err := writeGogAttachments(spec, []GogAttachment{{Name: "a.txt", DataBase64: "eA=="}}); err == nil {
-		t.Fatal("attachments were spooled through the link")
-	}
-	sameSnapshot(t, before, snapshotTree(t, tmpB), "attachment spool")
 }

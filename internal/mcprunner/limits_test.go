@@ -57,11 +57,11 @@ func TestInstallAndImportAreRefusedWhenTheDataDiskIsNearlyFull(t *testing.T) {
 	freeBytes = func(string) (uint64, error) { return free, nil }
 	defer func() { freeBytes = old }()
 	hub, root := newTestHub(t, func(c *HubConfig) { c.MinFreeBytes = 512 << 20 })
-	install := map[string]any{"id": "gog", "kind": "builtin_gog"}
+	install := fixtureInstall("fixture")
 	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), install); w.Code != http.StatusInsufficientStorage {
 		t.Fatalf("install on a full disk: %d %s", w.Code, w.Body.String())
 	}
-	request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Files: []ImportFile{importFile("home/x", "y")}}}}
+	request := ImportRequest{Plugins: []ImportPlugin{{Request: fixtureInstallRequest("fixture"), Files: []ImportFile{importFile("home/x", "y")}}}}
 	if got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request)); got[0].State != ImportFailed {
 		t.Fatalf("import on a full disk: %+v", got)
 	}

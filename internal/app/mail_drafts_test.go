@@ -2,14 +2,10 @@ package app
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strings"
-	"sync/atomic"
 	"testing"
 )
 
@@ -38,7 +34,7 @@ func mailDraftFixture(t *testing.T) (*Server, Conversation, Run) {
 	return s, conv, run
 }
 
-func TestMailDraftOnlyHumanCanSendExactRevision(t *testing.T) {
+func TestMailDraftCardNeverSendsRealMail(t *testing.T) {
 	s, conv, run := mailDraftFixture(t)
 	var tool Tool
 	for _, candidate := range s.mailDraftTools(conv, run) {
@@ -64,84 +60,19 @@ func TestMailDraftOnlyHumanCanSendExactRevision(t *testing.T) {
 	if _, err := s.store.EditMailDraft(d.ID, 1, d.To, d.Subject, d.Body); err == nil {
 		t.Fatal("stale edit accepted")
 	}
-	var sends atomic.Int32
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.Header.Get("Authorization") != "Bearer test-token" {
-			t.Errorf("missing private token")
-		}
-		switch r.URL.Path {
-		case "/v1/plugins/gog/gog/status":
-			_, _ = w.Write([]byte(`{"connected":true,"scope":"read-send"}`))
-		case "/v1/plugins/gog/gog/send":
-			sends.Add(1)
-			var body map[string]string
-			if err := json.NewDecoder(r.Body).Decode(&body); err != nil || body["body"] != "用户修改的正文" || body["subject"] != "进度更新" {
-				t.Errorf("wrong exact draft: %v %+v", err, body)
-			}
-			_, _ = w.Write([]byte(`{"sent":true,"result":{"id":"gmail-1"}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	defer runner.Close()
-	tokenFile := filepath.Join(t.TempDir(), "runner-token")
-	if err := os.WriteFile(tokenFile, []byte("test-token"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TOFI_MCP_RUNNER_URL", runner.URL)
-	t.Setenv("TOFI_MCP_RUNNER_TOKEN_FILE", tokenFile)
-	request := func(revision int) *httptest.ResponseRecorder {
+	// The card cannot send: Gmail's MCP send tool needs form elicitation, so the
+	// approved draft is created in Gmail and sent there. It stays pending here.
+	for _, revision := range []int{1, 2} {
 		r := httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":`+string([]byte{byte('0' + revision)})+`}`))
 		w := httptest.NewRecorder()
 		s.routeMailDrafts(w, r, "mail-drafts/"+d.ID+"/send")
-		return w
-	}
-	if w := request(1); w.Code != 409 {
-		t.Fatalf("stale send=%d %s", w.Code, w.Body.String())
-	}
-	if w := request(2); w.Code != 200 {
-		t.Fatalf("send=%d %s", w.Code, w.Body.String())
-	}
-	if w := request(2); w.Code != 409 {
-		t.Fatalf("duplicate send=%d %s", w.Code, w.Body.String())
-	}
-	if sends.Load() != 1 {
-		t.Fatalf("sent %d times", sends.Load())
+		if w.Code != 409 {
+			t.Fatalf("send revision %d=%d %s", revision, w.Code, w.Body.String())
+		}
 	}
 	got, err := s.store.GetMailDraft(d.ID)
-	if err != nil || got.Status != "sent" {
+	if err != nil || got.Status != "pending" || got.Body != "用户修改的正文" {
 		t.Fatalf("status=%+v %v", got, err)
-	}
-}
-
-func TestMailDraftDoesNotSendWithoutScope(t *testing.T) {
-	s, conv, run := mailDraftFixture(t)
-	d, err := s.store.AddMailDraft(context.Background(), conv.ID, run, "recipient@example.com", "Subject", "Body", false, nil)
-	if err != nil {
-		t.Fatal(err)
-	}
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/send") {
-			t.Error("send invoked without permission")
-		}
-		_, _ = w.Write([]byte(`{"connected":true,"scope":"readonly"}`))
-	}))
-	defer runner.Close()
-	tokenFile := filepath.Join(t.TempDir(), "runner-token")
-	if err := os.WriteFile(tokenFile, []byte("test-token"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TOFI_MCP_RUNNER_URL", runner.URL)
-	t.Setenv("TOFI_MCP_RUNNER_TOKEN_FILE", tokenFile)
-	r := httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":1}`))
-	w := httptest.NewRecorder()
-	s.routeMailDrafts(w, r, "mail-drafts/"+d.ID+"/send")
-	if w.Code != 409 {
-		t.Fatalf("code=%d %s", w.Code, w.Body.String())
-	}
-	got, _ := s.store.GetMailDraft(d.ID)
-	if got.Status != "pending" {
-		t.Fatalf("status=%s", got.Status)
 	}
 }
 

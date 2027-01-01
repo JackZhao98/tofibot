@@ -3,10 +3,7 @@ package app
 import (
 	"bytes"
 	"context"
-	"encoding/base64"
 	"encoding/json"
-	"net/http"
-	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"strings"
@@ -58,7 +55,7 @@ func TestMailDraftStoresAttachmentIDAndComputerFile(t *testing.T) {
 	if err := s.store.db.QueryRow(`SELECT origin FROM attachments WHERE id=?`, made[0].ID).Scan(&origin); err != nil || origin != attachmentOriginUpload {
 		t.Fatalf("upload origin=%q err=%v", origin, err)
 	}
-	// The computer file now belongs to the conversation, so it can be sent later.
+	// The computer file now belongs to the conversation, so it stays with the draft.
 	if ok, err := s.store.attachmentAvailableInConversation(got[1].ID, conv.ID); err != nil || !ok {
 		t.Fatalf("stored file not in the conversation: %v %v", ok, err)
 	}
@@ -66,10 +63,6 @@ func TestMailDraftStoresAttachmentIDAndComputerFile(t *testing.T) {
 	edited, err := s.store.EditMailDraft(drafts[0].ID, drafts[0].Revision, "b@example.com", "报告", "改过了")
 	if err != nil || len(edited.Attachments) != 2 {
 		t.Fatalf("edited=%+v err=%v", edited, err)
-	}
-	sent, err := s.mailSendAttachments(context.Background(), edited)
-	if err != nil || len(sent) != 2 || sent[1]["name"] != "季度报告.pdf" {
-		t.Fatalf("send attachments=%v err=%v", sent, err)
 	}
 }
 
@@ -121,47 +114,5 @@ func TestMailDraftRefusesForeignAndOversizeAttachments(t *testing.T) {
 	var n int
 	if err := s.store.db.QueryRow(`SELECT COUNT(*) FROM attachments WHERE conversation_id=? AND name='small.txt'`, conv.ID).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("leftover attachments=%d err=%v", n, err)
-	}
-}
-
-func TestMailDraftSendCarriesAttachmentsToTheRunner(t *testing.T) {
-	s, conv, run := mailDraftFixture(t)
-	a, err := s.store.AddAttachment(conv.ID, "季度报告.pdf", "application/pdf", strings.NewReader("%PDF-bytes"))
-	if err != nil {
-		t.Fatal(err)
-	}
-	d, err := s.store.AddMailDraft(context.Background(), conv.ID, run, "recipient@example.com", "报告", "见附件", false, []MailDraftAttachment{{ID: a.ID, Name: a.Name, MIME: a.MIME, Size: a.Size}})
-	if err != nil {
-		t.Fatal(err)
-	}
-	var sent struct {
-		Attachments []struct {
-			Name       string `json:"name"`
-			MIME       string `json:"mime"`
-			DataBase64 string `json:"data_base64"`
-		} `json:"attachments"`
-	}
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if strings.HasSuffix(r.URL.Path, "/send") {
-			_ = json.NewDecoder(r.Body).Decode(&sent)
-			_, _ = w.Write([]byte(`{"sent":true,"result":{"id":"gmail-1"}}`))
-			return
-		}
-		_, _ = w.Write([]byte(`{"connected":true,"scope":"read-send"}`))
-	}))
-	defer runner.Close()
-	tokenFile := filepath.Join(t.TempDir(), "runner-token")
-	if err := os.WriteFile(tokenFile, []byte("test-token"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TOFI_MCP_RUNNER_URL", runner.URL)
-	t.Setenv("TOFI_MCP_RUNNER_TOKEN_FILE", tokenFile)
-	w := httptest.NewRecorder()
-	s.routeMailDrafts(w, httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":1}`)), "mail-drafts/"+d.ID+"/send")
-	if w.Code != 200 || len(sent.Attachments) != 1 || sent.Attachments[0].Name != "季度报告.pdf" || sent.Attachments[0].MIME != "application/pdf" {
-		t.Fatalf("code=%d body=%s sent=%+v", w.Code, w.Body.String(), sent)
-	}
-	if data, _ := base64.StdEncoding.DecodeString(sent.Attachments[0].DataBase64); string(data) != "%PDF-bytes" {
-		t.Fatalf("data=%q", data)
 	}
 }

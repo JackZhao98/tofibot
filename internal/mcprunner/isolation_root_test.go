@@ -22,7 +22,7 @@ func TestRealUIDSeparation(t *testing.T) {
 	}
 	hub, root := newTestHub(t, func(c *HubConfig) { c.IsolateUIDs = true })
 	for _, id := range []string{accountA, accountB} {
-		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 			t.Fatalf("install %s: %d %s", id, w.Code, w.Body.String())
 		}
 	}
@@ -30,7 +30,7 @@ func TestRealUIDSeparation(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	specA, err := tenantA.runner.gogSpec("gog")
+	specA, err := tenantA.runner.pluginSpec("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -41,7 +41,7 @@ func TestRealUIDSeparation(t *testing.T) {
 		t.Fatal("same uid")
 	}
 	run := func(script string) (string, error) {
-		out, err := runGog(context.Background(), specA, nil, "-c", script)
+		out, err := runPluginShell(context.Background(), specA, nil, "-c", script)
 		return strings.TrimSpace(string(out)), err
 	}
 	// Children of A run as A's uid, with no supplementary groups and no capabilities.
@@ -52,13 +52,13 @@ func TestRealUIDSeparation(t *testing.T) {
 		t.Fatalf("A's child kept capabilities: %q %v", out, err)
 	}
 	// It reads and writes its own state ...
-	own := filepath.Join(root, "accounts", accountA, "state", "plugins", "gog", "keyring-password")
+	own := filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN")
 	if out, err := run("cat " + own); err != nil || out == "" {
 		t.Fatalf("A cannot read its own state: %q %v", out, err)
 	}
 	// ... and nothing of B's, nor the manifests, the uid registry, or /tmp.
 	for _, path := range []string{
-		filepath.Join(root, "accounts", accountB, "state", "plugins", "gog", "keyring-password"),
+		filepath.Join(root, "accounts", accountB, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN"),
 		filepath.Join(root, "accounts", accountB, "manifest.json"),
 		filepath.Join(root, "accounts", accountA, "manifest.json"),
 		filepath.Join(root, "uids.json"),
@@ -93,7 +93,7 @@ func TestRootAccountCannotRedirectRootSideOperations(t *testing.T) {
 	}
 	hub, root := newTestHub(t, func(c *HubConfig) { c.IsolateUIDs = true })
 	for _, id := range []string{accountA, accountB} {
-		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 			t.Fatalf("install %s: %d %s", id, w.Code, w.Body.String())
 		}
 	}
@@ -101,7 +101,7 @@ func TestRootAccountCannotRedirectRootSideOperations(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, err := tenantA.runner.gogSpec("gog")
+	spec, err := tenantA.runner.pluginSpec("fixture")
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -111,11 +111,11 @@ func TestRootAccountCannotRedirectRootSideOperations(t *testing.T) {
 	shell.Command = "/bin/sh"
 	shell.SecretEnv = nil
 	run := func(script string) error {
-		_, err := runGog(context.Background(), shell, nil, "-c", script)
+		_, err := runPluginShell(context.Background(), shell, nil, "-c", script)
 		return err
 	}
 	dirA, dirB := filepath.Join(root, "accounts", accountA), filepath.Join(root, "accounts", accountB)
-	if err := run("touch " + filepath.Join(dirA, "state", "plugins", "gog", "probe")); err != nil {
+	if err := run("touch " + filepath.Join(dirA, "state", "plugins", "fixture", "probe")); err != nil {
 		t.Fatalf("the account cannot write its own plugin directory: %v", err)
 	}
 	// The account cannot rename or replace the directories above its plugin.
@@ -123,7 +123,7 @@ func TestRootAccountCannotRedirectRootSideOperations(t *testing.T) {
 		"mv " + filepath.Join(dirA, "state", "plugins") + " " + filepath.Join(dirA, "state", "plugins.x"),
 		"mv " + filepath.Join(dirA, "state") + " " + filepath.Join(dirA, "state.x"),
 		"ln -s " + filepath.Join(dirB, "state") + " " + filepath.Join(dirA, "state", "plugins", "other"),
-		"rm -rf " + filepath.Join(dirA, "state", "plugins", "gog") + " && ln -s " + filepath.Join(dirB, "state", "plugins", "gog") + " " + filepath.Join(dirA, "state", "plugins", "gog"),
+		"rm -rf " + filepath.Join(dirA, "state", "plugins", "fixture") + " && ln -s " + filepath.Join(dirB, "state", "plugins", "fixture") + " " + filepath.Join(dirA, "state", "plugins", "fixture"),
 	} {
 		if err := run(script); err == nil {
 			t.Fatalf("the account's uid could run %q", script)
@@ -131,18 +131,15 @@ func TestRootAccountCannotRedirectRootSideOperations(t *testing.T) {
 	}
 	before := snapshotTree(t, dirB)
 	// It can replace what it owns: the files inside its own plugin directory.
-	own := filepath.Join(dirA, "state", "plugins", "gog")
-	if err := run("rm -f " + filepath.Join(own, "keyring-password") + " && ln -s " + filepath.Join(dirB, "state", "plugins", "gog", "keyring-password") + " " + filepath.Join(own, "keyring-password") +
-		" && ln -s " + filepath.Join(dirB, "manifest.json") + " " + filepath.Join(own, "gog-account.json")); err != nil {
+	own := filepath.Join(dirA, "state", "plugins", "fixture")
+	if err := run("rm -f " + filepath.Join(own, "secrets", "FIXTURE_TOKEN") + " && ln -s " + filepath.Join(dirB, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN") + " " + filepath.Join(own, "secrets", "FIXTURE_TOKEN") +
+		" && ln -s " + filepath.Join(dirB, "manifest.json") + " " + filepath.Join(own, "home", "account.json")); err != nil {
 		t.Fatalf("the account could not plant its own links: %v", err)
 	}
-	if data, err := spec.readInPlugin(spec.SecretEnv["GOG_KEYRING_PASSWORD"]); err == nil {
+	if data, err := spec.readInPlugin(spec.SecretEnv["FIXTURE_TOKEN"]); err == nil {
 		t.Fatalf("root read the other account's secret through a link: %q", data)
 	}
-	if account, err := tenantA.runner.GogStatus("gog"); err == nil && account.Email != "" {
-		t.Fatalf("status followed a link: %+v", account)
-	}
-	if err := tenantA.runner.Remove("gog"); err != nil {
+	if err := tenantA.runner.Remove("fixture"); err != nil {
 		t.Fatalf("remove: %v", err) // links inside the plugin are deleted, never followed
 	}
 	sameSnapshot(t, before, snapshotTree(t, dirB), "root-side operations")
@@ -192,17 +189,17 @@ func TestRootPurgeKillsEveryProcessOfTheAccountUID(t *testing.T) {
 		t.Skip("needs Linux and root")
 	}
 	hub, _ := newTestHub(t, func(c *HubConfig) { c.IsolateUIDs = true })
-	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d", w.Code)
 	}
 	tenant, err := hub.tenant(accountA)
 	if err != nil {
 		t.Fatal(err)
 	}
-	spec, _ := tenant.runner.gogSpec("gog")
+	spec, _ := tenant.runner.pluginSpec("fixture")
 	spec.Command = "/bin/sh"
 	// A daemon in its own session, as a plugin could start one.
-	if _, err := runGog(context.Background(), spec, nil, "-c", "setsid sleep 300 >/dev/null 2>&1 </dev/null &"); err != nil {
+	if _, err := runPluginShell(context.Background(), spec, nil, "-c", "setsid sleep 300 >/dev/null 2>&1 </dev/null &"); err != nil {
 		t.Fatal(err)
 	}
 	uid, _ := hub.reg.uid(accountA)
@@ -227,13 +224,13 @@ func TestRootChildrenRunWithResourceLimits(t *testing.T) {
 		t.Skip("needs Linux and root")
 	}
 	hub, _ := newTestHub(t, func(c *HubConfig) { c.IsolateUIDs = true })
-	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d", w.Code)
 	}
 	tenant, _ := hub.tenant(accountA)
-	spec, _ := tenant.runner.gogSpec("gog")
+	spec, _ := tenant.runner.pluginSpec("fixture")
 	spec.Command = "/bin/sh"
-	out, err := runGog(context.Background(), spec, nil, "-c", "grep -E '^Max (processes|open files|file size)' /proc/self/limits")
+	out, err := runPluginShell(context.Background(), spec, nil, "-c", "grep -E '^Max (processes|open files|file size)' /proc/self/limits")
 	if err != nil {
 		t.Fatal(err)
 	}

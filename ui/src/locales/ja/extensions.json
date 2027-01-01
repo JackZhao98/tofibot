@@ -21,16 +21,14 @@
     "retired_origin": "提供元の旧プロジェクト",
     "search": "サービスを検索",
     "services": "サービス",
-    "local_details": "このサーバーで実行 · OAuth",
     "custom_section": "カスタム",
     "custom_url": "カスタムコネクタ",
     "custom_url_hint": "URL でリモート MCP サーバーに接続します。",
     "custom_package": "ローカルパッケージ",
     "custom_package_hint": "バージョンを固定した npm / PyPI の MCP サーバーをこのサーバーにインストールします。",
     "preview_title": "Workspace プレビュー（企業向け）",
-    "preview_toggle": "Google Workspace サーバーを表示",
     "community_note": "コミュニティ コネクタは第三者が保守しており、書き込み操作は毎回先に確認します。",
-    "google_workspace_details": "Google Workspace サーバー · OAuth · デベロッパー プレビュー"
+    "google_workspace_details": "Google Workspaceサーバー · OAuth · 公式"
   },
   "callback": {
     "copied": "コピーしました",
@@ -70,32 +68,40 @@
       "description": "予定と空き時間の確認。",
       "note": "このプリセットは予定の読み取りと空き時間の確認のみです。calendar-json.googleapis.com と calendarmcp.googleapis.com を有効にしてください。"
     },
+    "google_chat": {
+      "description": "会話を読み、メッセージを送信します。",
+      "note": "Google 公式の Chat MCP サーバー。chat.googleapis.com と chatmcp.googleapis.com を有効にします。メッセージ送信にはプロジェクトでの Chat アプリ設定（Google Chat API → Configuration）も必要です。"
+    },
     "google_docs": {
       "description": "ドキュメントの閲覧と編集。",
-      "note": "Google Docs MCP は Developer Preview です。docs.googleapis.com と docsmcp.googleapis.com を有効にしてください。"
+      "note": "Google 公式の Docs MCP サーバー。docs.googleapis.com と docsmcp.googleapis.com を有効にします。"
     },
     "google_drive": {
       "description": "クラウド上のファイルを検索・整理。",
-      "note": "Google Drive MCP は Developer Preview です。drive.googleapis.com と drivemcp.googleapis.com を有効にしてください。"
+      "note": "Google 公式の Drive MCP サーバー。drive.googleapis.com と drivemcp.googleapis.com を有効にします。"
     },
     "google_gmail": {
       "description": "メールの検索、閲覧、下書きの作成。",
-      "note": "Google Workspace Developer Preview。gmail.googleapis.com と gmailmcp.googleapis.com を有効にしてください。ツールによっては gmail.modify または mail.google.com が必要です。"
+      "note": "Google 公式の Gmail MCP サーバー。gmail.googleapis.com と gmailmcp.googleapis.com を有効にします。ツールによっては gmail.modify または mail.google.com が必要です。"
     },
     "google_setup": {
-      "client_credentials": "下に Client ID と Secret を入力し、追加後に Google の認可を完了します。",
-      "consent_screen": "OAuth 同意画面とテストユーザーを設定し、ウェブアプリケーションのクライアントを作成してリダイレクト URL を登録します。",
-      "agentic_client": "クライアント作成時に「Use this client for an AI-powered agent」にチェックを入れます。2026-11-11 以降、Workspace MCP はそれ以外のクライアントを拒否します。2026-11-12 以降は既存クライアントでこの設定を変更できないため、新しく作成してください。",
-      "enable_apis": "Google Cloud プロジェクトで、対象プロダクトの API と MCP サービスを有効にします。",
-      "preview_access": "Cloud プロジェクトを Google Workspace Developer Preview Program（developers.google.com/workspace/preview）に登録します。未登録だと、サインインできてもツール呼び出しはすべて拒否されます。"
+      "client_credentials": "下に表示されるリダイレクト URL を Authorized redirect URIs に追加し、Client ID と Secret を入力して、追加後に Google の認可を完了します。",
+      "consent_screen": "手動設定の場合のみ：OAuth 同意画面とテストユーザーを設定し、Web application クライアントを作成して、下に表示されるリダイレクト URL を登録します。",
+      "agentic_client": "クライアントで「Use this client for an AI-powered agent」にチェックを入れます。Workspace MCP は未設定のクライアントを拒否し、この設定は既存のクライアントでは変更できないため、新しいクライアントを作成してください。",
+      "enable_apis": "手動で設定する場合：Google Cloud プロジェクトで製品 API とその MCP サービスを有効にします。",
+      "personal_mode": "個人アカウント：Google Cloud コンソールで Personal mode onboarding を開きます。1 ページでプロジェクトの作成または選択、Workspace API と MCP サービスの有効化、Web application OAuth クライアントの作成ができます。アプリ審査も同意画面の設定も不要です。"
     },
     "google_sheets": {
       "description": "データの読み取り、シートと数式の編集。",
-      "note": "Google Sheets MCP は Developer Preview です。sheets.googleapis.com と sheetsmcp.googleapis.com を有効にしてください。"
+      "note": "Google 公式の Sheets MCP サーバー。sheets.googleapis.com と sheetsmcp.googleapis.com を有効にします。"
     },
     "google_slides": {
       "description": "プレゼンテーションの閲覧と作成。",
-      "note": "Google Slides MCP は Developer Preview です。slides.googleapis.com と slidesmcp.googleapis.com を有効にしてください。"
+      "note": "Google 公式の Slides MCP サーバー。slides.googleapis.com と slidesmcp.googleapis.com を有効にします。"
+    },
+    "google_tasks": {
+      "description": "タスクリストを表示・管理します。",
+      "note": "Google 公式の Tasks MCP サーバー。tasksmcp.googleapis.com を有効にします。製品 API を別途有効にする必要はありません。"
     },
     "home_assistant": {
       "description": "家の照明、空調、センサー、シーン。",
@@ -210,15 +216,15 @@
     "help": "Google 設定ヘルプ",
     "links_label": "{{name}} の設定リンク",
     "nav_label": "{{name}} の Google Cloud 設定",
-    "project_hint": "Google Cloud で OAuth クライアントと同じプロジェクトを選びます。アプリがテストモードの間は、Audience で現在のアカウントをテストユーザーに追加してください。",
-    "preview_hint": "Cloud プロジェクトを Google Workspace Developer Preview Program（developers.google.com/workspace/preview）に登録します。未登録だと、サインインできてもツール呼び出しはすべて拒否されます。",
-    "agentic_hint": "「Use this client for an AI-powered agent」にチェックします（Google Auth Platform → Clients）。2026-11-11 以降、未設定のクライアントは Workspace MCP に拒否されます。2026-11-12 以降は設定が固定されるため、未設定のクライアントは作り直しが必要です。",
+    "project_hint": "Google Cloud では OAuth クライアントと同じプロジェクトを選びます。手動作成したクライアントがテスト中の場合は、Audience で自分のアカウントをテストユーザーに追加します。",
+    "personal_hint": "個人アカウント：Personal mode onboarding でプロジェクト作成、API と MCP サービスの有効化、OAuth クライアント作成を 1 ページで行えます。アプリ審査は不要です。",
+    "agentic_hint": "「Use this client for an AI-powered agent」にチェックを入れます（Google Auth Platform → Clients）。Workspace MCP は未設定のクライアントを拒否し、この設定は既存のクライアントでは変更できないため、新しいクライアントを作成してください。",
+    "personal_mode": "Personal mode クイックセットアップ",
     "redirect_hint": "Google Auth Platform → Clients のウェブアプリケーションで、使用する URL を 1 つずつ Authorized redirect URIs（JavaScript origins ではありません）に追加します。2 つの入口で同じ認証情報を共有できます。アドレス、ポート、パスは完全に一致させてください。HTTP の Bot コンピューターで使う動的リダイレクトはこの固定設定に対応しないため、HTTPS かアプリの利用をおすすめします。",
     "test_users": "テストユーザーを設定",
     "workspace": {
-      "title": "詳細設定: Google Workspace MCP(デベロッパー プレビュー)",
-      "deadline": "2026-11-11 以降、Workspace MCP は「Use this client for an AI-powered agent」にチェックのない OAuth クライアントを拒否します。2026-11-12 以降は既存のクライアントを変更できないため、新しく作成してください。",
-      "deadline_past": "Workspace MCP は「Use this client for an AI-powered agent」にチェックのない OAuth クライアントを拒否します。既存のクライアントは変更できないため、新しく作成してください。"
+      "title": "Google Workspace MCP（公式）",
+      "note": "Gmail、カレンダー、ドライブ、ドキュメント、スプレッドシート、スライド、Chat、Tasks向けのGoogle公式サーバーです。個人アカウントでは、Personal modeの案内で自分のOAuthクライアントを作成するだけです。"
     }
   },
   "held": {
@@ -281,47 +287,6 @@
       "env_name": "変数名",
       "env_value": "値",
       "env_add": "変数を追加"
-    },
-    "gog": {
-      "install": "gogcli をインストール",
-      "installing": "インストール中…",
-      "intro": "認可した Google アカウントで自分の Gmail を読み取ります。読み取り専用か、読み取りと送信の許可を選べます。メール送信は 1 通ずつ確認が必要です。"
-    },
-    "google": {
-      "client_json": "OAuth クライアント JSON",
-      "choose_file": "ファイルを選択…",
-      "no_file": "ファイルが選択されていません",
-      "client_setup": "Google Cloud で<strong>ウェブ アプリケーション</strong>の OAuth クライアントを作成し、下のアドレスを「承認済みのリダイレクト URI」に追加してから、ダウンロードした JSON をアップロードします。",
-      "connect": "Google で認可",
-      "connected_as": "{{email}} で認可済み",
-      "continue": "Google の認可ページを開く",
-      "disconnect": "Google アカウントを切断",
-      "disconnect_confirm": "保存済みの Google の認可を削除しますか？",
-      "disconnect_submit": "認可を解除",
-      "disconnected": "Google の認可を Runner から削除しました。",
-      "email": "Google のメールアドレス",
-      "finish_in_google": "Google のページで認可を完了してください。Tofi に戻ると接続状態が更新されます。",
-      "generating_link": "Google の認可リンクを作成中…",
-      "granted_read_send": "読み取りと送信を認可済みです。送信前に 1 通ずつ確認が必要です。",
-      "granted_readonly": "現在は読み取りのみ認可されています。送信するには、解除してから「読み取りと送信」を選び直してください。",
-      "invalid_json": "有効な Google OAuth クライアント JSON をアップロードしてください。",
-      "needs_https": "Tofi に設定された公開 HTTPS アドレスからこのページを開いてください。",
-      "open_console": "Google Cloud を開く",
-      "preparing": "認可を準備中…",
-      "preparing_popup": "Google の認可を準備中…",
-      "scope": "Gmail の権限",
-      "scope_read_send": "読み取りと送信：メールは毎回自分で確認",
-      "scope_readonly": "読み取り専用：メールの検索と閲覧",
-      "services": "Google サービス",
-      "services_note": "選んだサービスには読み取り専用のツールだけが公開されます。サービスを追加しても、既存の認可は維持されます。",
-      "verified": "個人の Gmail の読み取りを確認しました。",
-      "verify": "Gmail の読み取りを確認",
-      "verifying": "確認中…",
-      "waiting": "Google の認可を待っています",
-      "scope_readonly_note": "Bot はメール、予定、ファイルを読み取れます。送信や変更はしません。",
-      "scope_read_send_note": "Gmail のみ。Bot が送信しようとするメールは、すべてあなたの確認を待ちます。",
-      "scope_readonly_title": "読み取り専用",
-      "scope_read_send_title": "読み取りと送信"
     }
   },
   "mcp": {
@@ -470,9 +435,7 @@
     "waiting": "認可を待っています",
     "connected": "接続済み",
     "setup": "設定が必要",
-    "paused": "一時停止中",
-    "not_connected": "未接続",
-    "reauth": "認証の有効期限が切れました"
+    "paused": "一時停止中"
   },
   "vm": {
     "cancel": "認可をキャンセル",
@@ -531,43 +494,27 @@
     "action": {
       "authorize": "サインイン",
       "enable_api": "{{name}} API を有効にする",
-      "resume": "再開",
-      "reconnect": "再接続"
-    },
-    "menu": {
-      "sign_in_again": "再度サインイン"
+      "resume": "再開"
     },
     "dialog": {
       "title": "接続を追加"
     },
-    "local": {
-      "gog": {
-        "name": "Gmail（個人アカウント）",
-        "description": "認可した Google アカウントで自分の Gmail を読み取ります。"
-      }
-    },
     "source": {
-      "gog": "内蔵 · gogcli · Gmail API",
       "local": "コミュニティ · {{name}}",
       "vendor": "公式 · {{host}}",
       "community": "コミュニティ · {{host}}",
       "custom": "カスタム · {{host}}",
       "package": "コミュニティ · {{package}} {{version}}"
     },
-    "details": {
-      "account": "アカウント：{{email}}",
-      "project": "Google Cloud プロジェクト：{{project}}"
-    },
-    "preview_note": "Workspace デベロッパー プレビュー プログラムに登録した Google Cloud プロジェクトが必要です（会社または企業のアカウントが必要）。未登録の場合、ツール呼び出しが権限エラーになることがあります。",
+    "workspace_note": "Google 公式の Workspace MCP サーバー。自分の OAuth クライアントでサインインします。Personal mode onboarding でプロジェクト作成、API と MCP サービスの有効化、クライアント作成を 1 ページで行えます。",
     "error": {
       "api_disabled": "Google Cloud プロジェクトで {{name}} API が有効になっていません。有効にしてから更新してください。"
     },
     "google": {
       "using_client": "保存済みの Google クライアント（プロジェクト {{project}}）を使用します。再アップロードは不要です。",
       "replace_client": "クライアントを置き換える",
-      "project_found": "このクライアントはプロジェクト {{project}} のものです。",
       "tile_name": "Google",
-      "tile_description": "自分の Google アカウントの Gmail、カレンダー、ドライブ。"
+      "tile_description": "自分のGoogleアカウントでGmail、カレンダー、ドライブ、ドキュメント、スプレッドシート、スライド、Chat、Tasksを使えます。"
     },
     "repo": {
       "label": "GitHub のソース：{{repo}}",

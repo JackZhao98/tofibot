@@ -72,7 +72,7 @@ func TestSharedGuidanceDeliversWithAssumptionsAndWritesTheText(t *testing.T) {
 	}
 }
 
-func TestMailDraftWithoutRecipientIsEditableAndCannotBeSentUntilToExists(t *testing.T) {
+func TestMailDraftWithoutRecipientIsEditableAndCardNeverSends(t *testing.T) {
 	s, conv, run := mailDraftFixture(t)
 	var tool Tool
 	for _, c := range s.mailDraftTools(conv, run) {
@@ -92,8 +92,8 @@ func TestMailDraftWithoutRecipientIsEditableAndCannotBeSentUntilToExists(t *test
 	r := httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":1}`))
 	w := httptest.NewRecorder()
 	s.routeMailDrafts(w, r, "mail-drafts/"+d.ID+"/send")
-	if w.Code != 409 || !strings.Contains(w.Body.String(), "recipient_missing") {
-		t.Fatalf("send without To: %d %s", w.Code, w.Body.String())
+	if w.Code != 409 || !strings.Contains(w.Body.String(), "gmail_send_in_gmail") {
+		t.Fatalf("card send: %d %s", w.Code, w.Body.String())
 	}
 	if got, err := s.store.EditMailDraft(d.ID, 1, "landlord@example.com", d.Subject, d.Body); err != nil || got.To != "landlord@example.com" {
 		t.Fatalf("edit: %+v %v", got, err)

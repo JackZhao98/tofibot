@@ -23,7 +23,7 @@ const bot = { id: "bot_1", name: "Synthetic Bot", instructions: "Synthetic role"
 const dm = { id: "conv_1", kind: "dm", name: "Synthetic Bot", bot_id: "bot_1", bot_ids: ["bot_1"], updated_at: at, read_seq: 0, user_visible: true };
 
 /** `existing` are schedules already in the chat; `messages` its history; `gmail` the Gmail connection the server reports. */
-async function open({ existing = [], messages = [], gmail = { connected: false, email: "" }, width = 1280 } = {}) {
+async function open({ existing = [], messages = [], gmail = false, width = 1280 } = {}) {
   const context = await browser.newContext({ viewport: { width, height: 900 }, locale: "en-US" });
   const page = await context.newPage();
   const errors = [];
@@ -45,7 +45,7 @@ async function open({ existing = [], messages = [], gmail = { connected: false, 
       return json({ id: `sched_${created.length}`, conversation_id: "conv_1", bot_id: "bot_1", status: "active", created_at: at, updated_at: at, next_at_utc: next, ...body }, 201);
     }
     if (path === "/api/conversations/conv_1/schedules") return json({ schedules: existing });
-    if (path === "/api/extensions/local-mcp/gog/oauth/status") return json(gmail);
+    if (path === "/api/extensions/mcp") return json({ servers: gmail ? [{ name: "google-gmail", url: "https://gmailmcp.googleapis.com/mcp/v1self", oauth: { connected: true } }] : [] });
     if (path.endsWith("/messages")) return json({ messages, drafts: [], has_more: false, event_cursor: 0 });
     if (path.endsWith("/runs")) return json({ runs: [] });
     if (path.endsWith("/tools")) return json({ activities: [], summaries: [], tool_count: 0, has_more: false });
@@ -96,7 +96,7 @@ try {
 
   // 2. Inbox digest explains the connection while Gmail is not connected.
   {
-    const { page, context, created } = await open({ gmail: { connected: false, email: "" } });
+    const { page, context, created } = await open({ gmail: false });
     await offer(page).waitFor();
     await offer(page).locator("[data-template='inbox']").click();
     await page.getByText("connect Google first").waitFor();
@@ -109,7 +109,7 @@ try {
 
   // 3. With Gmail connected the Inbox digest creates its schedule.
   {
-    const { page, context, created } = await open({ gmail: { connected: true, email: "me@example.test", services: ["gmail", "calendar"] } });
+    const { page, context, created } = await open({ gmail: true });
     await offer(page).waitFor();
     await offer(page).locator("[data-template='inbox']").click();
     await page.getByLabel("Anything to watch for (optional)").fill("Project Atlas");

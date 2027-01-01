@@ -23,7 +23,7 @@ function assertRetiredNotion(html) {
 }
 
 async function run() {
-  const { integrationCatalog, getIntegrationPreset, heldIntegrations, matchesIntegration, integrationAuthLabel } = await ui.load("/src/integrationCatalog.ts");
+  const { integrationCatalog, getIntegrationPreset, heldIntegrations, matchesIntegration, integrationAuthLabel, googlePersonalModeURL, isPresetURL } = await ui.load("/src/integrationCatalog.ts");
   const { mcpTokenHeaders } = await ui.load("/src/mcpTokenHeaders.ts");
   if (process.argv.includes("--retired-notion")) {
     const render = await browserRenderer();
@@ -123,12 +123,26 @@ async function run() {
     assert.ok(!/[\p{sc=Han}]/u.test(render()), "English rendering has no Chinese text");
   } finally { await ui.setLanguage("zh-CN"); }
   // Source repositories: every curated connector with an open-source server names it (owner/name), Context7 and GitHub included.
-  const { LOCAL_PLUGIN_REPOS } = await ui.load("/src/integrationCatalog.ts");
   const repos = await ui.load("/src/connections/repoStars.tsx");
   for (const id of ["context7", "github", "github-readonly", "notion"]) assert.match(getIntegrationPreset(id).repo, /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/, `${id} names its source repository`);
   assert.equal(getIntegrationPreset("context7").repo, "upstash/context7");
   assert.equal(getIntegrationPreset("github").repo, "github/github-mcp-server");
-  assert.equal(LOCAL_PLUGIN_REPOS.gog, "openclaw/gogcli", "the curated Gmail path names gogcli's real repository (the one the runner image builds)");
+  // Google Workspace MCP: eight official GA presets on the no-elicitation endpoint, Personal mode onboarding,
+  // and an existing /mcp/v1 connection still counts as the same preset.
+  const googlePresets = integrationCatalog.filter(item => item.category === "google");
+  assert.deepEqual(googlePresets.map(item => item.id), ["google-gmail", "google-drive", "google-docs", "google-sheets", "google-slides", "google-calendar", "google-chat", "google-tasks"]);
+  for (const item of googlePresets) {
+    assert.match(item.url, /^https:\/\/[a-z]+mcp\.googleapis\.com\/mcp\/v1self$/, item.id);
+    assert.equal(item.status, "active", item.id);
+    assert.equal(item.auth, "oauth", item.id);
+    assert.ok(item.googleAPIs?.api && item.googleAPIs?.mcp, item.id);
+    assert.ok(item.scopes?.length, item.id);
+    assert.equal(isPresetURL(item, item.url.replace("/mcp/v1self", "/mcp/v1")), true, `${item.id}: a saved v1 connection is still this preset`);
+    assert.equal(isPresetURL(item, "https://evil.example/mcp/v1self"), false, item.id);
+  }
+  assert.equal(googlePersonalModeURL, "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true");
+  assert.equal(getIntegrationPreset("google-chat").googleAPIs.mcp, "chatmcp.googleapis.com");
+  assert.equal(getIntegrationPreset("google-tasks").googleAPIs.mcp, "tasksmcp.googleapis.com");
   for (const [count, text] of [[0, "0"], [999, "999"], [1000, "1k"], [1234, "1.2k"], [12345, "12.3k"], [63467, "63.5k"], [999999, "1M"], [1234567, "1.2M"], [-1, ""], [NaN, ""]]) assert.equal(repos.formatStars(count), text, `formatStars(${count})`);
   // Google: the project is read from the client JSON, and every service has its enable link.
   const google = await ui.load("/src/connections/google.ts");

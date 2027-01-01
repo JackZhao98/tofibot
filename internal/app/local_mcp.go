@@ -11,12 +11,10 @@ import (
 	"net/url"
 	"os"
 	"strings"
-	"sync"
 	"time"
 
 	"github.com/JackZhao98/tofibot/internal/computer"
 	"github.com/JackZhao98/tofibot/internal/extensions"
-	"github.com/JackZhao98/tofibot/internal/googleapi"
 	"github.com/JackZhao98/tofibot/internal/mcprunner"
 )
 
@@ -130,15 +128,6 @@ func (s *Server) runnerRequestToLimit(ctx context.Context, base, token, method, 
 	return data, response.StatusCode, err
 }
 
-// runnerRequestLarge sends one request to the local Runner and accepts a response up to limit bytes.
-func (s *Server) runnerRequestLarge(ctx context.Context, method, path string, body any, limit int64) ([]byte, int, error) {
-	base, token, err := s.localRunnerConfig()
-	if err != nil {
-		return nil, 0, err
-	}
-	return s.runnerRequestToLimit(ctx, base, token, method, path, body, limit)
-}
-
 func (s *Server) routeLocalMCP(w http.ResponseWriter, r *http.Request, p string) bool {
 	if !strings.HasPrefix(p, "extensions/local-mcp") {
 		return false
@@ -182,130 +171,6 @@ func (s *Server) routeLocalMCP(w http.ResponseWriter, r *http.Request, p string)
 			return true
 		}
 		s.writeExtensionSaved(w, http.StatusCreated)
-		return true
-	}
-	if p == "extensions/local-mcp/gog/oauth/status" && r.Method == http.MethodGet {
-		data, status, err := s.runnerRequest(r, http.MethodGet, "/v1/plugins/gog/gog/status", nil)
-		if err != nil || status != http.StatusOK {
-			writeErr(w, http.StatusBadGateway, "runner", "Google connection status unavailable")
-			return true
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(http.StatusOK)
-		_, _ = w.Write(data)
-		return true
-	}
-	if p == "extensions/local-mcp/gog/oauth/check" && r.Method == http.MethodPost {
-		data, status, err := s.runnerRequest(r, http.MethodPost, "/v1/plugins/gog/gog/check", map[string]any{})
-		if err != nil {
-			writeErr(w, 502, "runner", err.Error())
-			return true
-		}
-		if status == http.StatusConflict {
-			if s.writeGogAPIDisabled(w, data) {
-				return true
-			}
-			if gogReauthRequired(data) {
-				s.resetGogStatus()
-				writeErr(w, http.StatusConflict, "reauth_required", "Google authorization expired or was revoked")
-				return true
-			}
-		}
-		if status != http.StatusOK {
-			writeErr(w, 502, "runner", strings.TrimSpace(string(data)))
-			return true
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(200)
-		_, _ = w.Write(data)
-		return true
-	}
-	if p == "extensions/local-mcp/gog/oauth/disconnect" && r.Method == http.MethodPost {
-		data, status, err := s.runnerRequest(r, http.MethodPost, "/v1/plugins/gog/gog/disconnect", map[string]any{})
-		if err != nil {
-			writeErr(w, 502, "runner", err.Error())
-			return true
-		}
-		if status != http.StatusOK {
-			writeErr(w, 502, "runner", strings.TrimSpace(string(data)))
-			return true
-		}
-		s.resetGogStatus()
-		_, _ = s.store.WorkspaceEvent(workspaceScopeConfig)
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(200)
-		_, _ = w.Write(data)
-		return true
-	}
-	if p == "extensions/local-mcp/gog/oauth/start" && r.Method == http.MethodPost {
-		origin := s.webOAuthOrigin(r)
-		if origin == "" || (r.Header.Get("Origin") != "" && r.Header.Get("Origin") != origin) {
-			writeErr(w, 400, "oauth_https_required", "Google Web OAuth requires the configured HTTPS origin")
-			return true
-		}
-		var input struct {
-			Email           string          `json:"email"`
-			Scope           string          `json:"scope"`
-			CredentialsJSON json.RawMessage `json:"credentials_json"`
-			// Services to authorise (gmail, calendar, drive); a service after the first adds to the same account.
-			Services []string `json:"services"`
-		}
-		if err := decodeExtensionJSON(r, &input); err != nil {
-			writeErr(w, 400, "invalid_request", err.Error())
-			return true
-		}
-		// One Google client for the workspace: an uploaded one is kept, and without an upload the saved one is used,
-		// so connecting another Google service never asks for the JSON again.
-		credentials := input.CredentialsJSON
-		if len(credentials) == 0 || string(credentials) == "null" {
-			saved, _, err := s.googleClient()
-			if err != nil {
-				writeErr(w, 409, "google_client_missing", "No Google OAuth client is saved yet. Upload the client JSON.")
-				return true
-			}
-			credentials = saved
-		}
-		request := mcprunner.GogStartRequest{Email: input.Email, Scope: input.Scope, Services: input.Services, CredentialsJSON: credentials, RedirectURI: origin + "/api/extensions/local-mcp/gog/oauth/callback"}
-		data, status, err := s.runnerRequest(r, http.MethodPost, "/v1/plugins/gog/gog/start", request)
-		if err != nil {
-			writeErr(w, 502, "runner", err.Error())
-			return true
-		}
-		if status != http.StatusOK {
-			writeErr(w, 400, "runner", strings.TrimSpace(string(data)))
-			return true
-		}
-		// Keep the client that just worked, if it was uploaded now (best effort: the runner already validated it).
-		if len(input.CredentialsJSON) > 0 && string(input.CredentialsJSON) != "null" {
-			_, _ = s.saveGoogleClient(input.CredentialsJSON)
-		}
-		w.Header().Set("Content-Type", "application/json")
-		w.WriteHeader(200)
-		_, _ = w.Write(data)
-		return true
-	}
-	if p == "extensions/local-mcp/gog/oauth/callback" && r.Method == http.MethodGet {
-		origin := s.webOAuthOrigin(r)
-		page := oauthServicePage(extensions.OAuthServiceIdentity{Name: "Google (gogcli)"})
-		page.State, page.MessageKey, page.Lang = "failed", "msg_gog_failed", s.oauthPageLanguage(r)
-		if origin == "" {
-			writeOAuthCompletion(w, 400, page)
-			return true
-		}
-		fullURL := origin + r.URL.RequestURI()
-		_, status, err := s.runnerRequest(r, http.MethodPost, "/v1/plugins/gog/gog/finish", mcprunner.GogFinishRequest{RedirectedURL: fullURL})
-		if err == nil && status == http.StatusOK {
-			page.State, page.MessageKey = "success", "msg_gog_saved"
-			// Confirm Gmail answers before saying so: a working connection shows its result and nothing else.
-			if _, checked, checkErr := s.runnerRequest(r, http.MethodPost, "/v1/plugins/gog/gog/check", map[string]any{}); checkErr == nil && checked == http.StatusOK {
-				page.MessageKey = "msg_gog_ok"
-			}
-			s.resetGogStatus()
-			_, _ = s.store.WorkspaceEvent(workspaceScopeConfig)
-			writeOAuthCompletion(w, 200, page)
-			return true
-		}
-		writeOAuthCompletion(w, 400, page)
 		return true
 	}
 	if strings.HasPrefix(p, "extensions/local-mcp/") {
@@ -405,8 +270,8 @@ func (s *Server) attachLocalMCP(id string) error {
 		found = true
 		// A package a person installed is community code: record where it came
 		// from (shown in the connection details) and let the tool tiers treat
-		// its own annotations as untrusted. The bundled gogcli and
-		// operator-configured adapter profiles are not community packages.
+		// its own annotations as untrusted. Operator-configured adapter
+		// profiles are not community packages.
 		if (plugin.Kind == "npm" || plugin.Kind == "pypi") && plugin.AdapterIdentity == "" {
 			cfg.Provenance = &extensions.MCPProvenance{Origin: extensions.MCPOriginCommunity, Kind: plugin.Kind, Package: plugin.Package, Version: plugin.Version}
 		}
@@ -437,75 +302,4 @@ func (s *Server) attachLocalMCP(id string) error {
 		}
 	}
 	return s.extensions.SaveMCP("local_"+id, cfg, updating)
-}
-
-// gog is installed with the runner but useless until a Google account is
-// connected; offering it then only costs the model a failing round trip.
-const gogStatusTTL = 30 * time.Second
-
-// resetGogStatus drops the cached account status so the next run sees a connect or disconnect at once.
-func (s *Server) resetGogStatus() {
-	s.gogStatus.mu.Lock()
-	s.gogStatus.checked = time.Time{}
-	s.gogStatus.mu.Unlock()
-}
-
-func gogReauthRequired(data []byte) bool {
-	var failure struct {
-		Code string `json:"code"`
-	}
-	return json.Unmarshal(data, &failure) == nil && failure.Code == "reauth_required"
-}
-
-type gogStatusCache struct {
-	mu        sync.Mutex
-	connected bool
-	checked   time.Time
-}
-
-// mcpServerUsable hides local_gog from runs while no Google account is
-// connected. Other servers, and an unknown status, stay offered.
-func (s *Server) mcpServerUsable(ctx context.Context, name string) bool {
-	if name != "local_gog" {
-		return true
-	}
-	c := &s.gogStatus
-	c.mu.Lock()
-	defer c.mu.Unlock()
-	if !c.checked.IsZero() && time.Since(c.checked) < gogStatusTTL {
-		return c.connected
-	}
-	ctx, cancel := context.WithTimeout(ctx, 2*time.Second)
-	defer cancel()
-	data, status, err := s.runnerRequestContext(ctx, http.MethodGet, "/v1/plugins/gog/gog/status", nil)
-	var out struct {
-		Connected bool `json:"connected"`
-	}
-	if err != nil || status != http.StatusOK || json.Unmarshal(data, &out) != nil {
-		return true
-	}
-	c.connected, c.checked = out.Connected, time.Now()
-	return c.connected
-}
-
-// writeGogAPIDisabled turns the runner's structured "API not enabled" into the Settings error: a stable code, the
-// API, and the one console page that enables it, built here from the known API and the saved client's project (or
-// the project Google named). Nothing from Google's error text is passed on.
-func (s *Server) writeGogAPIDisabled(w http.ResponseWriter, data []byte) bool {
-	var failure struct {
-		Code    string `json:"code"`
-		API     string `json:"api"`
-		Project string `json:"project"`
-	}
-	if json.Unmarshal(data, &failure) != nil || failure.Code != "api_disabled" || !googleapi.KnownAPI(failure.API) {
-		return false
-	}
-	project := failure.Project
-	if _, client, err := s.googleClient(); err == nil && client.Project() != "" {
-		project = client.Project()
-	}
-	writeJSON(w, http.StatusConflict, map[string]any{"error": map[string]any{
-		"code": "api_disabled", "message": "Google API is not enabled for the project", "api": failure.API, "enable_url": googleapi.EnableURL(failure.API, project),
-	}})
-	return true
 }

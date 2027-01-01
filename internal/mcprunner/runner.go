@@ -141,7 +141,6 @@ type plugin struct {
 	spec        Spec
 	mu          sync.Mutex
 	httpMu      sync.Mutex
-	gogMu       sync.Mutex
 	httpHandler http.Handler
 	// ready serializes cold starts. No request context owns a child process.
 	ready        chan struct{}
@@ -295,13 +294,7 @@ func (r *Runner) Tools(ctx context.Context, id string) ([]mcp.Tool, error) {
 }
 
 func (r *Runner) toolsPlugin(ctx context.Context, p *plugin) ([]mcp.Tool, error) {
-	tools, err := r.childTools(ctx, p)
-	if err != nil || p.spec.Kind != "builtin_gog" {
-		return tools, err
-	}
-	// TOFI's own gog tools follow the services the account has authorised.
-	account, _ := r.GogStatus(p.spec.ID)
-	return append(tools, gogExtraTools(account)...), nil
+	return r.childTools(ctx, p)
 }
 
 func (r *Runner) childTools(ctx context.Context, p *plugin) ([]mcp.Tool, error) {
@@ -343,14 +336,6 @@ func (r *Runner) call(ctx context.Context, id string, params *mcp.CallToolParams
 }
 
 func (r *Runner) callPlugin(ctx context.Context, p *plugin, params *mcp.CallToolParams) (*mcp.CallToolResult, error) {
-	if p.spec.Kind == "builtin_gog" && isGogExtraTool(params.Name) {
-		release, err := r.retainPlugin(p)
-		if err != nil {
-			return nil, err
-		}
-		defer release()
-		return r.callGogExtra(ctx, p, params)
-	}
 	if p.spec.Adapter != nil {
 		if err := adapterFeatures(params.InputResponses, params.RequestState, params.Meta); err != nil {
 			return nil, err
@@ -504,7 +489,6 @@ func start(startCtx, life context.Context, spec Spec) (*mcp.ClientSession, conte
 		return nil, nil, 0, nil, err
 	}
 	procCtx, stop := context.WithCancel(life)
-	spec.Args = gogMCPArgs(spec) // the personal Google plugin offers the tools of the services the account authorised
 	// The child starts inside its own directory and is named relative to it, so
 	// /proc/<pid>/cmdline (readable by every uid in the container) does not carry
 	// the account's id.

@@ -40,7 +40,7 @@ func TestRepoStarsAreCachedForADayAndFailuresShowNoNumber(t *testing.T) {
 		switch r.URL.Path {
 		case "/repos/upstash/context7":
 			_, _ = w.Write([]byte(`{"stargazers_count":63467}`))
-		case "/repos/openclaw/gogcli":
+		case "/repos/example/other-server":
 			_, _ = w.Write([]byte(`{"stargazers_count":8520}`))
 		default:
 			http.NotFound(w, r)
@@ -51,8 +51,8 @@ func TestRepoStarsAreCachedForADayAndFailuresShowNoNumber(t *testing.T) {
 	s := &Server{}
 	s.repoStars = repoStarCache{baseURL: github.URL, clock: func() time.Time { return now }}
 
-	got := starsAnswer(t, s, "upstash/context7,openclaw/gogcli,upstash/missing,not-a-repo,../etc/passwd")
-	if got["upstash/context7"] != 63467 || got["openclaw/gogcli"] != 8520 || len(got) != 2 {
+	got := starsAnswer(t, s, "upstash/context7,example/other-server,upstash/missing,not-a-repo,../etc/passwd")
+	if got["upstash/context7"] != 63467 || got["example/other-server"] != 8520 || len(got) != 2 {
 		t.Fatalf("counts: %v", got)
 	}
 	// A repository that does not exist has no number, and malformed names never reach GitHub.
@@ -61,8 +61,8 @@ func TestRepoStarsAreCachedForADayAndFailuresShowNoNumber(t *testing.T) {
 	}
 	before := calls.Load()
 	now = now.Add(23 * time.Hour)
-	starsAnswer(t, s, "upstash/context7,openclaw/gogcli")
-	starsAnswer(t, s, "upstash/context7,openclaw/gogcli")
+	starsAnswer(t, s, "upstash/context7,example/other-server")
+	starsAnswer(t, s, "upstash/context7,example/other-server")
 	if calls.Load() != before {
 		t.Fatalf("inside the 24 h TTL nothing is fetched again (%d -> %d)", before, calls.Load())
 	}
@@ -102,7 +102,7 @@ func TestRepoStarsRespectTheUnauthenticatedRateLimit(t *testing.T) {
 		t.Fatalf("a rate-limited read has no number: %v", got)
 	}
 	first := calls.Load()
-	starsAnswer(t, s, "github/github-mcp-server,openclaw/gogcli")
+	starsAnswer(t, s, "github/github-mcp-server,example/other-server")
 	if calls.Load() != first {
 		t.Fatal("no request is made while GitHub says the limit is used up")
 	}

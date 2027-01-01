@@ -29,11 +29,7 @@ var runnerTestMaster = bytes.Repeat([]byte{5}, 32)
 // runnerHub starts a real multi-account Runner behind HTTP.
 func runnerHub(t *testing.T) (*httptest.Server, *mcprunner.Hub, string) {
 	t.Helper()
-	gog := filepath.Join(t.TempDir(), "gog")
-	if err := os.WriteFile(gog, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
-		t.Fatal(err)
-	}
-	t.Cleanup(mcprunner.UseGogBinary(gog))
+	fakeNPMForRunnerTests(t)
 	root := t.TempDir()
 	hub, err := mcprunner.NewHub(mcprunner.HubConfig{Root: root, Master: runnerTestMaster, MinFreeBytes: mcprunner.MinFreeDisabled})
 	if err != nil {
@@ -42,6 +38,25 @@ func runnerHub(t *testing.T) (*httptest.Server, *mcprunner.Hub, string) {
 	srv := httptest.NewServer(hub)
 	t.Cleanup(func() { srv.Close(); hub.Close() })
 	return srv, hub, root
+}
+
+// fakeNPMForRunnerTests puts an npm first on PATH that installs a stand-in
+// notes-server binary, so plugin installs need no network.
+func fakeNPMForRunnerTests(t *testing.T) {
+	t.Helper()
+	bin := t.TempDir()
+	script := "#!/bin/sh\n" +
+		"while [ $# -gt 0 ]; do case \"$1\" in --prefix) prefix=\"$2\"; shift;; esac; last=\"$1\"; shift; done\n" +
+		"pkg=\"${last%%@*}\"; case \"$last\" in @*) rest=\"${last#@}\"; pkg=\"@${rest%%@*}\";; esac\n" +
+		"version=\"${last##*@}\"\n" +
+		"mkdir -p \"$prefix/node_modules/.bin\"\n" +
+		"printf '#!/bin/sh\\nexit 0\\n' > \"$prefix/node_modules/.bin/notes-server\"\n" +
+		"chmod 755 \"$prefix/node_modules/.bin/notes-server\"\n" +
+		"printf '{\"name\":\"x\",\"lockfileVersion\":3,\"packages\":{\"node_modules/%s\":{\"version\":\"%s\",\"integrity\":\"sha512-%s==\"}}} ' \"$pkg\" \"$version\" \"$(printf 'A%.0s' $(seq 86))\" > \"$prefix/node_modules/.package-lock.json\"\n"
+	if err := os.WriteFile(filepath.Join(bin, "npm"), []byte(script), 0755); err != nil {
+		t.Fatal(err)
+	}
+	t.Setenv("PATH", bin+string(os.PathListSeparator)+os.Getenv("PATH"))
 }
 
 func tokenFn(account string) func() (string, error) {
@@ -104,17 +119,17 @@ func (g *fakeGuest) set(path, content string) {
 	g.files[path] = []byte(content)
 }
 
-func guestWithGog() *fakeGuest {
+func guestWithNotes() *fakeGuest {
 	manifest := []mcprunner.InstalledRecord{{
-		Request: mcprunner.InstallRequest{ID: "gog", Kind: "builtin_gog"},
-		Spec:    mcprunner.Spec{ID: "gog", Kind: "builtin_gog", Command: "/usr/local/bin/gog", WorkDir: guestRunnerDir + "/plugins/gog"},
+		Request: mcprunner.InstallRequest{ID: "notes", Kind: "npm", Package: "@example/notes-server", Version: "1.2.3", Binary: "notes-server"},
+		Spec:    mcprunner.Spec{ID: "notes", Kind: "npm", WorkDir: guestRunnerDir + "/plugins/notes", SecretEnv: map[string]string{"NOTES_TOKEN": guestRunnerDir + "/plugins/notes/secrets/NOTES_TOKEN"}},
 	}}
 	data, _ := json.Marshal(manifest)
 	g := &fakeGuest{files: map[string][]byte{guestRunnerDir + "/manifest.json": data}}
-	g.set(guestRunnerDir+"/plugins/gog/keyring-password", "guest-keyring-password")
-	g.set(guestRunnerDir+"/plugins/gog/gog-account.json", `{"email":"user@example.test","scope":"read-send"}`)
-	g.set(guestRunnerDir+"/plugins/gog/home/.config/gogcli/keyring/user", "synthetic-encrypted-token")
-	g.set(guestRunnerDir+"/plugins/gog/home/.config/gogcli/config.json", `{"keyring_backend":"file"}`)
+	g.set(guestRunnerDir+"/plugins/notes/secrets/NOTES_TOKEN", "guest-notes-token")
+	g.set(guestRunnerDir+"/plugins/notes/home/account.json", `{"email":"user@example.test"}`)
+	g.set(guestRunnerDir+"/plugins/notes/home/.config/notes/token", "synthetic-encrypted-token")
+	g.set(guestRunnerDir+"/plugins/notes/home/.config/notes/config.json", `{"backend":"file"}`)
 	return g
 }
 
@@ -130,7 +145,7 @@ func migratedServer(t *testing.T, srvURL, account string, guest *fakeGuest) *Ser
 	}
 	t.Cleanup(func() { _ = s.Close() })
 	s.runnerMigration.guest = guest
-	if err := s.extensions.SaveMCP("local_gog", extensions.MCPServerConfig{URL: computer.RunnerOrigin + "/mcp/gog", Transport: "streamable_http"}, false); err != nil {
+	if err := s.extensions.SaveMCP("local_notes", extensions.MCPServerConfig{URL: computer.RunnerOrigin + "/mcp/notes", Transport: "streamable_http"}, false); err != nil {
 		t.Fatal(err)
 	}
 	return s
@@ -170,7 +185,7 @@ func TestRunnerContainerRefusesAnotherAccountsNamespace(t *testing.T) {
 	srv, _, root := runnerHub(t)
 	// Account A's token against account B's namespace: a misconfigured or hostile workspace.
 	hostile := &Server{isolatedWorkspace: true, localRunnerURL: srv.URL + "/a/" + runnerAccountB, localRunnerTokenFn: tokenFn(runnerAccountA)}
-	for _, call := range []struct{ method, path string }{{"GET", "/v1/plugins"}, {"POST", "/v1/plugins"}, {"GET", "/mcp/gog"}, {"POST", "/v1/import"}, {"GET", "/v1/plugins/gog/gog/status"}} {
+	for _, call := range []struct{ method, path string }{{"GET", "/v1/plugins"}, {"POST", "/v1/plugins"}, {"GET", "/mcp/notes"}, {"POST", "/v1/import"}, {"GET", "/v1/plugins/notes"}} {
 		_, status, err := hostile.runnerRequestContext(context.Background(), call.method, call.path, map[string]any{})
 		if err != nil || status != http.StatusUnauthorized {
 			t.Fatalf("%s %s: status %d err %v", call.method, call.path, status, err)
@@ -229,7 +244,7 @@ func TestDeletingAnAccountRemovesOnlyItsRunnerNamespace(t *testing.T) {
 	g := &AccountGateway{config: Config{RunnerGatewayURL: srv.URL, RunnerMasterKeyFile: keyFile}}
 	for _, id := range []string{runnerAccountA, runnerAccountB} {
 		s := &Server{isolatedWorkspace: true, localRunnerURL: srv.URL + "/a/" + id, localRunnerTokenFn: tokenFn(id)}
-		if _, status, err := s.runnerRequestContext(context.Background(), "POST", "/v1/plugins", map[string]any{"id": "gog", "kind": "builtin_gog"}); err != nil || status != http.StatusCreated {
+		if _, status, err := s.runnerRequestContext(context.Background(), "POST", "/v1/plugins", map[string]any{"id": "notes", "kind": "npm", "package": "@example/notes-server", "version": "1.2.3", "binary": "notes-server", "env": map[string]string{"NOTES_TOKEN": "container-notes-token"}}); err != nil || status != http.StatusCreated {
 			t.Fatalf("install %s: %d %v", id, status, err)
 		}
 	}
@@ -239,7 +254,7 @@ func TestDeletingAnAccountRemovesOnlyItsRunnerNamespace(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountA)); !os.IsNotExist(err) {
 		t.Fatal("deleted account's Runner state remains")
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountB, "state", "plugins", "gog")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountB, "state", "plugins", "notes")); err != nil {
 		t.Fatalf("another account's state was touched: %v", err)
 	}
 	if err := (&AccountGateway{}).deleteRunnerState(context.Background(), runnerAccountA); err != nil {
@@ -253,7 +268,7 @@ func TestDeletingAnAccountRemovesOnlyItsRunnerNamespace(t *testing.T) {
 
 func TestMigrationCopiesVerifiesAndOnlyThenSwitches(t *testing.T) {
 	srv, _, root := runnerHub(t)
-	guest := guestWithGog()
+	guest := guestWithNotes()
 	before := map[string]string{}
 	for k, v := range guest.files {
 		before[k] = string(v)
@@ -263,11 +278,11 @@ func TestMigrationCopiesVerifiesAndOnlyThenSwitches(t *testing.T) {
 		t.Fatalf("not on the guest Runner before the copy: %q", base)
 	}
 	report, err := s.migrateGuestRunner(context.Background())
-	if err != nil || len(report.Copied) != 1 || report.Copied[0] != "gog" || len(report.Kept) != 0 {
+	if err != nil || len(report.Copied) != 1 || report.Copied[0] != "notes" || len(report.Kept) != 0 {
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
-	plugin := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "gog")
-	for rel, want := range map[string]string{"keyring-password": "guest-keyring-password", "gog-account.json": `{"email":"user@example.test","scope":"read-send"}`, "home/.config/gogcli/keyring/user": "synthetic-encrypted-token", "home/.config/gogcli/config.json": `{"keyring_backend":"file"}`} {
+	plugin := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "notes")
+	for rel, want := range map[string]string{"secrets/NOTES_TOKEN": "guest-notes-token", "home/account.json": `{"email":"user@example.test"}`, "home/.config/notes/token": "synthetic-encrypted-token", "home/.config/notes/config.json": `{"backend":"file"}`} {
 		if got, err := os.ReadFile(filepath.Join(plugin, filepath.FromSlash(rel))); err != nil || string(got) != want {
 			t.Fatalf("%s: %q %v", rel, got, err)
 		}
@@ -277,7 +292,7 @@ func TestMigrationCopiesVerifiesAndOnlyThenSwitches(t *testing.T) {
 		t.Fatalf("after: %q %q %v", base, token, err)
 	}
 	views, err := s.extensions.ListMCP()
-	if err != nil || len(views) != 1 || !strings.HasPrefix(views[0].URL, srv.URL+"/a/"+runnerAccountA+"/mcp/gog") {
+	if err != nil || len(views) != 1 || !strings.HasPrefix(views[0].URL, srv.URL+"/a/"+runnerAccountA+"/mcp/notes") {
 		t.Fatalf("connection not re-attached: %+v %v", views, err)
 	}
 	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountB)); !os.IsNotExist(err) {
@@ -306,11 +321,11 @@ func TestMigrationCopiesVerifiesAndOnlyThenSwitches(t *testing.T) {
 
 func TestMigrationDoesNotSwitchWhenTheGuestChangesWhileCopying(t *testing.T) {
 	srv, _, _ := runnerHub(t)
-	guest := guestWithGog()
+	guest := guestWithNotes()
 	s := migratedServer(t, srv.URL, runnerAccountA, guest)
 	total := 0
 	// Read once to count a full pass, then change a file during the second pass.
-	probe := guestWithGog()
+	probe := guestWithNotes()
 	if _, _, err := snapshotGuestRunner(context.Background(), probe); err != nil {
 		t.Fatal(err)
 	}
@@ -318,7 +333,7 @@ func TestMigrationDoesNotSwitchWhenTheGuestChangesWhileCopying(t *testing.T) {
 	guest.onRead = func(n int, g *fakeGuest) {
 		if n == total+2 {
 			g.mu.Lock()
-			g.files[guestRunnerDir+"/plugins/gog/gog-account.json"] = []byte(`{"email":"changed@example.test"}`)
+			g.files[guestRunnerDir+"/plugins/notes/home/account.json"] = []byte(`{"email":"changed@example.test"}`)
 			g.mu.Unlock()
 		}
 	}
@@ -345,19 +360,19 @@ func TestMigrationStaysOnTheGuestWhenTheContainerFails(t *testing.T) {
 		case "down":
 			http.Error(w, "boom", http.StatusBadGateway)
 		case "failed":
-			_, _ = w.Write([]byte(`{"results":[{"id":"gog","state":"failed","error":"file changed while it was written"}]}`))
+			_, _ = w.Write([]byte(`{"results":[{"id":"notes","state":"failed","error":"file changed while it was written"}]}`))
 		case "short":
 			_, _ = w.Write([]byte(`{"results":[]}`))
 		case "missing":
 			if r.URL.Path == "/a/"+runnerAccountA+"/v1/import" {
-				_, _ = w.Write([]byte(`{"results":[{"id":"gog","state":"installed","identical":true,"files":4}]}`))
+				_, _ = w.Write([]byte(`{"results":[{"id":"notes","state":"installed","identical":true,"files":4}]}`))
 				return
 			}
 			_, _ = w.Write([]byte(`{"plugins":[]}`))
 		}
 	}))
 	defer stub.Close()
-	s := migratedServer(t, stub.URL, runnerAccountA, guestWithGog())
+	s := migratedServer(t, stub.URL, runnerAccountA, guestWithNotes())
 	for _, m := range []string{"down", "failed", "short", "missing"} {
 		mode = m
 		if _, err := s.migrateGuestRunner(context.Background()); err == nil {
@@ -378,17 +393,17 @@ func TestMigrationStaysOnTheGuestWhenTheContainerFails(t *testing.T) {
 func TestMigrationKeepsAnExistingContainerCopyAndNeverOverwritesIt(t *testing.T) {
 	srv, _, root := runnerHub(t)
 	own := &Server{isolatedWorkspace: true, localRunnerURL: srv.URL + "/a/" + runnerAccountA, localRunnerTokenFn: tokenFn(runnerAccountA)}
-	if _, status, err := own.runnerRequestContext(context.Background(), "POST", "/v1/plugins", map[string]any{"id": "gog", "kind": "builtin_gog"}); err != nil || status != http.StatusCreated {
+	if _, status, err := own.runnerRequestContext(context.Background(), "POST", "/v1/plugins", map[string]any{"id": "notes", "kind": "npm", "package": "@example/notes-server", "version": "1.2.3", "binary": "notes-server", "env": map[string]string{"NOTES_TOKEN": "container-notes-token"}}); err != nil || status != http.StatusCreated {
 		t.Fatalf("install: %d %v", status, err)
 	}
-	keyring := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "gog", "keyring-password")
-	original, _ := os.ReadFile(keyring)
-	s := migratedServer(t, srv.URL, runnerAccountA, guestWithGog())
+	secret := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "notes", "keyring-password")
+	original, _ := os.ReadFile(secret)
+	s := migratedServer(t, srv.URL, runnerAccountA, guestWithNotes())
 	report, err := s.migrateGuestRunner(context.Background())
 	if err != nil || len(report.Kept) != 1 || len(report.Copied) != 0 {
 		t.Fatalf("report=%+v err=%v", report, err)
 	}
-	if now, _ := os.ReadFile(keyring); !bytes.Equal(now, original) {
+	if now, _ := os.ReadFile(secret); !bytes.Equal(now, original) {
 		t.Fatal("the container's own state was overwritten")
 	}
 }
@@ -446,14 +461,14 @@ func TestLocalConnectionsWorkOnTheContainerWithNoComputer(t *testing.T) {
 	}
 	defer s.Close()
 	w := httptest.NewRecorder()
-	if !s.routeLocalMCP(w, httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/install", strings.NewReader(`{"id":"gog","kind":"builtin_gog"}`)), "extensions/local-mcp/install") || w.Code != http.StatusCreated {
+	if !s.routeLocalMCP(w, httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/install", strings.NewReader(`{"id":"notes","kind":"npm","package":"@example/notes-server","version":"1.2.3","binary":"notes-server"}`)), "extensions/local-mcp/install") || w.Code != http.StatusCreated {
 		t.Fatalf("install: %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "gog")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "notes")); err != nil {
 		t.Fatalf("the plugin is not in the account's namespace: %v", err)
 	}
 	views, err := s.extensions.ListMCP()
-	if err != nil || len(views) != 1 || !strings.HasPrefix(views[0].URL, srv.URL+"/a/"+runnerAccountA+"/mcp/gog") {
+	if err != nil || len(views) != 1 || !strings.HasPrefix(views[0].URL, srv.URL+"/a/"+runnerAccountA+"/mcp/notes") {
 		t.Fatalf("views=%+v err=%v", views, err)
 	}
 	if strings.Contains(views[0].Headers["Authorization"], mcprunner.AccountToken(runnerTestMaster, runnerAccountA)) {
@@ -461,7 +476,7 @@ func TestLocalConnectionsWorkOnTheContainerWithNoComputer(t *testing.T) {
 	}
 	w = httptest.NewRecorder()
 	s.routeLocalMCP(w, httptest.NewRequest(http.MethodGet, "/api/extensions/local-mcp", nil), "extensions/local-mcp")
-	if w.Code != 200 || !strings.Contains(w.Body.String(), `"available":true`) || !strings.Contains(w.Body.String(), `"gog"`) {
+	if w.Code != 200 || !strings.Contains(w.Body.String(), `"available":true`) || !strings.Contains(w.Body.String(), `"notes"`) {
 		t.Fatalf("list: %d %s", w.Code, w.Body.String())
 	}
 }
@@ -510,36 +525,34 @@ func TestGatewayFollowsARevokedTokenEpoch(t *testing.T) {
 	}
 }
 
-func TestMigrationRefusesGoogleDataWithoutItsKeyringPassword(t *testing.T) {
+// The removed bundled Google (gogcli) plugin is not migrated: a guest that only
+// has it switches at once and no Google state reaches the container.
+func TestMigrationDropsTheRemovedGogPlugin(t *testing.T) {
 	srv, _, root := runnerHub(t)
-	guest := guestWithGog()
-	delete(guest.files, guestRunnerDir+"/plugins/gog/keyring-password")
+	manifest := []mcprunner.InstalledRecord{{
+		Request: mcprunner.InstallRequest{ID: "gog", Kind: "builtin_gog"},
+		Spec:    mcprunner.Spec{ID: "gog", Kind: "builtin_gog", WorkDir: guestRunnerDir + "/plugins/gog"},
+	}}
+	data, _ := json.Marshal(manifest)
+	guest := &fakeGuest{files: map[string][]byte{guestRunnerDir + "/manifest.json": data}}
+	guest.set(guestRunnerDir+"/plugins/gog/keyring-password", "guest-keyring-password")
+	guest.set(guestRunnerDir+"/plugins/gog/home/.config/gogcli/keyring/user", "synthetic-encrypted-token")
 	s := migratedServer(t, srv.URL, runnerAccountA, guest)
-	if _, err := s.migrateGuestRunner(context.Background()); err == nil || !strings.Contains(err.Error(), "keyring password") {
-		t.Fatalf("switched with an unreadable Google token: %v", err)
+	report, err := s.migrateGuestRunner(context.Background())
+	if err != nil || !s.runnerMigration.switched.Load() {
+		t.Fatalf("report=%+v err=%v", report, err)
 	}
-	if s.runnerMigration.switched.Load() {
-		t.Fatal("the account switched")
+	if len(report.Copied) != 0 {
+		t.Fatalf("the removed plugin was copied: %+v", report)
 	}
 	if _, err := os.Stat(filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "gog")); !os.IsNotExist(err) {
-		t.Fatalf("a refused copy left state in the container: %v", err)
-	}
-	// A Google plugin that was never connected has no password-bound data and may switch.
-	empty := guestWithGog()
-	for k := range empty.files {
-		if strings.Contains(k, "/gog/") {
-			delete(empty.files, k)
-		}
-	}
-	s2 := migratedServer(t, srv.URL, runnerAccountB, empty)
-	if _, err := s2.migrateGuestRunner(context.Background()); err != nil {
-		t.Fatalf("a never-connected plugin must still switch: %v", err)
+		t.Fatalf("Google state reached the container: %v", err)
 	}
 }
 
 func TestSwitchRecordsGuestDigestsAndNoContent(t *testing.T) {
 	srv, _, _ := runnerHub(t)
-	guest := guestWithGog()
+	guest := guestWithNotes()
 	s := migratedServer(t, srv.URL, runnerAccountA, guest)
 	if _, err := s.migrateGuestRunner(context.Background()); err != nil {
 		t.Fatal(err)
@@ -552,17 +565,17 @@ func TestSwitchRecordsGuestDigestsAndNoContent(t *testing.T) {
 	if err := json.Unmarshal(raw, &st); err != nil {
 		t.Fatal(err)
 	}
-	if st.GuestDigests["manifest"] != digestOf(guest.files[guestRunnerDir+"/manifest.json"]) || st.GuestDigests["gog/keyring-password"] != digestOf([]byte("guest-keyring-password")) {
+	if st.GuestDigests["manifest"] != digestOf(guest.files[guestRunnerDir+"/manifest.json"]) || st.GuestDigests["notes/env/NOTES_TOKEN"] != digestOf([]byte("guest-notes-token")) {
 		t.Fatalf("digests not recorded: %v", st.GuestDigests)
 	}
-	if strings.Contains(string(raw), "guest-keyring-password") || strings.Contains(string(raw), "synthetic-encrypted-token") {
+	if strings.Contains(string(raw), "guest-notes-token") || strings.Contains(string(raw), "synthetic-encrypted-token") {
 		t.Fatal("the switch record carries file content")
 	}
 }
 
 func TestGuestThatMovedOnAfterTheSwitchIsReportedAndNothingIsOverwritten(t *testing.T) {
 	srv, _, root := runnerHub(t)
-	guest := guestWithGog()
+	guest := guestWithNotes()
 	s := migratedServer(t, srv.URL, runnerAccountA, guest)
 	if _, err := s.migrateGuestRunner(context.Background()); err != nil {
 		t.Fatal(err)
@@ -570,31 +583,31 @@ func TestGuestThatMovedOnAfterTheSwitchIsReportedAndNothingIsOverwritten(t *test
 	if conflicts, err := s.checkGuestDrift(context.Background()); err != nil || len(conflicts) != 0 {
 		t.Fatalf("an unchanged guest is a conflict: %v %v", conflicts, err)
 	}
-	container := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "gog", "gog-account.json")
+	container := filepath.Join(root, "accounts", runnerAccountA, "state", "plugins", "notes", "home", "account.json")
 	before, _ := os.ReadFile(container)
-	// A rollback ran the old release: the guest Runner reconnected another mailbox.
-	guest.set(guestRunnerDir+"/plugins/gog/gog-account.json", `{"email":"other@example.test","scope":"readonly"}`)
+	// A rollback ran the old release: the guest Runner reconnected another account.
+	guest.set(guestRunnerDir+"/plugins/notes/home/account.json", `{"email":"other@example.test"}`)
 	conflicts, err := s.checkGuestDrift(context.Background())
-	if err != nil || len(conflicts) != 1 || conflicts[0] != "gog" {
+	if err != nil || len(conflicts) != 1 || conflicts[0] != "notes" {
 		t.Fatalf("conflicts=%v err=%v", conflicts, err)
 	}
-	if got := s.RunnerConflicts(); len(got) != 1 || got[0] != "gog" {
+	if got := s.RunnerConflicts(); len(got) != 1 || got[0] != "notes" {
 		t.Fatalf("RunnerConflicts = %v", got)
 	}
 	after, _ := os.ReadFile(container)
 	if string(after) != string(before) {
 		t.Fatalf("the container's copy was overwritten: %s", after)
 	}
-	if string(guest.files[guestRunnerDir+"/plugins/gog/gog-account.json"]) != `{"email":"other@example.test","scope":"readonly"}` {
+	if string(guest.files[guestRunnerDir+"/plugins/notes/home/account.json"]) != `{"email":"other@example.test"}` {
 		t.Fatal("the computer's copy was touched")
 	}
 	// The conflict is on disk, so it survives a restart of the account runtime.
 	raw, _ := os.ReadFile(s.runnerMigration.path)
-	if !strings.Contains(string(raw), `"conflict":["gog"]`) {
+	if !strings.Contains(string(raw), `"conflict":["notes"]`) {
 		t.Fatalf("conflict not persisted: %s", raw)
 	}
 	// The guest back at the recorded state clears it.
-	guest.set(guestRunnerDir+"/plugins/gog/gog-account.json", `{"email":"user@example.test","scope":"read-send"}`)
+	guest.set(guestRunnerDir+"/plugins/notes/home/account.json", `{"email":"user@example.test"}`)
 	if conflicts, err := s.checkGuestDrift(context.Background()); err != nil || len(conflicts) != 0 || len(s.RunnerConflicts()) != 0 {
 		t.Fatalf("conflict not cleared: %v %v", conflicts, err)
 	}

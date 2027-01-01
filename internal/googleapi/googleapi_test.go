@@ -2,7 +2,7 @@ package googleapi
 
 import "testing"
 
-const clientJSON = `{"web":{"client_id":"622599621014-abcdef0123456789.apps.googleusercontent.com","project_id":"tofi-sample-123456","client_secret":"GOCSPX-sample","redirect_uris":["https://tofi.example.test/api/extensions/local-mcp/gog/oauth/callback"]}}`
+const clientJSON = `{"web":{"client_id":"622599621014-abcdef0123456789.apps.googleusercontent.com","project_id":"tofi-sample-123456","client_secret":"GOCSPX-sample","redirect_uris":["https://tofi.example.test/api/extensions/mcp/google-gmail/oauth/callback"]}}`
 
 func TestParseClientReadsTheProject(t *testing.T) {
 	c, err := ParseClient([]byte(clientJSON))

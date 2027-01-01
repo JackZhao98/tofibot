@@ -5,38 +5,10 @@ import (
 	"encoding/json"
 	"net/http"
 	"net/http/httptest"
-	"os"
-	"path/filepath"
 	"strconv"
 	"strings"
 	"testing"
 )
-
-func useRunnerStatus(t *testing.T, status string, onSend func(map[string]any)) {
-	t.Helper()
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		switch r.URL.Path {
-		case "/v1/plugins/gog/gog/status":
-			_, _ = w.Write([]byte(status))
-		case "/v1/plugins/gog/gog/send":
-			var body map[string]any
-			_ = json.NewDecoder(r.Body).Decode(&body)
-			if onSend != nil {
-				onSend(body)
-			}
-			_, _ = w.Write([]byte(`{"sent":true,"result":{"id":"gmail-1"}}`))
-		default:
-			http.NotFound(w, r)
-		}
-	}))
-	t.Cleanup(runner.Close)
-	tokenFile := filepath.Join(t.TempDir(), "runner-token")
-	if err := os.WriteFile(tokenFile, []byte("test-token"), 0600); err != nil {
-		t.Fatal(err)
-	}
-	t.Setenv("TOFI_MCP_RUNNER_URL", runner.URL)
-	t.Setenv("TOFI_MCP_RUNNER_TOKEN_FILE", tokenFile)
-}
 
 func prepareEmail(t *testing.T, s *Server, conv Conversation, run Run, input string) (string, error) {
 	t.Helper()
@@ -50,54 +22,23 @@ func prepareEmail(t *testing.T, s *Server, conv Conversation, run Run, input str
 }
 
 func TestPrepareEmailReportsTheGmailConnectionState(t *testing.T) {
-	cases := []struct {
-		name, status, want string
-	}{
-		{"not connected", `{"connected":false}`, "no Google account is connected"},
-		{"read only", `{"connected":true,"scope":"readonly"}`, "can read mail but not send it"},
-		{"calendar only", `{"connected":true,"scope":"","services":["calendar","drive"]}`, "not authorised for Gmail"},
-		{"expired", `{"connected":true,"scope":"read-send","reauth_required":true}`, "expired or was revoked"},
-		{"ready", `{"connected":true,"scope":"read-send"}`, "the connection is ready"},
+	s, conv, run := mailDraftFixture(t)
+	out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","subject":"S","body":"B"}`)
+	if err != nil || !strings.Contains(out, "no Google Gmail connection is connected") || !strings.Contains(out, "Settings > Connections") || !strings.Contains(out, "Do not claim it was sent") {
+		t.Fatalf("out=%q err=%v", out, err)
 	}
-	for _, tc := range cases {
-		t.Run(tc.name, func(t *testing.T) {
-			s, conv, run := mailDraftFixture(t)
-			useRunnerStatus(t, tc.status, nil)
-			out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","subject":"S","body":"B"}`)
-			if err != nil || !strings.Contains(out, tc.want) || !strings.Contains(out, "Do not claim it was sent") {
-				t.Fatalf("out=%q err=%v", out, err)
-			}
-			if tc.want != "the connection is ready" && !strings.Contains(out, "/settings/connections/local_gog") {
-				t.Fatalf("no step named: %q", out)
-			}
-			drafts, _ := s.store.ListMailDrafts(conv.ID)
-			if len(drafts) != 1 {
-				t.Fatalf("draft not kept while sending is blocked: %d", len(drafts))
-			}
-		})
+	if drafts, _ := s.store.ListMailDrafts(conv.ID); len(drafts) != 1 {
+		t.Fatalf("draft not kept: %d", len(drafts))
 	}
-	t.Run("unreachable", func(t *testing.T) {
-		s, conv, run := mailDraftFixture(t)
-		t.Setenv("TOFI_MCP_RUNNER_URL", "http://127.0.0.1:1")
-		t.Setenv("TOFI_MCP_RUNNER_TOKEN_FILE", filepath.Join(t.TempDir(), "missing"))
-		out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","subject":"S","body":"B"}`)
-		if err != nil || !strings.Contains(out, "could not be checked") {
-			t.Fatalf("out=%q err=%v", out, err)
-		}
-	})
-	t.Run("demo never checks", func(t *testing.T) {
-		s, conv, run := mailDraftFixture(t)
-		out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","subject":"S","body":"B","demo":true}`)
-		if err != nil || strings.Contains(out, "Gmail sending") {
-			t.Fatalf("out=%q err=%v", out, err)
-		}
-	})
+	s2, conv2, run2 := mailDraftFixture(t)
+	out, err = prepareEmail(t, s2, conv2, run2, `{"to":"a@example.com","subject":"S","body":"B","demo":true}`)
+	if err != nil || strings.Contains(out, "Gmail:") {
+		t.Fatalf("demo out=%q err=%v", out, err)
+	}
 }
 
-func TestPrepareEmailCarriesCopiesAndThreadToTheSend(t *testing.T) {
+func TestPrepareEmailCarriesCopiesAndThreadOnTheDraft(t *testing.T) {
 	s, conv, run := mailDraftFixture(t)
-	var sent map[string]any
-	useRunnerStatus(t, `{"connected":true,"scope":"read-send"}`, func(body map[string]any) { sent = body })
 	out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","cc":"c1@example.com, c2@example.com","bcc":"b@example.com","thread_id":"18c0ffee","reply_to_message_id":"18c0ffef","subject":"Re: plan","body":"B"}`)
 	if err != nil {
 		t.Fatalf("out=%q err=%v", out, err)
@@ -116,15 +57,6 @@ func TestPrepareEmailCarriesCopiesAndThreadToTheSend(t *testing.T) {
 	edited, err = s.store.EditMailDraftCopies(d.ID, edited.Revision, "a@example.com", "Re: plan", "B2", &empty, nil)
 	if err != nil || edited.Cc != "" || edited.Bcc != "b@example.com" {
 		t.Fatalf("copies edit: %+v err=%v", edited, err)
-	}
-	request := httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":`+string(rune('0'+edited.Revision))+`}`))
-	w := httptest.NewRecorder()
-	s.routeMailDrafts(w, request, "mail-drafts/"+d.ID+"/send")
-	if w.Code != 200 {
-		t.Fatalf("send=%d %s", w.Code, w.Body.String())
-	}
-	if sent["bcc"] != "b@example.com" || sent["thread_id"] != "18c0ffee" || sent["reply_to_message_id"] != "18c0ffef" || sent["cc"] != nil {
-		t.Fatalf("send body=%v", sent)
 	}
 }
 
@@ -145,10 +77,8 @@ func TestPrepareEmailRefusesBadCopiesAndThreadIDs(t *testing.T) {
 	}
 }
 
-func TestSendUsesTheCopiesThePersonApprovedThroughTheCard(t *testing.T) {
+func TestCardPatchKeepsTheCopiesThePersonApproved(t *testing.T) {
 	s, conv, run := mailDraftFixture(t)
-	var sent map[string]any
-	useRunnerStatus(t, `{"connected":true,"scope":"read-send"}`, func(body map[string]any) { sent = body })
 	if out, err := prepareEmail(t, s, conv, run, `{"to":"a@example.com","cc":"bot-cc@example.com","bcc":"stranger@example.com","subject":"Plan","body":"B"}`); err != nil {
 		t.Fatalf("out=%q err=%v", out, err)
 	}
@@ -162,16 +92,7 @@ func TestSendUsesTheCopiesThePersonApprovedThroughTheCard(t *testing.T) {
 		t.Fatalf("patch=%d %s", w.Code, w.Body.String())
 	}
 	edited, _ := s.store.GetMailDraft(d.ID)
-	send := httptest.NewRequest(http.MethodPost, "/api/mail-drafts/"+d.ID+"/send", strings.NewReader(`{"revision":`+strconv.Itoa(edited.Revision)+`}`))
-	w = httptest.NewRecorder()
-	s.routeMailDrafts(w, send, "mail-drafts/"+d.ID+"/send")
-	if w.Code != 200 {
-		t.Fatalf("send=%d %s", w.Code, w.Body.String())
-	}
-	if sent["cc"] != "me@example.com" {
-		t.Fatalf("cc=%v want the approved value", sent["cc"])
-	}
-	if _, present := sent["bcc"]; present {
-		t.Fatalf("bcc=%v was removed by the person and must not be sent", sent["bcc"])
+	if edited.Cc != "me@example.com" || edited.Bcc != "" {
+		t.Fatalf("approved copies not kept: %+v", edited)
 	}
 }

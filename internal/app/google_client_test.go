@@ -10,7 +10,7 @@ import (
 	"testing"
 )
 
-const testGoogleClient = `{"web":{"client_id":"622599621014-abcdef.apps.googleusercontent.com","project_id":"tofi-sample-123456","client_secret":"GOCSPX-never-shown","redirect_uris":["https://tofi.example/api/extensions/local-mcp/gog/oauth/callback"]}}`
+const testGoogleClient = `{"web":{"client_id":"622599621014-abcdef.apps.googleusercontent.com","project_id":"tofi-sample-123456","client_secret":"GOCSPX-never-shown","redirect_uris":["https://tofi.example/api/extensions/mcp/google-gmail/oauth/callback"]}}`
 
 func googleTestServer(t *testing.T, runnerURL, tokenPath string) *Server {
 	s, _ := googleTestServerAt(t, runnerURL, tokenPath)
@@ -55,7 +55,7 @@ func TestWorkspaceGoogleClientIsSealedAndNeverReadBack(t *testing.T) {
 		t.Fatalf("overview: %v %s", err, body)
 	}
 	// An enable link for every Google service TOFI offers, for the client's project.
-	if len(view.APIs) != 6 {
+	if len(view.APIs) != 8 {
 		t.Fatalf("apis: %+v", view.APIs)
 	}
 	for _, api := range view.APIs {
@@ -80,51 +80,6 @@ func TestWorkspaceGoogleClientIsSealedAndNeverReadBack(t *testing.T) {
 	s.routeGoogle(w, httptest.NewRequest(http.MethodPut, "/api/extensions/google/client", strings.NewReader(`{"credentials_json":{"web":{"client_id":"x"}}}`)), "extensions/google/client")
 	if w.Code != 400 {
 		t.Fatalf("an unusable client must be refused: %d", w.Code)
-	}
-}
-
-// A second Google service signs in with the saved client: the browser sends no JSON and the runner still gets it.
-func TestSecondGoogleServiceDoesNotAskForTheClientAgain(t *testing.T) {
-	root := t.TempDir()
-	tokenPath := filepath.Join(root, "runner-token")
-	_ = os.WriteFile(tokenPath, []byte("private-token"), 0600)
-	var got struct {
-		CredentialsJSON json.RawMessage `json:"credentials_json"`
-		Services        []string        `json:"services"`
-	}
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/plugins/gog/gog/start" {
-			_ = json.NewDecoder(r.Body).Decode(&got)
-			_, _ = w.Write([]byte(`{"authorization_url":"https://accounts.google.com/o/oauth2/auth?include_granted_scopes=true"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer runner.Close()
-	s := googleTestServer(t, runner.URL, tokenPath)
-	if _, err := s.saveGoogleClient([]byte(testGoogleClient)); err != nil {
-		t.Fatal(err)
-	}
-	w := httptest.NewRecorder()
-	r := httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/gog/oauth/start", strings.NewReader(`{"email":"person@gmail.com","services":["calendar"]}`))
-	r.Header.Set("Origin", "https://tofi.example")
-	s.routeLocalMCP(w, r, "extensions/local-mcp/gog/oauth/start")
-	if w.Code != 200 {
-		t.Fatalf("start without JSON: %d %s", w.Code, w.Body.String())
-	}
-	if !strings.Contains(string(got.CredentialsJSON), "GOCSPX-never-shown") || len(got.Services) != 1 || got.Services[0] != "calendar" {
-		t.Fatalf("the runner did not get the saved client and the new service: %s %v", got.CredentialsJSON, got.Services)
-	}
-	// Without a saved client and without JSON the call names what is missing.
-	if err := s.deleteGoogleClient(); err != nil {
-		t.Fatal(err)
-	}
-	w = httptest.NewRecorder()
-	r = httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/gog/oauth/start", strings.NewReader(`{"email":"person@gmail.com"}`))
-	r.Header.Set("Origin", "https://tofi.example")
-	s.routeLocalMCP(w, r, "extensions/local-mcp/gog/oauth/start")
-	if w.Code != 409 || !strings.Contains(w.Body.String(), "google_client_missing") {
-		t.Fatalf("missing client: %d %s", w.Code, w.Body.String())
 	}
 }
 
@@ -156,32 +111,6 @@ func TestGoogleMCPEntryUsesTheSavedClient(t *testing.T) {
 	}
 }
 
-// The runner's structured "API not enabled" becomes a Settings error with a console link TOFI builds itself, in the
-// saved client's project.
-func TestGogCheckReportsAPINotEnabledWithTOFIBuiltLink(t *testing.T) {
-	root := t.TempDir()
-	tokenPath := filepath.Join(root, "runner-token")
-	_ = os.WriteFile(tokenPath, []byte("private-token"), 0600)
-	runner := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		if r.URL.Path == "/v1/plugins/gog/gog/check" {
-			w.WriteHeader(http.StatusConflict)
-			_, _ = w.Write([]byte(`{"code":"api_disabled","api":"gmail.googleapis.com","project":"622599621014","activationUrl":"https://evil.example"}`))
-			return
-		}
-		http.NotFound(w, r)
-	}))
-	defer runner.Close()
-	s := googleTestServer(t, runner.URL, tokenPath)
-	if _, err := s.saveGoogleClient([]byte(testGoogleClient)); err != nil {
-		t.Fatal(err)
-	}
-	w := httptest.NewRecorder()
-	s.routeLocalMCP(w, httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/gog/oauth/check", strings.NewReader("{}")), "extensions/local-mcp/gog/oauth/check")
-	if w.Code != 409 || !strings.Contains(w.Body.String(), `"code":"api_disabled"`) || !strings.Contains(w.Body.String(), "https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=tofi-sample-123456") || strings.Contains(w.Body.String(), "evil") {
-		t.Fatalf("check: %d %s", w.Code, w.Body.String())
-	}
-}
-
 // The workspace Google client belongs to the server like a model provider key:
 // it is never listed among computer credentials, removed there, or installed on
 // a computer.
@@ -206,5 +135,31 @@ func TestWorkspaceGoogleClientStaysOutOfComputerCredentials(t *testing.T) {
 	}
 	if _, _, err := s.googleClient(); err != nil {
 		t.Fatalf("the client must survive: %v", err)
+	}
+}
+
+// The first Google Workspace MCP connection's typed client is sealed for the next Google service.
+func TestFirstGoogleServiceClientIsRememberedForTheSecond(t *testing.T) {
+	s := googleTestServer(t, "", "")
+	save := func(body string) *httptest.ResponseRecorder {
+		w := httptest.NewRecorder()
+		s.routeExtensions(w, httptest.NewRequest(http.MethodPost, "/api/extensions/mcp", strings.NewReader(body)), "extensions/mcp")
+		return w
+	}
+	if w := save(`{"name":"google-gmail","url":"https://gmailmcp.googleapis.com/mcp/v1self","transport":"streamable_http","oauth":{"client_id":"622599621014-abcdef.apps.googleusercontent.com","client_secret":"GOCSPX-typed","scopes":["https://www.googleapis.com/auth/gmail.readonly"]}}`); w.Code != 200 {
+		t.Fatalf("gmail save: %d %s", w.Code, w.Body.String())
+	}
+	if _, client, err := s.googleClient(); err != nil || client.ClientSecret != "GOCSPX-typed" || client.ProjectNumber != "622599621014" {
+		t.Fatalf("client not remembered: %+v %v", client, err)
+	}
+	if w := save(`{"name":"google-calendar","url":"https://calendarmcp.googleapis.com/mcp/v1self","transport":"streamable_http","google_client":true,"oauth":{"client_id":"","scopes":["https://www.googleapis.com/auth/calendar.readonly"]}}`); w.Code != 200 {
+		t.Fatalf("calendar save with remembered client: %d %s", w.Code, w.Body.String())
+	}
+	// A non-Google host never becomes the workspace Google client.
+	if w := save(`{"name":"other","url":"https://mcp.example.test/mcp","transport":"streamable_http","oauth":{"client_id":"x","client_secret":"y"}}`); w.Code != 200 {
+		t.Fatalf("other save: %d %s", w.Code, w.Body.String())
+	}
+	if _, client, err := s.googleClient(); err != nil || client.ClientSecret != "GOCSPX-typed" {
+		t.Fatalf("workspace client replaced by a foreign host: %+v %v", client, err)
 	}
 }

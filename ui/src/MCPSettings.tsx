@@ -4,7 +4,7 @@ import { ApiError, request } from "./api";
 import type { Bot } from "./types";
 import { VMOAuthDialog, type VMOAuthSession } from "./VMOAuthDialog";
 import { Disclosure } from "./InteractionPrimitives";
-import { integrationCatalog, LOCAL_PLUGIN_REPOS, type IntegrationPreset } from "./integrationCatalog";
+import { integrationCatalog, type IntegrationPreset } from "./integrationCatalog";
 import { useRepoStars } from "./connections/repoStars";
 import { isDesktop } from "./desktop";
 import { mcpOAuthRoute, type OAuthOptions, type OAuthRoute } from "./mcpOAuthRoute";
@@ -24,7 +24,7 @@ import { isOneClick, openSignInTab, presetDefaults } from "./connections/oneClic
 import { displayName, presetFor } from "./connections/names";
 import { OPEN_CONNECTION_EVENT, takeConnectionTarget } from "./settings/deepLinks";
 import { connectionKind, primaryAction, type Phase } from "./connections/status";
-import { GOOGLE_SERVICE_NAME, googleServiceForAPI, googleServicesLabel, isConsoleURL, useGoogleOverview, type GoogleOverview } from "./connections/google";
+import { GOOGLE_SERVICE_NAME, googleServiceForAPI, isConsoleURL, useGoogleOverview, type GoogleOverview } from "./connections/google";
 import { endpoint, localPluginId, message, normalizeTiers, post, toolsEndpoint, type MCP, type TestResult, type ToolTierList, diagnosticText } from "./connections/shared";
 import { Button } from "./ds/Button/Button";
 import "./connections/connections.css";
@@ -37,12 +37,11 @@ const ConnectionDetailView = lazy(() => import("./connections/ConnectionDetail")
 /** A refused removal says why (a task is using the plugin) and the row stays. */
 const removeError = (e: unknown) => e instanceof ApiError && e.code === "plugin_busy" ? i18n.t("common:apiError.plugin_busy") : message(e);
 /** The open-source repository behind a connection, when it has one. */
-const repoFor = (server: MCP, preset: IntegrationPreset | undefined) => preset?.repo ?? LOCAL_PLUGIN_REPOS[localPluginId(server.name)] ?? "";
+const repoFor = (server: MCP, preset: IntegrationPreset | undefined) => preset?.repo ?? "";
 
 /** Where a connection comes from, in the words a person uses: the plugin and what it talks to, or the vendor host. */
 function sourceLine(server: MCP, preset: IntegrationPreset | undefined, pluginId: string) {
   const t = i18n.getFixedT(null, "extensions");
-  if (pluginId === "gog") return t("connections.source.gog");
   if (pluginId && server.provenance?.origin === "community" && server.provenance.package) return t("connections.source.package", { package: server.provenance.package, version: server.provenance.version ?? "" });
   if (pluginId) return t("connections.source.local", { name: pluginId });
   let host = "";
@@ -131,10 +130,9 @@ export function MCPSettings({ refreshToken = 0, bots = [] }: { refreshToken?: nu
       {!loaded && <p className="mcp-placeholder">{t("mcp.loading")}</p>}
       {empty && <ConnectionsEmpty onStart={startTile} onBrowse={() => openDialog({ view: "directory" })} />}
       <div className="mcp-rows">
-        {servers.map(server => <MCPRow key={server.name} route={route} options={options} botId={bots.find(bot => !bot.archived)?.id} server={server} local={local} google={google} stars={stars} checkRequest={checks[server.name] ?? 0} refresh={refresh} refreshLocal={refreshLocal}
+        {servers.map(server => <MCPRow key={server.name} route={route} options={options} botId={bots.find(bot => !bot.archived)?.id} server={server} google={google} stars={stars} checkRequest={checks[server.name] ?? 0} refresh={refresh}
           signIn={signIn?.name === server.name ? signIn : null} onSignInStarted={() => setSignIn(null)} selected={selected === server.name} focusTool={selected === server.name ? focusTool : undefined} detailSlot={detailSlot} dialogSlot={dialogSlot} onOpen={() => open(server.name)} onBack={close}
-          onEdit={() => openDialog({ view: "edit", server, preset: presetFor(server) })} onAuthorizeLocal={() => openDialog({ view: "gog" })}
-          onRemoved={() => { setServers(items => items.filter(item => item.name !== server.name)); setSelected(null); setNav("back"); void refreshAll(); }} />)}
+          onEdit={() => openDialog({ view: "edit", server, preset: presetFor(server) })}          onRemoved={() => { setServers(items => items.filter(item => item.name !== server.name)); setSelected(null); setNav("back"); void refreshAll(); }} />)}
         {orphans.map(plugin => <PluginRow key={plugin.id} plugin={plugin} onChanged={refreshAll} />)}
       </div>
     </div>
@@ -150,18 +148,18 @@ function PluginRow({ plugin, onChanged }: { plugin: Plugin; onChanged: () => Pro
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [confirm, setConfirm] = useState(false);
-  const name = plugin.id === "gog" ? t("connections.local.gog.name") : plugin.id;
+  const name = plugin.id;
   async function act(run: () => Promise<unknown>) { setBusy(true); setError(""); try { await run(); await onChanged(); setConfirm(false); } catch (e) { setError(removeError(e)); } finally { setBusy(false); } }
   const menu: RowMenuItem[] = [{ key: "remove", label: t("mcp.menu.remove"), danger: true, onSelect: () => setConfirm(true) }];
-  return <ConnectionRowView name={name} mark={plugin.id === "gog" ? "Gmail" : name} state="idle" kind="needs_auth" statusText={t("status.setup")} error={error} menuBusy={busy} menu={menu}
+  return <ConnectionRowView name={name} mark={name} state="idle" kind="needs_auth" statusText={t("status.setup")} error={error} menuBusy={busy} menu={menu}
     primary={{ label: t("mcp.connect"), disabled: busy, onClick: () => void act(() => request(`/api/extensions/local-mcp/${encodeURIComponent(plugin.id)}/attach`, post({}))) }}>
     {confirm && <div className="mcp-confirm"><span>{t("mcp.confirm.remove", { name })}</span><Button size="sm" disabled={busy} onClick={() => setConfirm(false)}>{t("action.cancel")}</Button><Button size="sm" variant="danger" disabled={busy} onClick={() => void act(() => request(`/api/extensions/local-mcp/${encodeURIComponent(plugin.id)}`, { method: "DELETE" }))}>{t("mcp.confirm.remove_submit")}</Button></div>}
   </ConnectionRowView>;
 }
 
-function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved, onAuthorizeLocal, route: pageRoute, options, botId, local, google, stars, selected, focusTool, signIn, onSignInStarted, detailSlot, dialogSlot, onOpen, onBack }: {
-  stars: Record<string, number>; route: OAuthRoute; options: OAuthOptions | null; botId?: string; server: MCP; local: LocalState; google: GoogleOverview | null; checkRequest: number; refresh: () => Promise<void>; refreshLocal: () => Promise<void>;
-  onEdit: () => void; onRemoved: () => void; onAuthorizeLocal: () => void;
+function MCPRow({ server, checkRequest, refresh, onEdit, onRemoved, route: pageRoute, options, botId, google, stars, selected, focusTool, signIn, onSignInStarted, detailSlot, dialogSlot, onOpen, onBack }: {
+  stars: Record<string, number>; route: OAuthRoute; options: OAuthOptions | null; botId?: string; server: MCP; google: GoogleOverview | null; checkRequest: number; refresh: () => Promise<void>;
+  onEdit: () => void; onRemoved: () => void;
   signIn: { popup: Window | null } | null; onSignInStarted: () => void;
   selected: boolean; focusTool?: string; detailSlot: HTMLElement | null; dialogSlot: HTMLElement | null; onOpen: () => void; onBack: () => void;
 }) {
@@ -179,7 +177,7 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   const [vmSession, setVMSession] = useState<VMOAuthSession | null>(null);
   const [pasteOpen, setPasteOpen] = useState(false);
   const [pastePopup, setPastePopup] = useState<Window | null>(null);
-  const [confirm, setConfirm] = useState<"remove" | "disconnect" | "disconnect_google" | null>(null);
+  const [confirm, setConfirm] = useState<"remove" | "disconnect" | null>(null);
   const openButton = useRef<HTMLButtonElement>(null);
   const [tiers, setTiers] = useState<ToolTierList | null>(null);
   const [refreshing, setRefreshing] = useState(false);
@@ -191,14 +189,7 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   const preset = presetFor(server);
   const display = displayName(server, preset);
   const pluginId = localPluginId(server.name);
-  const isGog = pluginId === "gog";
-  const account = isGog ? local.google : null;
-  // A local plugin answers tools without ever having been given a Google account: that is "needs authorization".
-  const accountMissing = isGog && account !== null && !account.connected;
-  // Google rejected the stored grant (expired or revoked): the account line stays, the connection asks to sign in again.
-  const accountExpired = isGog && Boolean(account?.connected && account.reauth_required);
-  const noLiveAccount = accountMissing || accountExpired;
-  const loadTiers = useCallback(async () => { if (noLiveAccount) { setTiers(null); return; } try { const value = await request<ToolTierList>(toolsEndpoint(server.name)); if (alive.current) setTiers(normalizeTiers(value)); } catch { /* The row keeps its last tool list; the details view shows the empty state. */ } }, [server.name, noLiveAccount]);
+  const loadTiers = useCallback(async () => { try { const value = await request<ToolTierList>(toolsEndpoint(server.name)); if (alive.current) setTiers(normalizeTiers(value)); } catch { /* The row keeps its last tool list; the details view shows the empty state. */ } }, [server.name]);
   const paused = server.enabled === false;
   const [pausing, setPausing] = useState(false);
   const allowances = useConnectionAllowances(server.name, selected);
@@ -206,7 +197,6 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   const busy = pausing || vmSession !== null || pasteOpen || (route.mode === "desktop" && phase === "waiting") || ["checking", "authorizing", "removing"].includes(phase);
   useEffect(() => { alive.current = true; return () => { alive.current = false; operation.current++; abort.current?.abort(); if (nativePending.current) void window.tofiDesktop?.cancelMCPAuthorization?.(server.name).catch(() => {}); }; }, [server.name]);
   const check = useCallback(async () => {
-    if (noLiveAccount) { setError(""); setPhase("auth"); return; }
     const id = ++operation.current; abort.current?.abort(); const controller = new AbortController(); abort.current = controller;
     setError(""); setPhase("checking");
     try {
@@ -223,14 +213,14 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
     // The server stored this check's outcome: the list (and the rail badge) read it back.
     if (alive.current && operation.current === id) void refresh();
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.name, server.oauth?.connected, noLiveAccount]);
+  }, [server.name, server.oauth?.connected]);
   useEffect(() => { if (checkRequest > 0) void check(); }, [checkRequest, check]);
   useEffect(() => { void loadTiers(); }, [loadTiers]);
   useEffect(() => { if (phase === "ready") void loadTiers(); }, [phase, loadTiers]);
   // Only a queue in motion is polled; a settled list is read once per check.
   // Quiet re-verification on open: no phase change, no motion. One retry absorbs a transient blip; only a repeated failure changes the row.
   useEffect(() => {
-    if ((server.oauth && !server.oauth.connected) || checkRequest > 0 || server.enabled === false || noLiveAccount) return;
+    if ((server.oauth && !server.oauth.connected) || checkRequest > 0 || server.enabled === false) return;
     const base = operation.current; let live = true; const controller = new AbortController(); let timer = 0;
     const probe = async () => {
       try { return await request<TestResult>(endpoint(server.name) + "/test", { ...post({}), signal: controller.signal }); }
@@ -256,7 +246,7 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
     })();
     return () => { live = false; window.clearTimeout(timer); controller.abort(); };
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [server.name, server.url, noLiveAccount]);
+  }, [server.name, server.url]);
   useEffect(() => { if (!vmSession && !previouslyConnected.current && server.oauth?.connected && checkRequest === 0) { setAuthURL(""); void check(); } else if (previouslyConnected.current && !server.oauth?.connected) { setPhase("auth"); } previouslyConnected.current = server.oauth?.connected; }, [server.oauth?.connected, checkRequest, check, vmSession]);
   useEffect(() => {
     if (phase !== "waiting" || vmSession || pasteOpen || isDesktop) return;
@@ -325,25 +315,14 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   }
   // A one-click connection: the dialog saved it and handed over the tab opened in the click; sign in right away.
   useEffect(() => { if (signIn) { onSignInStarted(); void authorize(signIn.popup); } }, [signIn]); // eslint-disable-line react-hooks/exhaustive-deps
-  async function verifyGoogle() {
-    const id = ++operation.current; setPhase("checking"); setError("");
-    try { await request("/api/extensions/local-mcp/gog/oauth/check", post({})); if (alive.current && operation.current === id) await check(); }
-    catch (e) {
-      if (!alive.current || operation.current !== id) return;
-      const url = e instanceof ApiError && e.code === "api_disabled" ? e.data?.enable_url : undefined;
-      if (isConsoleURL(typeof url === "string" ? url : undefined)) { setApiIssue({ api: String(e instanceof ApiError ? e.data?.api ?? "gmail.googleapis.com" : ""), url: url as string }); setPhase("error"); setError(""); return; }
-      setPhase("error"); setError(message(e));
-    }
-  }
   async function confirmAction() {
     const id = ++operation.current; setPhase("removing"); setError("");
     try {
-      if (confirm === "disconnect_google") { await request("/api/extensions/local-mcp/gog/oauth/disconnect", post({})); await refreshLocal(); }
-      else if (confirm === "disconnect") await request(endpoint(server.name) + "/oauth/disconnect", post({}));
+      if (confirm === "disconnect") await request(endpoint(server.name) + "/oauth/disconnect", post({}));
       else await request(pluginId ? `/api/extensions/local-mcp/${encodeURIComponent(pluginId)}` : endpoint(server.name), { method: "DELETE" });
       if (!alive.current || id !== operation.current) return;
       if (confirm === "remove") onRemoved();
-      else { setAuthURL(""); setApiIssue(null); setCheckedAt(undefined); if (confirm === "disconnect_google") setTiers(null); setPhase(confirm === "disconnect" || confirm === "disconnect_google" ? "auth" : "ready"); await refresh(); }
+      else { setAuthURL(""); setApiIssue(null); setCheckedAt(undefined); setPhase(confirm === "disconnect" ? "auth" : "ready"); await refresh(); }
       setConfirm(null);
     } catch (e) { if (alive.current && id === operation.current) { if (confirm === "remove") { setPhase("ready"); setConfirm(null); } else setPhase("error"); setError(confirm === "remove" ? removeError(e) : message(e)); } }
   }
@@ -362,21 +341,20 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   const needsAuth = Boolean(server.oauth) && (!server.oauth?.connected || phase === "auth");
   const apiService = apiIssue ? googleServiceForAPI(apiIssue.api) : "";
   const apiName = apiService ? GOOGLE_SERVICE_NAME[apiService] : display;
-  const kind = connectionKind({ phase, needsAuth, error, accountMissing, accountExpired, apiDisabled: Boolean(apiIssue), paused });
-  const statusText = kind === "checking" ? t("status.checking") : kind === "ready" ? t("status.connected") : kind === "working" ? (phase === "authorizing" ? t("status.authorizing") : t("status.removing")) : kind === "waiting" ? t("status.waiting") : kind === "error" ? t("status.failed") : kind === "needs_auth" ? (accountExpired ? t("status.reauth") : accountMissing ? t("status.not_connected") : t("status.needs_auth")) : kind === "paused" ? t("status.paused") : t("status.setup");
+  const kind = connectionKind({ phase, needsAuth, error, apiDisabled: Boolean(apiIssue), paused });
+  const statusText = kind === "checking" ? t("status.checking") : kind === "ready" ? t("status.connected") : kind === "working" ? (phase === "authorizing" ? t("status.authorizing") : t("status.removing")) : kind === "waiting" ? t("status.waiting") : kind === "error" ? t("status.failed") : kind === "needs_auth" ? t("status.needs_auth") : kind === "paused" ? t("status.paused") : t("status.setup");
   const action = primaryAction(kind, Boolean(authURL), route.mode === "desktop");
-  const authorizeNow = () => { if (noLiveAccount && !needsAuth) onAuthorizeLocal(); else void authorize(); };
+  const authorizeNow = () => { void authorize(); };
   const primary: RowPrimary | null = action === "enable_api" && apiIssue ? { label: t("connections.action.enable_api", { name: apiName }), href: apiIssue.url }
     : action === "resume" ? { label: t("connections.action.resume"), disabled: busy, onClick: () => void setPaused(false) }
-    : action === "authorize" ? { label: accountExpired ? t("connections.action.reconnect") : accountMissing ? t("mcp.connect") : t("connections.action.authorize"), disabled: busy || (route.mode === "blocked" && !noLiveAccount), onClick: authorizeNow }
-    : action === "retry" ? { label: t("common:action.retry"), disabled: busy, onClick: () => { if (needsAuth || noLiveAccount) authorizeNow(); else void check(); } }
+    : action === "authorize" ? { label: t("connections.action.authorize"), disabled: busy || route.mode === "blocked", onClick: authorizeNow }
+    : action === "retry" ? { label: t("common:action.retry"), disabled: busy, onClick: () => { if (needsAuth) authorizeNow(); else void check(); } }
     : action === "cancel" ? { label: t("mcp.cancel_auth"), pending: true, onClick: () => void window.tofiDesktop?.cancelMCPAuthorization?.(server.name).catch(e => setError(message(e))) }
     : action === "continue" ? { label: t("mcp.continue_auth"), href: authURL, pending: true } : null;
   const source = sourceLine(server, preset, pluginId);
   const repo = repoFor(server, preset);
   const toolCount = tiers?.tools.length ?? server.status?.tool_count;
-  const services = account?.connected && !accountExpired ? googleServicesLabel(account.services) : "";
-  const detail = kind === "ready" ? [toolCount ? t("connections.row.tools", { count: toolCount }) : "", account?.connected ? account.email : "", services].filter(Boolean).join(" · ") || undefined : undefined;
+  const detail = kind === "ready" ? [toolCount ? t("connections.row.tools", { count: toolCount }) : ""].filter(Boolean).join(" · ") || undefined : undefined;
   const checked = kind === "ready" && checkedAt ? t("status.checked", { when: formatRelativeTime(checkedAt) }) : undefined;
   const rowError = kind === "api_disabled" ? t("connections.error.api_disabled", { name: apiName }) : error;
   const loginNote = (route.mode === "blocked" ? needsAuth : loopbackOnly && (needsAuth || phase === "waiting")) ? route.note : "";
@@ -392,33 +370,30 @@ function MCPRow({ server, checkRequest, refresh, refreshLocal, onEdit, onRemoved
   }
   const menu: RowMenuItem[] = [];
   if (!pluginId) menu.push({ key: "edit", label: t("mcp.menu.edit"), onSelect: onEdit });
-  if (isGog && account?.connected && !accountExpired) menu.push({ key: "sign_in_again", label: t("connections.menu.sign_in_again"), onSelect: onAuthorizeLocal }, { key: "verify", label: t("local.google.verify"), onSelect: () => void verifyGoogle() });
   const danger: DetailDanger = [{ key: "pause", label: paused ? t("detail.resume") : t("detail.pause"), onSelect: () => void setPaused(!paused) }];
   if (!pluginId && server.oauth?.connected) danger.push({ key: "disconnect", label: t("mcp.menu.disconnect"), onSelect: () => setConfirm("disconnect") });
-  if (isGog && account?.connected) danger.push({ key: "disconnect_google", label: t("local.google.disconnect"), onSelect: () => setConfirm("disconnect_google") });
   danger.push({ key: "remove", label: t("mcp.menu.remove"), remove: true, onSelect: () => setConfirm("remove") });
-  const confirmText = confirm === "remove" ? t("mcp.confirm.remove", { name: display }) : confirm === "disconnect_google" ? t("local.google.disconnect_confirm") : t("mcp.confirm.disconnect", { name: display });
+  const confirmText = confirm === "remove" ? t("mcp.confirm.remove", { name: display }) : t("mcp.confirm.disconnect", { name: display });
   let address = ""; try { const url = new URL(server.url); address = url.origin + url.pathname; } catch { address = ""; }
   const facts: string[] = [];
-  if (account?.connected) facts.push(`${t("connections.details.account", { email: account.email })} · ${account.scope === "read-send" ? t("local.google.granted_read_send") : t("local.google.granted_readonly")}`);
   const advanced: AdvancedFacts = {
     source, repo: repo ? { name: repo, stars: stars[repo] } : undefined, address: pluginId ? undefined : address, transport: pluginId ? undefined : server.transport ?? "streamable_http",
     headers: server.headers ? Object.keys(server.headers) : undefined, allow: server.tool_allowlist, deny: server.tool_denylist, scopes: server.oauth?.scopes, redirect: server.oauth?.redirect_policy,
     pkg: server.provenance?.origin === "community" && server.provenance.package ? `${server.provenance.package} ${server.provenance.version ?? ""}`.trim() : undefined,
-    project: isGog && google?.client.configured ? google.client.project_id || google.client.project_number : undefined,
-    previewNote: Boolean(preset?.googleAPIs),
+    project: preset?.googleAPIs && google?.client.configured ? google.client.project_id || google.client.project_number : undefined,
+    workspaceNote: Boolean(preset?.googleAPIs),
   };
   const help = (kind === "error" || kind === "api_disabled") && preset?.googleAPIs ? <div className="mcp-service-setup"><Disclosure title={t("google.help")} defaultOpen><GoogleSetupLinks preset={preset} docs /></Disclosure></div> : undefined;
   const leave = () => { onBack(); window.requestAnimationFrame(() => openButton.current?.focus()); };
   return <>
-    <ConnectionRowView name={display} mark={isGog ? "Gmail" : display} state={error ? "error" : phase} kind={kind} statusText={statusText} source={source}
+    <ConnectionRowView name={display} mark={display} state={error ? "error" : phase} kind={kind} statusText={statusText} source={source}
       detail={detail} checkedText={checked} primary={primary} onOpen={onOpen} openRef={openButton} error={rowError}>
       {loginNote && <div className="mcp-login-note"><p role="status">{loginNote}</p></div>}
     </ConnectionRowView>
-    {selected && detailSlot && createPortal(<Suspense fallback={null}><ConnectionDetailView name={display} mark={isGog ? "Gmail" : display} source={source} serverName={server.name} kind={kind} statusText={statusText} detail={detail} checkedText={checked}
+    {selected && detailSlot && createPortal(<Suspense fallback={null}><ConnectionDetailView name={display} mark={display} source={source} serverName={server.name} kind={kind} statusText={statusText} detail={detail} checkedText={checked}
       error={rowError} note={paused ? t("detail.paused_note") : loginNote || undefined} focusTool={focusTool} bots={connectionBots.value} onBotsAll={() => void connectionBots.setAll()} onBotsChosen={ids => void connectionBots.setChosen(ids)} allowances={allowances.allowances} onRevoke={allowances.revoke} onDropAllowance={allowances.drop} primary={primary} menu={menu} busy={busy} facts={facts} tiers={tiers} onTiers={setTiers} toolsError={toolsError} advanced={advanced} help={help}
       danger={danger} confirm={confirm ? { text: confirmText, submit: confirm === "remove" ? t("mcp.confirm.remove_submit") : t("mcp.confirm.disconnect_submit"), onCancel: () => setConfirm(null), onConfirm: () => void confirmAction() } : null}
-      onBack={leave} onRefresh={() => void refreshTools()} refreshing={refreshing} toolsUnavailable={noLiveAccount} /></Suspense>, detailSlot)}
+      onBack={leave} onRefresh={() => void refreshTools()} refreshing={refreshing} /></Suspense>, detailSlot)}
     {dialogSlot && createPortal(<>
       {vmSession && <VMOAuthDialog session={vmSession} serverName={server.name} title={display} onFinish={(status, detail) => { setVMSession(null); if (status === "complete") { void refresh(); void check(); } else { setPhase("auth"); setError(detail || ""); } }} />}
       {pasteOpen && <PasteBackDialog serverName={server.name} title={display} popup={pastePopup} onFinish={(status, detail) => { setPasteOpen(false); setPastePopup(null); if (status === "complete") { void refresh(); void check(); } else { setPhase("auth"); setError(status === "cancelled" ? "" : detail || ""); } }} />}

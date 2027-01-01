@@ -41,8 +41,6 @@ These modules are compiled into the programs under `cmd/`. The list comes from `
 | `modernc.org/sqlite` | v1.42.2 | BSD-3-Clause | https://pkg.go.dev/modernc.org/sqlite@v1.42.2 |
 | `mvdan.cc/sh/v3` | v3.13.0 | BSD-3-Clause | https://pkg.go.dev/mvdan.cc/sh/v3@v3.13.0 |
 
-The program `gogcli` is not a Go dependency of the TOFI binaries. The images in sections 4 and 5 build it separately.
-
 ## 2. Web app runtime dependencies
 
 These are the `dependencies` of `ui/package.json`. Versions and license names come from `ui/package-lock.json`. Their own dependencies are pinned in the same lock file.
@@ -112,7 +110,6 @@ The build files are `deploy/microvm/Dockerfile`, `deploy/microvm/build-images.sh
 | `@playwright/mcp` (Playwright MCP server) | 0.0.83 | Apache-2.0 | https://github.com/microsoft/playwright-mcp |
 | `playwright` and `playwright-core` | 1.64.0-alpha-1790635538000 | Apache-2.0 | https://github.com/microsoft/playwright |
 | open-computer-use (iFurySt) | 1.1.2 | MIT | https://github.com/iFurySt/open-computer-use |
-| gogcli (`gog`) | v0.40.0 | MIT | https://github.com/openclaw/gogcli |
 | python-pptx | 1.0.2 | MIT | https://github.com/scanny/python-pptx |
 | Python packages from the distribution: openpyxl, python-docx, matplotlib, pandas, reportlab, pypdf, Pillow, lxml, XlsxWriter, typing-extensions, python3-gi, Requests, Beautiful Soup, Soup Sieve, PyYAML, tabulate, xlrd | distribution versions | Each package declares its own license | https://packages.ubuntu.com/ |
 | LibreOffice (core, Writer, Calc, Impress) | distribution version | MPL-2.0 | https://www.libreoffice.org/ |
@@ -137,13 +134,11 @@ These are the `FROM` lines in the Dockerfiles of this repository. Each base imag
 | `scratch` (guest artifact stage, `Dockerfile`) | n/a | Empty image | https://hub.docker.com/_/scratch |
 | `mirror.gcr.io/library/alpine` (TOFI runtime image, `Dockerfile`) | 3.22 | Each package declares its own license | https://hub.docker.com/_/alpine |
 | `mirror.gcr.io/library/golang` (`deploy/mcp-runner/Dockerfile`, tool runner build stage) | 1.25.11-bookworm | BSD-3-Clause (Go); Debian packages: each its own | https://hub.docker.com/_/golang |
-| `mirror.gcr.io/library/golang` (gogcli build stage, `deploy/microvm/Dockerfile` and `deploy/mcp-runner/Dockerfile`) | 1.26.8-bookworm (pinned by digest) | BSD-3-Clause (Go); Debian packages: each its own | https://hub.docker.com/_/golang |
 | `mirror.gcr.io/library/node` (`deploy/mcp-runner/Dockerfile`, tool runner image; `deploy/microvm/Dockerfile`, Node.js runtime stage) | 22-bookworm-slim | Node.js: MIT; Debian packages: each its own | https://hub.docker.com/_/node |
 | `mirror.gcr.io/library/ubuntu` (Guest image base, `deploy/microvm/Dockerfile`) | 24.04 | Each package declares its own license | https://hub.docker.com/_/ubuntu |
 | `mirror.gcr.io/library/debian` (aarch64 Guest base, set as `COMPUTER_BASE` by `build-images.sh`) | trixie-slim | Each package declares its own license | https://hub.docker.com/_/debian |
 | `mirror.gcr.io/library/python` (Worker image, `deploy/microvm/Worker.Dockerfile`) | 3.12-slim | PSF-2.0 (Python); Debian packages: each its own | https://hub.docker.com/_/python |
 
-The tool runner image also installs Debian packages (`python3`, `python3-venv`, `python3-pip`, `iproute2`, `iptables`, `util-linux`, `ca-certificates`) and `gog` (gogcli v0.40.0, license: see upstream).
 
 ## 6. Built-in Skills adapted from open-source Skills
 

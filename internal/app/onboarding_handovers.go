@@ -123,7 +123,7 @@ func (s *Server) handoverCapabilities(ctx context.Context) handoverCapabilities 
 				if server.OAuth != nil && server.OAuth.Connected {
 					caps.Needs[server.Name] = true
 				}
-				if server.Name == "local_gog" && s.mcpServerUsable(ctx, "local_gog") {
+				if server.Name == "google-gmail" && server.OAuth != nil && server.OAuth.Connected {
 					caps.Needs["gmail"] = true
 				}
 			}

@@ -313,7 +313,7 @@ func TestOAuthCompletionGoogleSetupNamesAgenticClient(t *testing.T) {
 	page := completionFixture("success")
 	page.Setup = "enable"
 	writeOAuthCompletion(w, http.StatusOK, page)
-	if !strings.Contains(w.Body.String(), "AI-powered agent") || !strings.Contains(w.Body.String(), "Developer Preview Program") {
+	if !strings.Contains(w.Body.String(), "AI-powered agent") || !strings.Contains(w.Body.String(), "Personal mode") || strings.Contains(w.Body.String(), "Developer Preview Program") {
 		t.Error("the failure-path Google setup section does not name the agentic client setting")
 	}
 	// A connection that works shows neither line.

@@ -16,11 +16,6 @@ func oauthServicePage(identity extensions.OAuthServiceIdentity) oauthCompletionP
 		return page
 	}
 	page.ServiceName = identity.Name
-	if identity.Name == "Google (gogcli)" && identity.URL == "" {
-		// The local gog flow has no MCP endpoint; it authorizes a Google account, so it wears the Google mark.
-		page.LogoURL = oauthLogoGoogle
-		return page
-	}
 	u, err := url.Parse(identity.URL)
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" || u.RawQuery != "" || u.Fragment != "" {
 		return page
@@ -29,7 +24,9 @@ func oauthServicePage(identity extensions.OAuthServiceIdentity) oauthCompletionP
 		page.ServiceName, page.LogoURL, page.DocsURL = "Notion", oauthLogoNotion, "https://www.notion.com/help/notion-mcp"
 		return page
 	}
-	if strings.TrimSuffix(u.Path, "/") != "/mcp/v1" {
+	// /mcp/v1 is the form-elicitation endpoint; /mcp/v1self is the fallback Tofi's presets use, because the
+	// MCP client does not answer form elicitation. Both are the same service.
+	if path := strings.TrimSuffix(u.Path, "/"); path != "/mcp/v1" && path != "/mcp/v1self" {
 		return page
 	}
 	products := map[string]struct{ name, api, product, logo string }{
@@ -39,6 +36,8 @@ func oauthServicePage(identity extensions.OAuthServiceIdentity) oauthCompletionP
 		"sheetsmcp.googleapis.com":   {"Google Sheets", "sheets.googleapis.com", "sheets/api", oauthLogoSheets},
 		"slidesmcp.googleapis.com":   {"Google Slides", "slides.googleapis.com", "slides/api", oauthLogoSlides},
 		"calendarmcp.googleapis.com": {"Google Calendar", "calendar-json.googleapis.com", "calendar/api", oauthLogoCalendar},
+		"chatmcp.googleapis.com":     {"Google Chat", "chat.googleapis.com", "chat/api", oauthLogoGoogle},
+		"tasksmcp.googleapis.com":    {"Google Tasks", "tasks.googleapis.com", "tasks", oauthLogoGoogle},
 	}
 	if product, ok := products[u.Hostname()]; ok {
 		page.ServiceName, page.LogoURL = product.name, product.logo
@@ -86,7 +85,7 @@ func oauthVerifiedPage(page *oauthCompletionPage, inspection extensions.MCPInspe
 
 // googleAPILabel names an API for the "Enable ..." button: the service, and which of its two switches (api or mcp).
 func googleAPILabel(api string) (name, kind string) {
-	for service, name := range map[string]string{googleapi.Gmail: "Gmail", googleapi.Calendar: "Google Calendar", googleapi.Drive: "Google Drive", googleapi.Docs: "Google Docs", googleapi.Sheets: "Google Sheets", googleapi.Slides: "Google Slides"} {
+	for service, name := range map[string]string{googleapi.Gmail: "Gmail", googleapi.Calendar: "Google Calendar", googleapi.Drive: "Google Drive", googleapi.Docs: "Google Docs", googleapi.Sheets: "Google Sheets", googleapi.Slides: "Google Slides", googleapi.Chat: "Google Chat", googleapi.Tasks: "Google Tasks"} {
 		if googleapi.ServiceAPI[service] == api {
 			return name, "api"
 		}

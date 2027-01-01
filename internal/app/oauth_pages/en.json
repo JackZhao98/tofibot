@@ -19,8 +19,8 @@
  "return_link": "Back to Tofi",
  "setup_enable_heading": "Enable the service",
  "setup_enable_body": "In the same Google Cloud project as the OAuth client, enable the services below, then return to Tofi and refresh the tools.",
- "setup_preview": "The Cloud project must be enrolled in the Google Workspace Developer Preview Program (developers.google.com/workspace/preview). Otherwise every tool call is still rejected after authorization succeeds.",
- "setup_agent_client": "The OAuth client must have \"Use this client for an AI-powered agent\" checked. From 2026-11-11 Workspace MCP rejects unmarked clients, and from 2026-11-12 the setting is fixed, so a new client is required.",
+ "setup_personal": "For a personal Google account, Personal mode onboarding in the Google Cloud console creates the project, enables the APIs and MCP services, and creates the OAuth client in one page. No app verification or Developer Preview enrolment is needed.",
+ "setup_agent_client": "The OAuth client must have \"Use this client for an AI-powered agent\" checked. Workspace MCP rejects unmarked clients, and the setting cannot be changed on an existing client, so create a new one.",
  "nav_label": "Google setup",
  "enable_named": "Enable {label}",
  "enable_api": "Enable the product API",
@@ -39,10 +39,7 @@
  "msg_auth_rejected": "Authorization was saved, but the service does not accept this sign-in yet. Return to Tofi and authorize again.",
  "msg_saved_unusable": "Authorization saved, but the tools aren't usable yet. ",
  "msg_saved_unreadable": "Authorization saved, but the tools can't be read right now. ",
- "msg_gog_failed": "Google authorization could not be completed. Return to Tofi and try again.",
- "msg_gog_saved": "Authorization saved, but Gmail can't be read right now. Check in Tofi.",
- "msg_gog_ok": "Connected. Gmail is readable.",
  "diag_api_disabled": "Google reports the API is not enabled. In the same project as the OAuth client, enable the product API and the MCP service, then refresh the tools.",
  "diag_access_denied": "Google denied access. If the app is in testing mode, check that the current account is a test user; an account or organization restriction is also possible.",
- "diag_permission_denied": "Google refused to list the tools. First confirm the Cloud project is enrolled in the Google Workspace Developer Preview Program, then that the OAuth client has \"Use this client for an AI-powered agent\" checked (from 2026-11-11 Workspace MCP rejects unmarked clients; the setting is fixed after 11-12, so a new client is required); finally check the API / MCP enablement and the account's permissions. A 401 / 403 alone cannot tell which one it is."
+ "diag_permission_denied": "Google refused to list the tools. Confirm the OAuth client has \"Use this client for an AI-powered agent\" checked (Workspace MCP rejects unmarked clients, and the setting cannot be changed on an existing client, so create a new one), then check the API and MCP enablement in the client's project and the account's permissions. A 401 or 403 alone cannot tell which one it is."
 }

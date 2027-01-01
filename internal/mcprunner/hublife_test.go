@@ -44,7 +44,7 @@ func TestSlowOpenOfOneAccountDoesNotBlockAnother(t *testing.T) {
 
 func TestIdleAccountsAreEvictedSoCapacityIsNotExhaustedForever(t *testing.T) {
 	hub, root := newTestHub(t, func(c *HubConfig) { c.MaxAccounts = 1; c.AccountIdleTimeout = time.Hour })
-	install := map[string]any{"id": "gog", "kind": "builtin_gog"}
+	install := fixtureInstall("fixture")
 	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), install); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d", w.Code)
 	}
@@ -72,17 +72,17 @@ func TestIdleAccountsAreEvictedSoCapacityIsNotExhaustedForever(t *testing.T) {
 	// A's state survived eviction and the next request opens it again (evicting B first).
 	hub.evictIdle(time.Now().Add(48 * time.Hour))
 	w := call(hub, http.MethodGet, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), nil)
-	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "gog") {
+	if w.Code != http.StatusOK || !strings.Contains(w.Body.String(), "fixture") {
 		t.Fatalf("A lost its plugin: %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "gog")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture")); err != nil {
 		t.Fatal(err)
 	}
 }
 
 func TestPurgedAccountIsNeverServedAgain(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	install := map[string]any{"id": "gog", "kind": "builtin_gog"}
+	install := fixtureInstall("fixture")
 	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), install); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d", w.Code)
 	}

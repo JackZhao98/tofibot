@@ -29,7 +29,7 @@ var revisableTools = map[string]bool{
 	"get_context_usage": true, "search_history": true, "inspect_recent_runs": true, "read_workspace_activity": true, "list_computers": true, "list_bots": true,
 	"list_skills": true, "list_mcp_servers": true, "search_mcp_tools": true, "search_mcp_catalog": true, "workflow_guide": true,
 	"read_workflow_guide": true, "computer_help": true, "workspace_capabilities": true, "read_skill": true, "read_skill_file": true,
-	"web_search": true, "web_fetch": true, "manual": true, "update_plan": true, "extension_status": true, "google_drive_read": true,
+	"web_search": true, "web_fetch": true, "manual": true, "update_plan": true, "extension_status": true,
 	// Posting into this chat. A Bot woken by it runs as a child run, which the family walk checks on its own.
 	"send_message": true, "say": true, "display_content": true, "react_to_message": true,
 }
