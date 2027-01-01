@@ -13,7 +13,9 @@ import (
 	"strings"
 )
 
-// Service keys are the ones TOFI offers: the gogcli Gmail path, and the six Workspace MCP servers.
+// Service keys are the ones TOFI offers: the eight generally available Workspace MCP
+// servers (Gmail, Drive, Docs, Sheets, Slides, Calendar, Chat and Tasks; the People API server stays out because
+// it serves MCP from the product host and has no separate MCP service to enable).
 const (
 	Gmail    = "gmail"
 	Calendar = "calendar"
@@ -21,9 +23,11 @@ const (
 	Docs     = "docs"
 	Sheets   = "sheets"
 	Slides   = "slides"
+	Chat     = "chat"
+	Tasks    = "tasks"
 )
 
-// ServiceAPI is the product API a service calls (gogcli talks to it directly; the Workspace MCP servers need it too).
+// ServiceAPI is the product API behind a service; the Workspace MCP servers need it enabled too.
 var ServiceAPI = map[string]string{
 	Gmail:    "gmail.googleapis.com",
 	Calendar: "calendar-json.googleapis.com",
@@ -31,9 +35,14 @@ var ServiceAPI = map[string]string{
 	Docs:     "docs.googleapis.com",
 	Sheets:   "sheets.googleapis.com",
 	Slides:   "slides.googleapis.com",
+	Chat:     "chat.googleapis.com",
+	// The Tasks MCP server needs no separate product API enabled; the id is still the one Google's console
+	// knows, so an enable link built from it lands on the right page when a project has not turned it on.
+	Tasks: "tasks.googleapis.com",
 }
 
-// ServiceMCPAPI is the Workspace MCP service of the same product (Developer Preview).
+// ServiceMCPAPI is the Workspace MCP service of the same product. Both it and the product API must be enabled
+// in the project that owns the OAuth client; Personal mode onboarding enables both.
 var ServiceMCPAPI = map[string]string{
 	Gmail:    "gmailmcp.googleapis.com",
 	Calendar: "calendarmcp.googleapis.com",
@@ -41,6 +50,8 @@ var ServiceMCPAPI = map[string]string{
 	Docs:     "docsmcp.googleapis.com",
 	Sheets:   "sheetsmcp.googleapis.com",
 	Slides:   "slidesmcp.googleapis.com",
+	Chat:     "chatmcp.googleapis.com",
+	Tasks:    "tasksmcp.googleapis.com",
 }
 
 var knownAPI = func() map[string]bool {

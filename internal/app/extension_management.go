@@ -160,6 +160,9 @@ func (s *Server) routeExtensions(w http.ResponseWriter, r *http.Request, p strin
 		if e != nil {
 			writeErr(w, 400, "extensions", e.Error())
 		} else {
+			if !in.GoogleClient {
+				s.rememberGoogleClient(in.URL, in.OAuth)
+			}
 			s.writeExtensionSaved(w, http.StatusOK)
 		}
 		return true
@@ -208,6 +211,7 @@ func (s *Server) routeExtensions(w http.ResponseWriter, r *http.Request, p strin
 		if e != nil {
 			writeErr(w, 400, "extensions", e.Error())
 		} else {
+			s.rememberGoogleClient(in.URL, in.OAuth)
 			s.writeExtensionSaved(w, http.StatusOK)
 		}
 		return true

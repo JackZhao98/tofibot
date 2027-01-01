@@ -112,14 +112,14 @@ func TestPrivateHTTPRequiresTokenAndNeverReplaysUnknownTool(t *testing.T) {
 	}
 }
 
-func TestGogPluginToolRouteDoesNotMatchGogOAuthRoute(t *testing.T) {
+func TestPluginToolRoute(t *testing.T) {
 	startFile := filepath.Join(t.TempDir(), "starts")
-	r, err := New([]Spec{{ID: "gog", Command: os.Args[0], Args: []string{"-test.run=TestRunnerHelperProcess"}, WorkDir: t.TempDir(), Env: map[string]string{"TOFI_MCP_RUNNER_HELPER": "1", "TOFI_MCP_RUNNER_STARTS": startFile}}}, time.Minute)
+	r, err := New([]Spec{{ID: "fixture", Command: os.Args[0], Args: []string{"-test.run=TestRunnerHelperProcess"}, WorkDir: t.TempDir(), Env: map[string]string{"TOFI_MCP_RUNNER_HELPER": "1", "TOFI_MCP_RUNNER_STARTS": startFile}}}, time.Minute)
 	if err != nil {
 		t.Fatal(err)
 	}
 	defer r.Close()
-	request := httptest.NewRequest(http.MethodGet, "/v1/plugins/gog/tools", nil)
+	request := httptest.NewRequest(http.MethodGet, "/v1/plugins/fixture/tools", nil)
 	request.Header.Set("Authorization", "Bearer secret")
 	w := httptest.NewRecorder()
 	r.Handler("secret").ServeHTTP(w, request)
@@ -344,7 +344,7 @@ func TestPluginIsLaunchedFromItsDirectoryWithARelativeCommand(t *testing.T) {
 	if got, _ := filepath.EvalSymlinks(lines[len(lines)-1]); got != func() string { p, _ := filepath.EvalSymlinks(work); return p }() {
 		t.Fatalf("cwd = %q, want %q", lines[len(lines)-1], work)
 	}
-	if got := launchCommand(Spec{Command: "/usr/local/bin/gog", WorkDir: work}); got != "/usr/local/bin/gog" {
+	if got := launchCommand(Spec{Command: "/usr/local/bin/fixture-tool", WorkDir: work}); got != "/usr/local/bin/fixture-tool" {
 		t.Fatalf("bundled binary is launched as %q", got)
 	}
 }

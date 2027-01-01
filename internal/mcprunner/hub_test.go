@@ -2,6 +2,7 @@ package mcprunner
 
 import (
 	"bytes"
+	"context"
 	"crypto/sha256"
 	"encoding/base64"
 	"encoding/hex"
@@ -9,9 +10,11 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"os/exec"
 	"path/filepath"
 	"strings"
 	"sync"
+	"syscall"
 	"testing"
 )
 
@@ -22,20 +25,56 @@ const (
 
 var testMaster = bytes.Repeat([]byte{7}, 32)
 
-func fakeGog(t *testing.T) {
-	t.Helper()
-	path := filepath.Join(t.TempDir(), "gog")
-	if err := os.WriteFile(path, []byte("#!/bin/sh\nexit 0\n"), 0700); err != nil {
-		t.Fatal(err)
+// fixtureInstall is a package install that needs no network: fakeNPM serves it.
+// It carries one secret so tests can check secret-file handling per account.
+func fixtureInstall(id string) map[string]any {
+	return map[string]any{"id": id, "kind": "npm", "package": "@example/fixture-server", "version": "1.2.3", "binary": "fixture-server", "env": map[string]string{"FIXTURE_TOKEN": "fixture-token-" + id}}
+}
+
+func fixtureInstallRequest(id string) InstallRequest {
+	return InstallRequest{ID: id, Kind: "npm", Package: "@example/fixture-server", Version: "1.2.3", Binary: "fixture-server"}
+}
+
+// pluginSpec is the installed spec of one plugin, for tests that inspect it.
+func (r *Runner) pluginSpec(id string) (Spec, error) {
+	p, err := r.get(id)
+	if err != nil {
+		return Spec{}, err
 	}
-	old := gogBinary
-	gogBinary = path
-	t.Cleanup(func() { gogBinary = old })
+	return p.spec, nil
+}
+
+// runPluginShell runs a command the way a plugin child runs: the spec's
+// environment (secrets read from their files, never through links) and
+// confinement. Root isolation tests point spec.Command at /bin/sh.
+func runPluginShell(ctx context.Context, spec Spec, input []byte, args ...string) ([]byte, error) {
+	env := []string{"PATH=/usr/local/bin:/usr/bin:/bin", "LANG=C.UTF-8", "TMPDIR=" + spec.tmpDir()}
+	for key, value := range spec.Env {
+		env = append(env, key+"="+value)
+	}
+	for key, path := range spec.SecretEnv {
+		data, err := spec.readInPlugin(path)
+		if err != nil {
+			return nil, err
+		}
+		env = append(env, key+"="+strings.TrimSpace(string(data)))
+	}
+	command, launchArgs, cred := confine(spec.Cred, spec.Limits, spec.Sandbox, spec.Command, args)
+	cmd := exec.CommandContext(ctx, command, launchArgs...)
+	cmd.Dir = spec.WorkDir
+	cmd.Env = env
+	if cred != nil {
+		cmd.SysProcAttr = &syscall.SysProcAttr{Credential: cred}
+	}
+	if input != nil {
+		cmd.Stdin = bytes.NewReader(input)
+	}
+	return cmd.Output()
 }
 
 func newTestHub(t *testing.T, mutate func(*HubConfig)) (*Hub, string) {
 	t.Helper()
-	fakeGog(t)
+	fakeNPMBinary(t, sri('A'), "fixture-server")
 	root := t.TempDir()
 	cfg := HubConfig{Root: root, Master: testMaster, MinFreeBytes: MinFreeDisabled}
 	if mutate != nil {
@@ -46,10 +85,6 @@ func newTestHub(t *testing.T, mutate func(*HubConfig)) (*Hub, string) {
 		// t.TempDir makes root-only 0700 directories; production roots are
 		// traversable, so open the test paths the account uids must cross.
 		traversableForAccounts(t, root)
-		traversableForAccounts(t, filepath.Dir(gogBinary))
-		if err := os.Chmod(gogBinary, 0755); err != nil {
-			t.Fatal(err)
-		}
 	}
 	hub, err := NewHub(cfg)
 	if err != nil {
@@ -95,7 +130,7 @@ func TestAccountTokensAreScopedAndDeterministic(t *testing.T) {
 
 func TestHubRefusesAnotherAccountsTokenWithoutTouchingItsState(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	for _, path := range []string{"/a/" + accountB + "/v1/plugins", "/a/" + accountB + "/mcp/gog", "/a/" + accountB + "/v1/plugins/gog/gog/status", "/a/" + accountB + "/v1/import"} {
+	for _, path := range []string{"/a/" + accountB + "/v1/plugins", "/a/" + accountB + "/mcp/plug", "/a/" + accountB + "/v1/plugins/fixture/tools", "/a/" + accountB + "/v1/import"} {
 		for _, method := range []string{http.MethodGet, http.MethodPost, http.MethodDelete} {
 			if w := call(hub, method, path, tokenOf(accountA), map[string]any{}); w.Code != http.StatusUnauthorized {
 				t.Fatalf("%s %s with account A's token: %d", method, path, w.Code)
@@ -164,26 +199,28 @@ func TestHubRefusesPathTricks(t *testing.T) {
 
 func TestHubKeepsPluginsAndStateSeparatePerAccount(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	install := map[string]any{"id": "gog", "kind": "builtin_gog"}
+	install := fixtureInstall("fixture")
+	install["env"] = map[string]string{"FIXTURE_TOKEN": "token-a"}
 	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), install); w.Code != http.StatusCreated {
 		t.Fatalf("install A: %d %s", w.Code, w.Body.String())
 	}
 	w := call(hub, http.MethodGet, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), nil)
-	if w.Code != 200 || strings.Contains(w.Body.String(), "gog") {
+	if w.Code != 200 || strings.Contains(w.Body.String(), "fixture") {
 		t.Fatalf("B sees A's plugin: %d %s", w.Code, w.Body.String())
 	}
+	install["env"] = map[string]string{"FIXTURE_TOKEN": "token-b"}
 	if w := call(hub, http.MethodPost, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), install); w.Code != http.StatusCreated {
 		t.Fatalf("B installs its own: %d %s", w.Code, w.Body.String())
 	}
-	keyA, _ := os.ReadFile(filepath.Join(root, "accounts", accountA, "state", "plugins", "gog", "keyring-password"))
-	keyB, _ := os.ReadFile(filepath.Join(root, "accounts", accountB, "state", "plugins", "gog", "keyring-password"))
+	keyA, _ := os.ReadFile(filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN"))
+	keyB, _ := os.ReadFile(filepath.Join(root, "accounts", accountB, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN"))
 	if len(keyA) == 0 || len(keyB) == 0 || bytes.Equal(keyA, keyB) {
-		t.Fatal("accounts share a keyring password")
+		t.Fatal("accounts share a plugin secret")
 	}
-	if w := call(hub, http.MethodDelete, "/a/"+accountB+"/v1/plugins/gog", tokenOf(accountB), nil); w.Code != 200 {
+	if w := call(hub, http.MethodDelete, "/a/"+accountB+"/v1/plugins/fixture", tokenOf(accountB), nil); w.Code != 200 {
 		t.Fatalf("remove B: %d %s", w.Code, w.Body.String())
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "gog")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture")); err != nil {
 		t.Fatalf("removing B's plugin touched A: %v", err)
 	}
 	// The manifest is outside the directory plugin code can write.
@@ -202,7 +239,7 @@ func TestHubKeepsPluginsAndStateSeparatePerAccount(t *testing.T) {
 func TestHubPurgeRemovesOnlyThatAccount(t *testing.T) {
 	hub, root := newTestHub(t, nil)
 	for _, id := range []string{accountA, accountB} {
-		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 			t.Fatalf("install %s: %d", id, w.Code)
 		}
 	}
@@ -215,17 +252,17 @@ func TestHubPurgeRemovesOnlyThatAccount(t *testing.T) {
 	if _, err := os.Stat(filepath.Join(root, "accounts", accountA)); !os.IsNotExist(err) {
 		t.Fatalf("state survived the purge: %v", err)
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", accountB, "state", "plugins", "gog")); err != nil {
+	if _, err := os.Stat(filepath.Join(root, "accounts", accountB, "state", "plugins", "fixture")); err != nil {
 		t.Fatalf("purge of A removed B's data: %v", err)
 	}
 }
 
 func TestHubRefusesManifestThatPointsIntoAnotherAccount(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	if w := call(hub, http.MethodPost, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+	if w := call(hub, http.MethodPost, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 		t.Fatalf("install B: %d", w.Code)
 	}
-	victim := filepath.Join(root, "accounts", accountB, "state", "plugins", "gog")
+	victim := filepath.Join(root, "accounts", accountB, "state", "plugins", "fixture")
 	dir := filepath.Join(root, "accounts", accountA)
 	if err := os.MkdirAll(dir, 0700); err != nil {
 		t.Fatal(err)
@@ -233,8 +270,7 @@ func TestHubRefusesManifestThatPointsIntoAnotherAccount(t *testing.T) {
 	for name, spec := range map[string]Spec{
 		"work dir":   {ID: "evil", Kind: "npm", Command: filepath.Join(dir, "state", "plugins", "evil", "bin"), WorkDir: victim},
 		"command":    {ID: "evil", Kind: "npm", Command: filepath.Join(victim, "bin"), WorkDir: filepath.Join(dir, "state", "plugins", "evil")},
-		"secret env": {ID: "evil", Kind: "npm", Command: filepath.Join(dir, "state", "plugins", "evil", "bin"), WorkDir: filepath.Join(dir, "state", "plugins", "evil"), SecretEnv: map[string]string{"K": filepath.Join(victim, "keyring-password")}},
-		"fake gog":   {ID: "evil", Kind: "builtin_gog", Command: "/bin/sh", WorkDir: filepath.Join(dir, "state", "plugins", "evil")},
+		"secret env": {ID: "evil", Kind: "npm", Command: filepath.Join(dir, "state", "plugins", "evil", "bin"), WorkDir: filepath.Join(dir, "state", "plugins", "evil"), SecretEnv: map[string]string{"K": filepath.Join(victim, "secrets", "FIXTURE_TOKEN")}},
 	} {
 		data, _ := json.Marshal([]InstalledRecord{{Spec: spec}})
 		if err := os.WriteFile(filepath.Join(dir, "manifest.json"), data, 0600); err != nil {
@@ -311,10 +347,10 @@ func TestUIDsAreDistinctPersistentAndNeverReused(t *testing.T) {
 		t.Fatalf("children of A would not run as uid %d", a)
 	}
 	// Installing a plugin hands its whole directory to the account.
-	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+	if w := call(hub, http.MethodPost, "/a/"+accountA+"/v1/plugins", tokenOf(accountA), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 		t.Fatalf("install: %d %s", w.Code, w.Body.String())
 	}
-	if owner[filepath.Join(root, "accounts", accountA, "state", "plugins", "gog", "keyring-password")] != a {
+	if owner[filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture", "secrets", "FIXTURE_TOKEN")] != a {
 		t.Fatal("plugin files were not given to the account uid")
 	}
 	// Deleting an account keeps its uid reserved; a new account never inherits it.
@@ -381,13 +417,13 @@ func importResults(t *testing.T, w *httptest.ResponseRecorder) []ImportResult {
 
 func TestImportRestoresDataVerifiesItAndNeverOverwrites(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	files := []ImportFile{importFile("keyring-password", "guest-keyring-password"), importFile("gog-account.json", `{"email":"user@example.test"}`), importFile("home/.config/gogcli/keyring/token", "synthetic-token"), importFile("home/empty", "")}
-	request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Files: files}}}
+	files := []ImportFile{importFile("home/account.json", `{"email":"user@example.test"}`), importFile("home/.config/fixture/token", "synthetic-token"), importFile("home/empty", ""), importFile("home/nested/state.json", "{}")}
+	request := ImportRequest{Plugins: []ImportPlugin{{Request: fixtureInstallRequest("fixture"), Files: files}}}
 	got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request))
 	if len(got) != 1 || got[0].State != ImportInstalled || !got[0].Identical || got[0].Files != 4 {
 		t.Fatalf("first import: %+v", got)
 	}
-	plugin := filepath.Join(root, "accounts", accountA, "state", "plugins", "gog")
+	plugin := filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture")
 	for _, f := range files {
 		data, err := os.ReadFile(filepath.Join(plugin, filepath.FromSlash(f.Path)))
 		want, _ := base64.StdEncoding.DecodeString(f.DataBase64)
@@ -400,7 +436,7 @@ func TestImportRestoresDataVerifiesItAndNeverOverwrites(t *testing.T) {
 	}
 	// The plugin is recorded: a Runner restarted from the manifest has it.
 	specs, err := LoadRecords(filepath.Join(root, "accounts", accountA, "manifest.json"))
-	if err != nil || len(specs) != 1 || specs[0].ID != "gog" {
+	if err != nil || len(specs) != 1 || specs[0].ID != "fixture" {
 		t.Fatalf("manifest %v %v", specs, err)
 	}
 	// Same data again: present and identical, nothing rewritten.
@@ -409,24 +445,24 @@ func TestImportRestoresDataVerifiesItAndNeverOverwrites(t *testing.T) {
 		t.Fatalf("second import: %+v", got)
 	}
 	// Different data for a plugin that exists: kept as is, reported as different.
-	request.Plugins[0].Files = []ImportFile{importFile("gog-account.json", `{"email":"other@example.test"}`)}
+	request.Plugins[0].Files = []ImportFile{importFile("home/account.json", `{"email":"other@example.test"}`)}
 	got = importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request))
 	if got[0].State != ImportPresent || got[0].Identical {
 		t.Fatalf("third import: %+v", got)
 	}
-	if data, _ := os.ReadFile(filepath.Join(plugin, "gog-account.json")); string(data) != `{"email":"user@example.test"}` {
+	if data, _ := os.ReadFile(filepath.Join(plugin, "home", "account.json")); string(data) != `{"email":"user@example.test"}` {
 		t.Fatalf("import overwrote an installed plugin: %s", data)
 	}
 	// Account B got nothing.
-	if w := call(hub, http.MethodGet, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), nil); strings.Contains(w.Body.String(), "gog") {
+	if w := call(hub, http.MethodGet, "/a/"+accountB+"/v1/plugins", tokenOf(accountB), nil); strings.Contains(w.Body.String(), "fixture") {
 		t.Fatal("import leaked into another account")
 	}
 }
 
 func TestImportRefusesPathsOutsidePluginData(t *testing.T) {
 	hub, root := newTestHub(t, nil)
-	for _, path := range []string{"../escape", "home/../../escape", "/etc/passwd", "plugins/other/x", "manifest.json", "secrets/KEY", "node_modules/x", "home/./x", "home//x", "home\\x", "", "home/..", "keyring-password/../x"} {
-		request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Files: []ImportFile{importFile(path, "x")}}}}
+	for _, path := range []string{"../escape", "home/../../escape", "/etc/passwd", "plugins/other/x", "manifest.json", "secrets/KEY", "node_modules/x", "home/./x", "home//x", "home\\x", "", "home/..", "secret-file/../x"} {
+		request := ImportRequest{Plugins: []ImportPlugin{{Request: fixtureInstallRequest("fixture"), Files: []ImportFile{importFile(path, "x")}}}}
 		got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request))
 		if got[0].State != ImportFailed {
 			t.Fatalf("%q imported: %+v", path, got)
@@ -435,8 +471,8 @@ func TestImportRefusesPathsOutsidePluginData(t *testing.T) {
 	if entries, _ := os.ReadDir(filepath.Join(root, "accounts", accountA, "state", "plugins")); len(entries) != 0 {
 		t.Fatalf("a refused import left a plugin behind: %v", entries)
 	}
-	// A package's data may not carry gog-only names.
-	request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "x", Kind: "npm", Package: "p", Version: "1.0.0", Binary: "b"}, Files: []ImportFile{importFile("keyring-password", "x")}}}}
+	// A package's data may not carry names outside home/.
+	request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "x", Kind: "npm", Package: "p", Version: "1.0.0", Binary: "b"}, Files: []ImportFile{importFile("secret-file", "x")}}}}
 	if got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request)); got[0].State != ImportFailed {
 		t.Fatalf("%+v", got)
 	}
@@ -446,11 +482,11 @@ func TestImportRefusesBadDigestAndLeavesNothing(t *testing.T) {
 	hub, root := newTestHub(t, nil)
 	bad := importFile("home/a", "content")
 	bad.SHA256 = strings.Repeat("0", 64)
-	request := ImportRequest{Plugins: []ImportPlugin{{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Files: []ImportFile{bad}}}}
+	request := ImportRequest{Plugins: []ImportPlugin{{Request: fixtureInstallRequest("fixture"), Files: []ImportFile{bad}}}}
 	if got := importResults(t, call(hub, http.MethodPost, "/a/"+accountA+"/v1/import", tokenOf(accountA), request)); got[0].State != ImportFailed {
 		t.Fatalf("%+v", got)
 	}
-	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "gog")); !os.IsNotExist(err) {
+	if _, err := os.Stat(filepath.Join(root, "accounts", accountA, "state", "plugins", "fixture")); !os.IsNotExist(err) {
 		t.Fatal("a failed import left its directory")
 	}
 	if specs, _ := LoadRecords(filepath.Join(root, "accounts", accountA, "manifest.json")); len(specs) != 0 {
@@ -469,7 +505,7 @@ func TestImportWriteRefusesSymlinks(t *testing.T) {
 	if err := os.Symlink(outside, filepath.Join(target, "home")); err != nil {
 		t.Fatal(err)
 	}
-	files, _, err := decodeImportFiles("builtin_gog", []ImportFile{importFile("home/stolen", "x")})
+	files, _, err := decodeImportFiles("npm", []ImportFile{importFile("home/stolen", "x")})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -493,7 +529,7 @@ func TestImportWriteRefusesSymlinks(t *testing.T) {
 	if err := os.Symlink(filepath.Join(outside, "x"), filepath.Join(target, "home", "link")); err != nil {
 		t.Fatal(err)
 	}
-	files, _, _ = decodeImportFiles("builtin_gog", []ImportFile{importFile("home/link", "y")})
+	files, _, _ = decodeImportFiles("npm", []ImportFile{importFile("home/link", "y")})
 	if err := writeImportFiles(tr, files); err == nil {
 		t.Fatal("wrote over a symlink")
 	}
@@ -538,5 +574,26 @@ func traversableForAccounts(t *testing.T, dir string) {
 		if err := os.Chmod(d, info.Mode().Perm()|0o011); err != nil {
 			t.Fatal(err)
 		}
+	}
+}
+
+// A manifest from before the Google (gogcli) plugin was removed loads without
+// it: the entry is dropped, other plugins stay, and the account still opens.
+func TestLoadRecordsDropsRemovedGogPlugin(t *testing.T) {
+	path := filepath.Join(t.TempDir(), "manifest.json")
+	records := []InstalledRecord{
+		{Request: InstallRequest{ID: "gog", Kind: "builtin_gog"}, Spec: Spec{ID: "gog", Kind: "builtin_gog", Command: "/usr/local/bin/gog", WorkDir: "/state/plugins/gog"}},
+		{Request: fixtureInstallRequest("fixture"), Spec: Spec{ID: "fixture", Kind: "npm", Command: "/state/plugins/fixture/node_modules/.bin/fixture-server", WorkDir: "/state/plugins/fixture"}},
+	}
+	data, err := json.Marshal(records)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(path, data, 0600); err != nil {
+		t.Fatal(err)
+	}
+	specs, err := LoadRecords(path)
+	if err != nil || len(specs) != 1 || specs[0].ID != "fixture" {
+		t.Fatalf("specs=%v err=%v", specs, err)
 	}
 }

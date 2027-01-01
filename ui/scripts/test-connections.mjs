@@ -3,10 +3,9 @@
 // and drives it with Playwright. Needs PLAYWRIGHT_MODULE.
 //
 // Invariants this pins (see the redesign brief):
-//   - one row per connection the person has; no internal ids (local_gog), no Runner / sleep wording, no duplicate card
-//   - a local plugin whose account was never authorised reads "Needs sign-in", never "Connected", and offers Sign in
-//   - setup lives in a dialog, never inline on the page; Gmail in the directory is the gogcli path, Google's Workspace
-//     preview servers sit under their own grouping with the enrolment line
+//   - one row per connection the person has; no internal ids (local_notes), no Runner / sleep wording, no duplicate card
+//   - setup lives in a dialog, never inline on the page; Google in the directory opens the official Workspace MCP
+//     servers with Personal mode onboarding
 //   - a row is the entry to the connection's page (Status / Tools / Advanced / Danger); nothing expands inline, Back returns focus to the row
 //   - every connection's page says where it comes from; the tool list is on the page, not on the resting row
 //   - the permission of a tool is an overlay menu (Radix), never a native select
@@ -65,7 +64,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
   const origin = `http://127.0.0.1:${server.httpServer.address().port}`;
   browser = await chromium.launch({executablePath: process.env.TOFI_TEST_CHROME || undefined});
 
-  // ---- Synthetic server: the owner's real shape (a Google account never authorised, Notion with many tools, Google's official
+  // ---- Synthetic server: the owner's real shape (a local community plugin, Notion with many tools, Google's official
   // Gmail MCP, a custom server), none of its data.
   const ENABLE = "https://console.cloud.google.com/apis/library/gmail.googleapis.com?project=tofi-sample-123456";
   const tools = n => ({tools: Array.from({length: n}, (_, i) => ({name: `tool_${i + 1}`, description: `Synthetic tool ${i + 1}`, tier: i % 3 === 0 ? "read_only" : "write", source: i % 3 === 0 ? "provider" : "default"})), read_only: Math.ceil(n / 3), write: n - Math.ceil(n / 3), high_risk: 0, checked: true});
@@ -82,7 +81,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/extensions/oauth-options") return {vm_available: q.get("vm") === "1", web_callback_origin: "https://tofi.example.test", desktop_redirect_uri: ""};
     if (path === "/api/extensions/mcp" && method === "GET" && q.get("empty")) return {servers: []};
     if (path === "/api/extensions/mcp" && method === "GET") return {servers: [
-      ...(q.get("fresh") ? [] : [{name: "local_gog", url: "http://plugins.internal.example:8787/mcp/gog", transport: "streamable_http", headers: {Authorization: "Bearer x"}, status: {checked_at: "2026-10-21T09:30:00Z", ok: true, tool_count: 3}}]),
+      ...(q.get("fresh") ? [] : [{name: "local_notes", url: "http://plugins.internal.example:8787/mcp/notes", transport: "streamable_http", headers: {Authorization: "Bearer <redacted>"}, provenance: {origin: "community", kind: "npm", package: "notes-mcp", version: "1.0.0"}, status: {checked_at: "2026-10-21T09:30:00Z", ok: true, tool_count: 3}}]),
       {name: "notion", url: "https://mcp.notion.com/mcp", transport: "streamable_http", ...(q.get("paused") === "notion" ? {enabled: false} : {}), oauth: {client_id: "", connected: true}, status: {checked_at: "2026-10-21T09:30:00Z", ok: true, tool_count: 65}},
       {name: "google-gmail", url: "https://gmailmcp.googleapis.com/mcp/v1", transport: "streamable_http", oauth: {client_id: "sample", connected: true}, status: q.get("apidisabled") === "status"
         ? {checked_at: "2026-10-21T09:30:00Z", ok: false, tool_count: 23, error_class: "failed", error_code: "api_disabled", api: "gmail.googleapis.com", enable_url: ENABLE}
@@ -98,8 +97,6 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       if (name === "home-assistant" && q.get("ha")) return {ok: false, tool_count: 0, diagnostics: [{code: q.get("ha"), message: "English sentence that the page does not show"}]};
       if (name === "home-assistant") return {ok: true, tool_count: 4};
       if (q.get("fail") === name) return {ok: false, tool_count: 0, diagnostics: [{message: "Google 返回 API 未启用。请在 OAuth Client 所属的同一个项目中启用产品 API 和 MCP 服务，再刷新工具。", code: "api_disabled"}]};
-      // A Google account that is gone or expired is never probed; the probe would fail (502) and read as a broken connection.
-      if (name === "local_gog" && q.get("gog") !== "authorised") return {__status: 502, error: {code: "runner", message: "Request failed (502)"}};
       return {ok: true, tool_count: name === "notion" ? 65 : name === "google-gmail" ? 23 : 3};
     }
     let m = /^\/api\/extensions\/mcp\/([^/]+)\/tools$/.exec(path);
@@ -114,11 +111,8 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (/\/oauth\/vm\/start$/.test(path)) return {__status: 409, error: {code: "computer_busy", message: "The Bot computer is busy."}};
     if (/\/oauth\/paste\/start$/.test(path)) return {session_id: "sess_sample", authorization_url: "https://auth.example.test/authorize?state=sample", redirect_uri: "http://127.0.0.1:43821/oauth/callback"};
     if (/\/oauth\/paste\/complete$/.test(path)) return JSON.parse(postData || "{}").url?.includes("code=good") ? {ok: true} : {__status: 400, error: {code: "oauth_paste_invalid", message: "The pasted address is not the redirect this sign-in expects."}};
-    if (path === "/api/extensions/local-mcp") return {available: q.get("runner") !== "off", plugins: q.get("fresh") ? [] : [{id: "gog", state: "sleeping", tool_count: 3}]};
-    if (path === "/api/extensions/local-mcp/gog/oauth/status" && q.get("gog") === "expired") return {connected: true, email: "you@example.test", scope: "readonly", services: ["gmail"], reauth_required: true};
-    if (path === "/api/extensions/local-mcp/gog/oauth/status") return q.get("gog") === "authorised" ? {connected: true, email: "you@example.test", scope: "readonly", services: (q.get("services") || "gmail").split(",")} : {connected: false, email: "", services: []};
-    if (path === "/api/extensions/local-mcp/gog/oauth/start") return {authorization_url: "https://accounts.google.com/o/oauth2/v2/auth?state=sample"};
-    if (path === "/api/extensions/repo-stars") return q.get("nostars") ? {stars: {}} : {stars: {"openclaw/gogcli": 8520, "upstash/context7": 63467, "github/github-mcp-server": 33839, "makenotion/notion-mcp-server": 4673, "MicrosoftDocs/mcp": 1951}};
+    if (path === "/api/extensions/local-mcp") return {available: q.get("runner") !== "off", plugins: q.get("fresh") ? [] : [{id: "notes", state: "sleeping", tool_count: 3}]};
+    if (path === "/api/extensions/repo-stars") return q.get("nostars") ? {stars: {}} : {stars: {"upstash/context7": 63467, "github/github-mcp-server": 33839, "makenotion/notion-mcp-server": 4673, "MicrosoftDocs/mcp": 1951}};
     if (path === "/api/extensions/google") return q.get("gclient") ? {client: {configured: true, project_id: "tofi-sample-123456", project_number: "622599621014"}, apis: []} : {client: {configured: false}, apis: []};
     if (/^\/api\/extensions\/mcp\/[^/]+\/bots$/.test(path) && method === "GET") { const limited = q.get("limited") === "1"; return {all: !limited, bots: [{bot_id: "bot_research", bot_name: "Research Bot", enabled: true}, {bot_id: "bot_ops", bot_name: "Ops Bot", enabled: !limited}]}; }
     if (/^\/api\/extensions\/mcp\/[^/]+\/bots$/.test(path) && method === "PUT") return {ok: true};
@@ -201,7 +195,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
         await shot(notion.page, "detail-confirm", width, theme);
         await notion.close();
         const unauth = await open({}, {width, height, theme});
-        await openDetail(unauth.page, "Gmail (personal account)");
+        await openDetail(unauth.page, "Google Gmail");
         await unauth.page.waitForTimeout(500);
         await shot(unauth.page, "detail-needs-sign-in", width, theme);
         await unauth.close();
@@ -259,7 +253,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
         await shot(perms.page, "permissions-lower", width, theme);
         await perms.close();
         const page2 = await open({}, {width, height, theme});
-        await openDetail(page2.page, "Gmail (personal account)");
+        await openDetail(page2.page, "Google Gmail");
         close = () => page2.close();
         const fresh = await open({fresh: "1", gclient: "1"}, {width, height, theme});
         await fresh.page.getByRole("button", {name: "Add connection"}).click();
@@ -267,15 +261,15 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
         await fresh.page.waitForTimeout(700);
         await shot(fresh.page, "directory", width, theme);
         await fresh.page.locator('[data-integration-id="google"]').click();
-        await fresh.page.getByRole("button", {name: "Install gogcli"}).waitFor();
-        await shot(fresh.page, "google-install", width, theme);
-        await fresh.page.locator(".connect-workspace .disclosure-toggle").click();
+        await fresh.page.locator('[data-integration-id="google-gmail"]').waitFor();
         await fresh.page.waitForTimeout(600);
         await shot(fresh.page, "google-workspace-open", width, theme);
         await fresh.close();
-        const saved = await open({gclient: "1"}, {width, height, theme});
-        await row(saved.page, "Gmail (personal account)").getByRole("button", {name: "Connect"}).click();
-        await saved.page.locator('.connect-dialog input[type="email"]').waitFor();
+        const saved = await open({gclient: "1", fresh: "1"}, {width, height, theme});
+        await saved.page.getByRole("button", {name: "Add connection"}).click();
+        await saved.page.locator('[data-integration-id="google"]').click();
+        await saved.page.locator('[data-integration-id="google-gmail"]').click();
+        await saved.page.locator(".connect-dialog form").waitFor();
         await shot(saved.page, "gmail-setup", width, theme);
         await saved.close();
       }
@@ -302,20 +296,17 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await rows(page).first().waitFor();
       await page.waitForTimeout(600);
       const labels = await rows(page).evaluateAll(list => list.map(item => item.getAttribute("aria-label")));
-      assert.deepEqual(labels, ["Gmail (personal account)", "Notion", "Google Gmail", "acme_tracker"], "one row per connection, in list order, with plain names");
+      assert.deepEqual(labels, ["notes", "Notion", "Google Gmail", "acme_tracker"], "one row per connection, in list order, with plain names");
       assert.equal(new Set(labels).size, labels.length, "no duplicate rows");
       assert.equal(await page.locator(".local-mcp-panel, .local-mcp-card").count(), 0, "no separate local plugin card beside the list");
       const text = await page.locator(".mcp-settings").innerText();
-      for (const forbidden of [/local_gog/, /\blocal_/, /Runner/i, /sleep|hibernat/i, /\bgog\b/i, /read only/i, /Not verified/i]) assert.doesNotMatch(text, forbidden, `the resting page shows no ${forbidden}`);
+      for (const forbidden of [/local_notes/, /\blocal_/, /Runner/i, /sleep|hibernat/i, /\bgog\b/i, /Not verified/i]) assert.doesNotMatch(text, forbidden, `the resting page shows no ${forbidden}`);
       assert.equal(await page.locator('.mcp-settings input[type="email"], .mcp-settings input[type="file"], .mcp-settings select, .mcp-settings textarea').count(), 0, "no setup form sits inline on the page");
       assert.equal(await page.locator(".mcp-service-tools, .mcp-google-setup, .mcp-tools").count(), 0, "a resting page shows no tool lists and no setup help");
-      const gog = row(page, "Gmail (personal account)");
-      assert.equal(await gog.getAttribute("data-kind"), "needs_auth", "a plugin whose Google account was never authorised needs authorization");
-      assert.match((await gog.locator(".mcp-service-status").innerText()).trim(), /^Not connected/);
-      assert.match(await gog.innerText(), /Built in · gogcli · Gmail API/, "the row says where it comes from; gogcli is built in, not community");
-      assert.doesNotMatch(await gog.locator(".mcp-service-status").innerText(), /Connected/, "never 'Connected' without an account");
-      assert.equal(await gog.getByRole("button", {name: "Connect"}).count(), 1, "the one primary action is Connect");
-      assert.equal(await gog.locator(".mcp-menu-trigger").count(), 0, "a row has no menu: its page has the actions");
+      const notes = row(page, "notes");
+      assert.equal(await notes.getAttribute("data-kind"), "ready", "a local community plugin reads Connected once its tools answer");
+      assert.match(await notes.innerText(), /Community · notes-mcp 1\.0\.0/, "the row says where it comes from");
+      assert.equal(await notes.locator(".mcp-menu-trigger").count(), 0, "a row has no menu: its page has the actions");
       for (const name of ["Notion", "Google Gmail"]) {
         assert.equal(await row(page, name).getAttribute("data-kind"), "ready");
         assert.match((await row(page, name).locator(".mcp-service-status").innerText()).trim(), /^Connected\s*·?\s*\d+ tools/, "the status line counts the tools");
@@ -325,78 +316,50 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       assert.match(await row(page, "Notion").innerText(), /Official · mcp\.notion\.com/);
       assert.match(await row(page, "acme_tracker").innerText(), /Custom · mcp\.example\.test/);
       await close();
-      console.log("PASS list: one row per connection, plain names, source and tool count, no internal ids or Runner/sleep wording, needs sign-in for an unauthorised account, nothing inline");
+      console.log("PASS list: one row per connection, plain names, source and tool count, no internal ids or Runner/sleep wording, nothing inline");
     }
 
-    // ---- 2. An authorised account is Connected, and shows the account in the details.
+    // ---- 2. The Google step: eight official Workspace servers and Personal mode onboarding.
     {
-      const {page, close} = await open({gog: "authorised"});
-      await page.locator('.mcp-service[aria-label="Gmail (personal account)"][data-kind="ready"]').waitFor({timeout: 10000});
-      await page.waitForFunction(() => /you@example\.test/.test(document.querySelector('.mcp-service[aria-label="Gmail (personal account)"] .mcp-service-status')?.innerText ?? ""), null, {timeout: 10000}).catch(() => {});
-      assert.match(await row(page, "Gmail (personal account)").locator(".mcp-service-status").innerText(), /you@example\.test/);
-      await close();
-      console.log("PASS list: an authorised Google account reads Connected with the account");
-    }
-
-    // ---- 2b. Services: the status line names what is authorised; the dialog offers Gmail / Calendar / Drive with an enable link per service.
-    {
-      const {page, close, posts} = await open({gog: "authorised", services: "gmail,calendar", gclient: "1"});
-      const gog = row(page, "Gmail (personal account)");
-      await page.locator('.mcp-service[aria-label="Gmail (personal account)"][data-kind="ready"]').waitFor({timeout: 10000});
-      // The account and its services arrive after the row is already ready: wait for the line instead of reading it once.
-      await page.waitForFunction(() => /you@example\.test · Gmail, Google Calendar/.test(document.querySelector('.mcp-service[aria-label="Gmail (personal account)"] .mcp-service-status')?.innerText ?? ""), null, {timeout: 10000}).catch(() => {});
-      assert.match(await gog.locator(".mcp-service-status").innerText(), /you@example\.test · Gmail, Google Calendar/, "the status line names the authorised services");
-      const detail = await openDetail(page, "Gmail (personal account)");
-      await detail.locator(".mcp-menu-trigger").click();
-      await page.getByRole("menuitem", {name: /Sign in again/}).click();
+      const {page, close, posts} = await open({fresh: "1"});
+      await page.getByRole("button", {name: "Add connection"}).click();
       const dialog = page.locator('[role="dialog"].connect-dialog');
       await dialog.waitFor();
-      const box = name => dialog.getByRole("checkbox", {name});
-      assert.equal(await box("Gmail").isChecked(), true, "an authorised service stays selected");
-      assert.equal(await box("Google Calendar").isChecked(), true);
-      assert.equal(await box("Google Drive").isChecked(), false, "an unauthorised service is not preselected");
-      assert.equal(await dialog.getByRole("link", {name: "Enable Google Calendar API"}).getAttribute("href"), "https://console.cloud.google.com/apis/library/calendar-json.googleapis.com?project=tofi-sample-123456", "the enable button is built per service");
-      assert.equal(await dialog.getByRole("link", {name: "Enable Google Drive API"}).count(), 0, "no enable link for a service that is not selected");
-      await box("Google Drive").check();
-      assert.equal(await dialog.getByRole("link", {name: "Enable Google Drive API"}).getAttribute("href"), "https://console.cloud.google.com/apis/library/drive.googleapis.com?project=tofi-sample-123456");
-      await box("Gmail").uncheck();
-      assert.equal(await dialog.getByRole("radio").count(), 0, "the Gmail access choice goes away with Gmail");
-      assert.equal(await box("Gmail").isChecked(), false);
-      await box("Gmail").check();
-      assert.equal(await dialog.getByRole("button", {name: "Authorize with Google"}).isDisabled(), true, "authorization stays gated on the configured HTTPS address (this fixture is http)");
-      assert.deepEqual(posts, [], "choosing services writes nothing");
+      await dialog.locator('[data-integration-id="google"]').click();
+      await dialog.locator('[data-integration-id="google-gmail"]').waitFor({state: "visible"});
+      const ids = await dialog.locator("[data-integration-id]").evaluateAll(list => list.map(item => item.getAttribute("data-integration-id")));
+      assert.deepEqual(ids, ["google-gmail", "google-drive", "google-docs", "google-sheets", "google-slides", "google-calendar", "google-chat", "google-tasks"], "the eight official Workspace servers");
+      assert.match(await dialog.innerText(), /Personal mode/, "Personal mode onboarding is offered");
+      assert.doesNotMatch(await dialog.innerText(), /Developer Preview|gogcli/, "no preview enrolment and no local Google path");
+      assert.deepEqual(posts, [], "browsing the Google step writes nothing");
       await close();
-      console.log("PASS services: status line names them, dialog selects Gmail / Calendar / Drive, enable link per service");
+      console.log("PASS google step: eight official Workspace servers, Personal mode, no preview or gogcli");
     }
 
-    // ---- 3. Authorize opens a dialog; the page behind is inert; Escape closes it and focus returns.
+    // ---- 3. Google Gmail setup opens a dialog; the page behind is inert; Escape closes it and focus returns.
     {
-      const {page, close, writes} = await open();
-      const authorize = row(page, "Gmail (personal account)").getByRole("button", {name: "Connect"});
-      await authorize.click();
+      const {page, close, writes} = await open({fresh: "1"});
+      await page.getByRole("button", {name: "Add connection"}).click();
       const dialog = page.locator('[role="dialog"].connect-dialog');
       await dialog.waitFor();
+      await dialog.locator('[data-integration-id="google"]').click();
+      await dialog.locator('[data-integration-id="google-gmail"]').click();
+      await dialog.locator("form").waitFor();
       assert.equal(await dialog.getAttribute("aria-modal"), "true");
-      assert.equal(await dialog.locator('input[type="email"]').count(), 1, "the Gmail setup asks for the account");
-      assert.equal(await dialog.getByRole("radio").count(), 2, "Gmail access is two cards: read only and read and send");
-      assert.equal(await dialog.locator('[role="radio"][aria-checked="true"]').getAttribute("value"), "readonly", "read only is the default");
-      await dialog.getByRole("radio").nth(1).click();
-      assert.equal(await dialog.getByRole("radio").nth(1).getAttribute("aria-checked"), "true", "read and send can be selected");
-      await dialog.getByRole("radio").first().click();
-      assert.equal(await dialog.getByRole("radio").first().getAttribute("aria-checked"), "true", "read only can be restored");
+      assert.match(await dialog.innerText(), /Personal mode/, "the setup walks through Personal mode");
+      assert.match(await dialog.innerText(), /AI-powered agent/, "the OAuth client must be marked for an AI-powered agent");
       assert.equal(await dialog.locator("select").count(), 0, "no native select");
-      assert.match(await dialog.innerText(), /redirect|Authorized redirect/i, "the redirect URI guidance is in the dialog");
-      assert.match(await dialog.locator("code").first().innerText(), /\/api\/extensions\/local-mcp\/gog\/oauth\/callback$/, "the redirect URI is shown");
+      assert.match(await dialog.locator("code").first().innerText(), /\/api\/extensions\/mcp\/google-gmail\/oauth\/callback$/, "the redirect URI is shown");
       await page.keyboard.press("Escape");
       await dialog.waitFor({state: "detached"});
       await page.waitForTimeout(150);
-      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Connect", "focus returns to the control that opened the dialog");
+      assert.equal(await page.evaluate(() => document.activeElement?.textContent?.trim()), "Add connection", "focus returns to the control that opened the dialog");
       assert.deepEqual(writes, [], "opening and closing setup writes nothing");
       await close();
-      console.log("PASS dialog: Sign in opens the Gmail setup in a modal dialog, Escape closes it, focus returns, nothing written");
+      console.log("PASS dialog: Google Gmail setup in a modal dialog, Escape closes it, focus returns, nothing written");
     }
 
-    // ---- 4. Add connection: the directory. Gmail is the gogcli path; Workspace preview servers have their own grouping.
+    // ---- 4. Add connection: the directory. Google is one tile; its Workspace servers sit inside it.
     {
       const {page, close} = await open({fresh: "1"});
       await page.getByRole("button", {name: "Add connection"}).click();
@@ -407,30 +370,22 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       assert.equal(ids[0], "google", "Google is one tile and leads the directory");
       assert.ok(ids.includes("notion") || ids.includes("github") || ids.length > 3, "the directory lists services");
       assert.ok(ids.includes("custom-url") && ids.includes("custom-package"), "the Custom path offers a URL and a local package");
-      assert.equal(ids.filter(id => id.startsWith("google-")).length, 0, "the six Workspace servers are not in the directory any more");
-      assert.doesNotMatch(await dialog.innerText(), /Workspace Developer Preview Program/, "the enrolment line lives inside the Google step");
+      assert.equal(ids.filter(id => id.startsWith("google-")).length, 0, "the Workspace servers are not in the directory");
       await dialog.locator('[data-integration-id="google"]').click();
-      await dialog.getByRole("button", {name: "Install gogcli"}).waitFor();
-      assert.match(await dialog.locator(".tb-dialog-title").innerText(), /^Google$/, "the Google tile opens the Google step");
-      const workspace = dialog.locator(".connect-workspace");
-      assert.equal(await workspace.locator(".disclosure-toggle").getAttribute("aria-expanded"), "false", "Advanced: Google Workspace MCP is folded");
-      assert.equal(await workspace.locator(".disclosure-region").evaluate(node => node.inert && node.getAttribute("aria-hidden") === "true"), true, "folded Workspace content stays mounted and inert");
-      await workspace.getByRole("button", {name: /Advanced: Google Workspace MCP/}).click();
       await dialog.locator('[data-integration-id="google-gmail"]').waitFor({state: "visible"});
-      assert.match(await workspace.innerText(), /Workspace Developer Preview Program/, "the folded section states the enrolment requirement");
-      assert.match(await workspace.locator(".settings-banner.is-warn").innerText(), /2026-11-11|rejects OAuth clients/, "the warning says what Google requires of the OAuth client (dated until that day, plain after it)");
-      assert.equal(await dialog.locator("form").count(), 0, "not a form yet: the Google step is the gogcli setup");
+      assert.match(await dialog.locator(".tb-dialog-title").innerText(), /^Google$/, "the Google tile opens the Google step");
+      assert.equal(await dialog.locator("form").count(), 0, "not a form yet: the Google step lists the servers");
       await dialog.locator('[data-integration-id="google-docs"]').click();
       await dialog.locator("form").waitFor();
       await dialog.getByRole("button", {name: "Back"}).click();
-      await dialog.getByRole("button", {name: "Install gogcli"}).waitFor();
+      await dialog.locator('[data-integration-id="google-gmail"]').waitFor({state: "visible"});
       await dialog.getByRole("button", {name: "Back"}).click();
       await dialog.locator('[data-integration-id="custom-url"]').click();
       await dialog.locator('input[type="url"]').waitFor();
       await page.keyboard.press("Escape");
       await dialog.waitFor({state: "detached"});
       await close();
-      console.log("PASS directory: opens in a dialog, Google is one tile that opens the gogcli setup, the Workspace servers sit folded inside it with the enrolment line and the dated warning, Back returns through the Google step, Custom paths");
+      console.log("PASS directory: opens in a dialog, Google is one tile that opens the official Workspace servers, Back returns through the Google step, Custom paths");
     }
 
     // ---- 5. No local plugin service: the directory offers no local connectors.
@@ -441,26 +396,25 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await dialog.waitFor();
       assert.equal(await dialog.locator('[data-integration-id="custom-package"]').count(), 0, "no local package path");
       await dialog.locator('[data-integration-id="google"]').click();
-      assert.equal(await dialog.getByRole("button", {name: "Install gogcli"}).count(), 0, "no gogcli without a local plugin service");
       await dialog.locator('[data-integration-id="google-gmail"]').waitFor({state: "visible"});
       await close();
-      console.log("PASS directory: without a local plugin service the Google step offers the Workspace servers only, and there is no local package");
+      console.log("PASS directory: without a local plugin service the Google step still offers the Workspace servers, and there is no local package");
     }
 
     // ---- 6. A connection's page: where it comes from, its tools by permission, nothing inline on the list.
     {
-      const {page, close} = await open({gog: "authorised"});
-      const gog = row(page, "Gmail (personal account)");
-      await gog.waitFor();
-      let detail = await openDetail(page, "Gmail (personal account)");
+      const {page, close} = await open();
+      const notes = row(page, "notes");
+      await notes.waitFor();
+      let detail = await openDetail(page, "notes");
       assert.equal(await page.locator(".mcp-list-pane").evaluate(el => el.hidden), true, "the list gives way to the page");
-      assert.match(await detail.locator(".mcp-detail-title p").innerText(), /Built in · gogcli · Gmail API/, "Gmail says it runs via gogcli and is built in");
+      assert.match(await detail.locator(".mcp-detail-title p").innerText(), /Community · notes-mcp 1\.0\.0/, "the page says where the plugin comes from");
       assert.deepEqual(await detail.locator("section[data-section]").evaluateAll(list => list.map(item => item.getAttribute("data-section"))), ["status", "tools", "bots", "advanced", "danger"], "five sections, in order");
       await detail.locator(".mcp-tool-group").first().waitFor();
       await page.getByRole("button", {name: "Back to Connections"}).click();
       await page.locator(".mcp-list-pane:not([hidden])").waitFor();
       await page.waitForTimeout(150);
-      assert.equal(await page.evaluate(() => document.activeElement?.closest(".mcp-service")?.getAttribute("aria-label")), "Gmail (personal account)", "Back returns focus to the row that opened the page");
+      assert.equal(await page.evaluate(() => document.activeElement?.closest(".mcp-service")?.getAttribute("aria-label")), "notes", "Back returns focus to the row that opened the page");
       detail = await openDetail(page, "Notion");
       assert.match(await detail.locator(".mcp-detail-title p").innerText(), /Official · mcp\.notion\.com/);
       // Tools by permission: the groups carry the owner's three words; the provider's marks sort the tools.
@@ -475,7 +429,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await page.getByRole("button", {name: "Back to Connections"}).click();
       detail = await openDetail(page, "Google Gmail");
       await advanced(detail);
-      assert.match(await detail.innerText(), /Workspace Developer Preview Program/, "an official Workspace server states the enrolment it needs");
+      assert.match(await detail.innerText(), /Personal mode/, "an official Workspace server states the Personal mode setup");
       await page.getByRole("button", {name: "Back to Connections"}).click();
       detail = await openDetail(page, "acme_tracker");
       assert.match(await detail.locator(".mcp-detail-title p").innerText(), /Custom · mcp\.example\.test/);
@@ -596,66 +550,47 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     }
     console.log("PASS api not enabled: the row says so and offers the Enable button for that API in that project");
 
-    // ---- 6b. Disconnected or expired Google: a clean state, never a probe error, never stale account facts.
+    // ---- 6b. A connection that needs sign-in: a clean state, never a probe error.
     {
       const {page, close} = await open();
-      const gog = row(page, "Gmail (personal account)");
-      await gog.waitFor();
+      const acme = row(page, "acme_tracker");
+      await acme.waitFor();
       await page.waitForTimeout(600);
-      assert.equal(await gog.getAttribute("data-kind"), "needs_auth", "no account: needs authorization, not an error");
-      const detail = await openDetail(page, "Gmail (personal account)");
+      assert.equal(await acme.getAttribute("data-kind"), "needs_auth", "no sign-in yet: needs authorization, not an error");
+      assert.match((await acme.locator(".mcp-service-status").innerText()).trim(), /^Needs sign-in/);
+      const detail = await openDetail(page, "acme_tracker");
       await page.waitForTimeout(600);
       const status = detail.locator('section[data-section="status"]');
-      assert.match(await status.innerText(), /Not connected/);
-      assert.doesNotMatch(await status.innerText(), /502|Request failed|Connection failed|Account:|Retry/, "no probe error, no stale account line, no Retry");
-      assert.equal(await status.getByRole("button", {name: "Connect"}).count(), 1, "the one primary action is Connect");
-      assert.equal(await detail.locator(".mcp-tool").count(), 0, "no tools are listed without an account");
-      assert.match(await detail.locator('section[data-section="tools"]').innerText(), /unavailable until Google is connected/);
-      assert.equal(await detail.getByRole("button", {name: "Refresh tools"}).isDisabled(), true);
-      assert.equal(await detail.locator('[data-section="danger"]').getByRole("button", {name: "Disconnect Google account"}).count(), 0, "nothing left to disconnect");
+      assert.doesNotMatch(await status.innerText(), /502|Request failed|Connection failed|Retry/, "no probe error and no Retry");
       await close();
-      const expired = await open({gog: "expired"});
-      const gx = row(expired.page, "Gmail (personal account)");
-      await gx.waitFor();
-      await expired.page.waitForTimeout(600);
-      assert.equal(await gx.getAttribute("data-kind"), "needs_auth");
-      assert.match((await gx.locator(".mcp-service-status").innerText()).trim(), /^Authorization expired/);
-      assert.equal(await gx.getByRole("button", {name: "Reconnect"}).count(), 1, "an expired grant leads with Reconnect");
-      const expiredDetail = await openDetail(expired.page, "Gmail (personal account)");
-      assert.doesNotMatch(await expiredDetail.locator('section[data-section="status"]').innerText(), /Retry|Request failed/);
-      assert.equal(await expiredDetail.locator(".mcp-tool").count(), 0);
-      await expired.close();
-      console.log("PASS google state: disconnected reads Not connected with Connect, expired reads Authorization expired with Reconnect, no probe error, no stale account, no tools");
+      console.log("PASS needs sign-in: a clean state with Sign in, no probe error");
     }
 
-    // ---- 6c. The connect form: each checked service shows its own Enable API link right after it; unchecked services show none.
+    // ---- 6c. The Google connect form: Personal mode plus the product API and MCP service enable links.
     {
-      const {page, close} = await open({gclient: "1", gog: "authorised", services: "gmail,calendar"});
-      await page.locator('.mcp-service[aria-label="Gmail (personal account)"][data-kind="ready"]').waitFor({timeout: 10000});
-      const detail = await openDetail(page, "Gmail (personal account)");
-      await detail.locator(".mcp-menu-trigger").click();
-      await page.getByRole("menuitem", {name: /Sign in again/}).click();
-      const dialog = page.locator('[role="dialog"].connect-dialog');
-      await dialog.waitFor();
-      assert.equal(await dialog.locator(".connect-service").count(), 3);
-      for (const [service, name, checked] of [["gmail", "Gmail", true], ["calendar", "Google Calendar", true], ["drive", "Google Drive", false]]) {
-        const item = dialog.locator(`.connect-service[data-service="${service}"]`);
-        assert.equal(await item.getByRole("checkbox", {name}).isChecked(), checked);
-        assert.equal(await item.getByRole("link", {name: `Enable ${name} API`}).count(), checked ? 1 : 0, `${name}: the link follows its checkbox only while checked`);
-      }
-      assert.equal(await dialog.locator(".connect-steps > li > a[data-enable-api]").count(), 0, "no concatenated link line under the client step");
-      await close();
-      console.log("PASS google form: Enable API links sit beside their own checked services");
-    }
-
-    // ---- 7c. A second Google service does not ask for the client again.
-    {
-      const {page, close} = await open({gclient: "1", gog: "authorised", fresh: "1"});
+      const {page, close} = await open({fresh: "1"});
       await page.getByRole("button", {name: "Add connection"}).click();
       const dialog = page.locator('[role="dialog"].connect-dialog');
       await dialog.waitFor();
       await dialog.locator('[data-integration-id="google"]').click();
-      await dialog.getByRole("button", {name: /Advanced: Google Workspace MCP/}).click();
+      await dialog.locator('[data-integration-id="google-calendar"]').click();
+      await dialog.locator("form").waitFor();
+      assert.match(await dialog.innerText(), /Personal mode/);
+      const hrefs = await dialog.locator("a").evaluateAll(list => list.map(item => item.getAttribute("href")));
+      assert.ok(hrefs.some(href => href?.includes("console.cloud.google.com/auth/overview/personal")), "the Personal mode onboarding link");
+      assert.ok(hrefs.some(href => href?.includes("calendar-json.googleapis.com")), "the product API enable link");
+      assert.ok(hrefs.some(href => href?.includes("calendarmcp.googleapis.com")), "the MCP service enable link");
+      await close();
+      console.log("PASS google form: Personal mode and both enable links");
+    }
+
+    // ---- 7c. A second Google service does not ask for the client again.
+    {
+      const {page, close} = await open({gclient: "1", fresh: "1"});
+      await page.getByRole("button", {name: "Add connection"}).click();
+      const dialog = page.locator('[role="dialog"].connect-dialog');
+      await dialog.waitFor();
+      await dialog.locator('[data-integration-id="google"]').click();
       await dialog.locator('[data-integration-id="google-calendar"]').click();
       await dialog.locator("form").waitFor();
       assert.match(await dialog.innerText(), /Using your saved Google client \(project tofi-sample-123456\)/);
@@ -698,13 +633,7 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await page.getByRole("button", {name: "Add connection"}).click();
       const dialog = page.locator('[role="dialog"].connect-dialog');
       await dialog.waitFor();
-      const gogRepo = dialog.locator('[data-integration-id="google"] + .integration-repo .repo-link');
-      await gogRepo.waitFor();
-      assert.equal(await gogRepo.getAttribute("href"), "https://github.com/openclaw/gogcli");
-      assert.equal(await gogRepo.getAttribute("target"), "_blank");
-      assert.match(await gogRepo.getAttribute("rel"), /noopener/);
-      await dialog.locator('[data-integration-id="google"] + .integration-repo .repo-stars').waitFor();
-      assert.match(await gogRepo.innerText(), /★ 8\.5k/);
+      assert.equal(await dialog.locator('[data-integration-id="google"] + .integration-repo').count(), 0, "the official Google tile has no repository link");
       assert.match(await dialog.locator('[data-integration-id="github"] + .integration-repo').innerText(), /github\/github-mcp-server\s*★ 33\.8k/);
       assert.match(await dialog.locator('[data-integration-id="notion"] + .integration-repo').innerText(), /makenotion\/notion-mcp-server\s*★ 4\.7k/);
       assert.equal(await dialog.locator('[data-integration-id="linear"] + .integration-repo').count(), 0, "a connector with no verified open-source repo shows no link");
@@ -712,18 +641,18 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       const none = await open({fresh: "1", nostars: "1"});
       await none.page.getByRole("button", {name: "Add connection"}).click();
       const noneDialog = none.page.locator('[role="dialog"].connect-dialog');
-      await noneDialog.locator('[data-integration-id="google"] + .integration-repo .repo-link').waitFor();
+      await noneDialog.locator('[data-integration-id="github"] + .integration-repo .repo-link').waitFor();
       await none.page.waitForTimeout(300);
       assert.equal(await noneDialog.locator(".repo-stars").count(), 0, "no cached count: the link shows without a number");
       assert.doesNotMatch(await noneDialog.innerText(), /★/);
       await none.close();
       // The connection's page carries the same link.
-      const rows = await open({gog: "authorised"});
-      await rows.page.locator('.mcp-service[aria-label="Gmail (personal account)"]').waitFor();
-      const gogPage = await openDetail(rows.page, "Gmail (personal account)");
-      await advanced(gogPage);
-      await gogPage.locator(".repo-stars").waitFor();
-      assert.match(await gogPage.locator(".repo-link").innerText(), /openclaw\/gogcli\s*★ 8\.5k/);
+      const rows = await open();
+      await rows.page.locator('.mcp-service[aria-label="Notion"]').waitFor();
+      const notionPage = await openDetail(rows.page, "Notion");
+      await advanced(notionPage);
+      await notionPage.locator(".repo-stars").waitFor();
+      assert.match(await notionPage.locator(".repo-link").innerText(), /makenotion\/notion-mcp-server\s*★ 4\.7k/);
       await rows.close();
     }
     console.log("PASS source links: GitHub link and star count in the directory and on the page; no count, no number");

@@ -32,7 +32,7 @@ OpenClaw has a much larger community and skill library. Grok Bot needs no instal
 - Invite-only accounts, Admin management and per-account data isolation.
 - Optional: one Bot computer for each account. Today its kind is the built-in virtual
   machine (a Firecracker microVM on your server). Bots work without it.
-- Local connections (for example Gmail through gog) run in a separate tool runner
+- Local connections (community MCP packages) run in a separate tool runner
   container, with or without a Bot computer. An admin can attach or detach a Bot computer
   while TOFI runs; the connections keep working.
 

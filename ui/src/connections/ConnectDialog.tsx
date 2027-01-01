@@ -8,11 +8,10 @@ import { mcpOAuthRoute, type OAuthOptions, type OAuthRoute } from "../mcpOAuthRo
 import { isDesktop } from "../desktop";
 import { useTranslation } from "../i18n";
 import type { LocalState } from "./localPlugins";
-import { GogSetup } from "./GogSetup";
 import { PackageForm } from "./PackageForm";
 import { RemoteForm } from "./RemoteForm";
 import { message, type MCP } from "./shared";
-import { GoogleWorkspaceAdvanced } from "./GoogleWorkspace";
+import { GoogleWorkspace } from "./GoogleWorkspace";
 import { isOneClick, openSignInTab, presetDefaults } from "./oneClick";
 import { Button } from "../ds/Button/Button";
 import { Dialog, DIALOG_SCRIM_DOCK } from "../ds/Dialog/Dialog";
@@ -24,14 +23,13 @@ export type DialogRequest =
   | { view: "preset"; preset: IntegrationPreset }
   | { view: "custom" }
   | { view: "edit"; server: MCP; preset?: IntegrationPreset }
-  | { view: "gog" }
   | { view: "google" }
   | { view: "connecting"; preset: IntegrationPreset; popup?: Window | null }
   | { view: "package" };
 
 /**
  * Everything that sets a connection up lives here, never inline on the page: the directory, then one focused step
- * (a catalog service, personal Gmail, a custom URL, a local package). Opened by "Add connection", by a row's
+ * (a catalog service, Google, a custom URL, a local package). Opened by "Add connection", by a row's
  * Authorize action and by "Edit settings".
  */
 export function ConnectDialog({ request, servers, local, google, options, route, onSave, onOneClick, onLocalChanged, onClose }: {
@@ -52,7 +50,6 @@ export function ConnectDialog({ request, servers, local, google, options, route,
   const heading = view.view === "directory" ? t("connections.dialog.title")
     : view.view === "preset" ? view.preset.name
     : view.view === "edit" ? view.preset?.name ?? view.server.name
-    : view.view === "gog" ? t("connections.local.gog.name")
     : view.view === "google" ? t("connections.google.tile_name")
     : view.view === "connecting" ? view.preset.name
     : view.view === "package" ? t("browser.custom_package") : t("browser.custom_url");
@@ -60,7 +57,7 @@ export function ConnectDialog({ request, servers, local, google, options, route,
     : view.view === "preset" ? view.preset.description
     : view.view === "custom" ? t("form.custom_description")
     : view.view === "google" ? t("connections.google.tile_description") : "";
-  const mark = view.view === "preset" || view.view === "connecting" ? view.preset.name : view.view === "edit" ? view.preset?.name ?? view.server.name : view.view === "gog" ? "Gmail" : view.view === "google" ? "Google" : "";
+  const mark = view.view === "preset" || view.view === "connecting" ? view.preset.name : view.view === "edit" ? view.preset?.name ?? view.server.name : view.view === "google" ? "Google" : "";
   const editing = view.view === "edit" ? view.server : null;
   const back = () => { setConnectError(""); setView(viaGoogle ? { view: "google" } : { view: "directory" }); setViaGoogle(false); };
   const canGoBack = fromDirectory || viaGoogle;
@@ -105,14 +102,10 @@ export function ConnectDialog({ request, servers, local, google, options, route,
         {showBack && <IconButton icon="arrow-left" label={t("mcp.back")} disabled={saving} onClick={back} />}
         {hint && <p className="tb-dialog-note">{hint}</p>}
       </div>}
-      {view.view === "directory" && <IntegrationBrowser query={query} servers={servers} onQueryChange={setQuery} googleAdded={servers.some(server => server.name === "local_gog")} localAvailable={local.available}
+      {view.view === "directory" && <IntegrationBrowser query={query} servers={servers} onQueryChange={setQuery} googleAdded={servers.some(server => server.name.startsWith("google-"))}
         onSelect={choose} onGoogle={() => setView({ view: "google" })} onCustom={() => setView({ view: "custom" })} onPackage={local.available ? () => setView({ view: "package" }) : undefined} />}
       {(view.view === "preset" || view.view === "custom" || view.view === "edit") && <RemoteForm google={google} key={editing?.name ?? (view.view === "preset" ? view.preset.id : "custom")} initial={editing} preset={view.view === "preset" || view.view === "edit" ? view.preset : undefined} options={options} route={formRoute} busy={saving} onSave={save} onCancel={canGoBack && view.view !== "edit" ? back : onClose} />}
-      {view.view === "gog" && <GogSetup local={local} google={google} callbackOrigin={options?.web_callback_origin} onChanged={onLocalChanged} onDone={onClose} onCancel={fromDirectory ? back : onClose} />}
-      {view.view === "google" && (local.available
-        ? <GogSetup local={local} google={google} callbackOrigin={options?.web_callback_origin} onChanged={onLocalChanged} onDone={onClose} onCancel={fromDirectory ? back : onClose}
-            extra={<GoogleWorkspaceAdvanced servers={servers} onSelect={choose} />} />
-        : <div className="connect-body"><GoogleWorkspaceAdvanced servers={servers} onSelect={choose} defaultOpen /></div>)}
+      {view.view === "google" && <div className="connect-body"><GoogleWorkspace servers={servers} onSelect={choose} /></div>}
       {view.view === "connecting" && <div className="connect-body" role="status" aria-live="polite">
         <p className="connect-lead">{t("connections.connecting.lead", { name: view.preset.name })}</p>
         {connectError && <Banner tone="error" title={connectError} />}

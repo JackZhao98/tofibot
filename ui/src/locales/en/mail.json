@@ -20,6 +20,7 @@
     "edit": "Edit",
     "demo_badge": "Demo · won't send",
     "demo_hint": "Interface demo only; Gmail isn't contacted",
+    "gmail_hint": "Approve it here, then ask the Bot to create it in Gmail; you review and send it there.",
     "add_recipient": "Add a recipient",
     "add_cc": "Add Cc",
     "add_bcc": "Add Bcc",
@@ -27,7 +28,6 @@
     "hold": "Not yet",
     "sending": "Sending…",
     "demo_send": "Demo send",
-    "send": "Send email",
     "sending_now": "Sending…",
     "motion_lab_note": "Motion Lab demo data; Gmail isn't contacted.",
     "restore_to_act": "Restore the conversation to act on this draft."

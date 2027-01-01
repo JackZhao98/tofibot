@@ -16,9 +16,11 @@ const expected = {
   "google-sheets": ["sheets", "sheetsmcp"],
   "google-slides": ["slides", "slidesmcp"],
   "google-calendar": ["calendar-json", "calendarmcp"],
+  "google-chat": ["chat", "chatmcp"],
+  "google-tasks": ["tasks", "tasksmcp"],
 };
 const google = integrationCatalog.filter(item => item.category === "google");
-assert.equal(google.length, 6);
+assert.equal(google.length, 8);
 for (const preset of google) {
   assert.deepEqual(preset.googleAPIs, { api: expected[preset.id][0] + ".googleapis.com", mcp: expected[preset.id][1] + ".googleapis.com" });
   for (const api of Object.values(preset.googleAPIs)) {
@@ -84,4 +86,4 @@ for (const language of languages) {
 }
 const goTest = spawnSync("go", ["test", "-count=1", "-run", "TestOAuthCompletionSevenLocales|TestOAuthAcceptLanguage|TestOAuthPageLanguageFromRequest", "./internal/app"], { cwd: new URL("../../", import.meta.url), encoding: "utf8" });
 assert.equal(goTest.status, 0, "seven-locale Go assertions\n" + goTest.stdout + goTest.stderr);
-console.log("OAuth completion: seven locales rendered (html lang, heading, tool count, setup help), six Google presets, stable shared-token assets, saved/system appearance, bounded history and no opener/query access PASS");
+console.log("OAuth completion: seven locales rendered (html lang, heading, tool count, setup help), eight Google presets, stable shared-token assets, saved/system appearance, bounded history and no opener/query access PASS");

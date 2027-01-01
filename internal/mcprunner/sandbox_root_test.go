@@ -159,7 +159,7 @@ func newSandboxFixture(t *testing.T, mutate func(*SandboxConfig)) *sandboxFixtur
 	}()
 	f := &sandboxFixture{hub: hub, root: root}
 	for _, id := range []string{accountA, accountB} {
-		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), map[string]any{"id": "gog", "kind": "builtin_gog"}); w.Code != http.StatusCreated {
+		if w := call(hub, http.MethodPost, "/a/"+id+"/v1/plugins", tokenOf(id), fixtureInstall("fixture")); w.Code != http.StatusCreated {
 			t.Fatalf("install %s: %d %s", id, w.Code, w.Body.String())
 		}
 	}
@@ -171,7 +171,7 @@ func newSandboxFixture(t *testing.T, mutate func(*SandboxConfig)) *sandboxFixtur
 		if tenant.sandbox == nil {
 			t.Fatal("the account has no sandbox")
 		}
-		spec, err := tenant.runner.gogSpec("gog")
+		spec, err := tenant.runner.pluginSpec("fixture")
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -192,14 +192,10 @@ func newSandboxFixture(t *testing.T, mutate func(*SandboxConfig)) *sandboxFixtur
 // sandbox skips the test instead of failing it.
 func newSandboxHub(t *testing.T, cfg SandboxConfig) (*Hub, string) {
 	t.Helper()
-	fakeGog(t)
+	fakeNPMBinary(t, sri('A'), "fixture-server")
 	root := t.TempDir()
 	shareTestBinary(t)
 	traversableForAccounts(t, root)
-	traversableForAccounts(t, filepath.Dir(gogBinary))
-	if err := os.Chmod(gogBinary, 0755); err != nil {
-		t.Fatal(err)
-	}
 	hub, err := NewHub(HubConfig{Root: root, Master: testMaster, MinFreeBytes: MinFreeDisabled, IsolateUIDs: true, Sandbox: cfg})
 	if err != nil {
 		t.Skipf("the sandbox is not available on this host: %v", err)
@@ -210,7 +206,7 @@ func newSandboxHub(t *testing.T, cfg SandboxConfig) (*Hub, string) {
 
 func helper(ctx context.Context, spec Spec, args ...string) (string, error) {
 	all := append([]string{"-test.run=^TestSandboxHelperProcess$", "--", "--sandbox-helper"}, args...)
-	out, err := runGog(ctx, spec, nil, all...)
+	out, err := runPluginShell(ctx, spec, nil, all...)
 	return strings.TrimSpace(string(out)), err
 }
 

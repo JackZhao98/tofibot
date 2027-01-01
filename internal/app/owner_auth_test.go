@@ -391,7 +391,7 @@ func TestOwnerIndependentRouteExactness(t *testing.T) {
 		{"POST", "/api/computers/id/jobs/job/result", true}, {"POST", "/api/computers/id/jobs/job/result/extra", false},
 		{"GET", "/api/extensions/mcp/name/oauth/callback", true}, {"GET", "/api/extensions/mcp/name/extra/oauth/callback", false},
 		{"POST", "/api/extensions/mcp/name/oauth/callback", false}, {"GET", "/api/extensions/mcp/name/oauth/status", false},
-		{"GET", "/api/extensions/local-mcp/gog/oauth/callback", true}, {"POST", "/api/extensions/local-mcp/gog/oauth/callback", false},
+		{"GET", "/api/extensions/local-mcp/gog/oauth/callback", false}, {"POST", "/api/extensions/local-mcp/gog/oauth/callback", false},
 	} {
 		if got := ownerIndependentRoute(httptest.NewRequest(tc.method, tc.path, nil)); got != tc.want {
 			t.Errorf("%s %s = %v", tc.method, tc.path, got)

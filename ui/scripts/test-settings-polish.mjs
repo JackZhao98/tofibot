@@ -365,10 +365,9 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     if (path === "/api/extensions/oauth-options") return {vm_available: true, web_callback_origin: "https://tofi.example.test", desktop_redirect_uri: ""};
     if (/\/oauth\/vm\/start$/.test(path) && method === "POST") return {session_id: "sess_vm", bot_id: "bot_research", status: "pending"};
     if (/\/oauth\/vm\/[^/]+\/status$/.test(path)) return {session_id: "sess_vm", bot_id: "bot_research", status: "pending"};
-    if (path === "/api/extensions/local-mcp") return {available: true, plugins: [{id: "gog", state: "sleeping", tool_count: 0}]};
+    if (path === "/api/extensions/local-mcp") return {available: true, plugins: [{id: "notes", state: "sleeping", tool_count: 0}]};
     if (path === "/api/extensions/google") return {client: {configured: false}, apis: []};
     if (path === "/api/extensions/repo-stars") return {stars: {}};
-    if (path === "/api/extensions/local-mcp/gog/oauth/status") return {connected: false, email: ""};
     if (path === "/api/extensions/skills") return {skills: [
       {name: "research-assistant", description: "Research and verify sources", installed_by: {kind: "owner"}, installed_at: "2026-10-20T10:00:00Z", version: 1, enabled_bots: 1, bots_total: 2},
       {name: "weekly-report", description: "Draft the weekly status report", installed_by: {kind: "bot", bot_id: "bot_research", bot_name: "Research Bot"}, installed_at: "2026-10-21T10:00:00Z", version: 2, updated: true, updated_at: "2026-10-22T10:00:00Z", enabled_bots: 2, bots_total: 2, versions: [{version: 2, created_at: "2026-10-22T10:00:00Z", created_by: {kind: "bot", bot_name: "Research Bot"}, note: "Shorter summary", current: true}, {version: 1, created_at: "2026-10-21T10:00:00Z", created_by: {kind: "bot", bot_name: "Research Bot"}, current: false}]},
@@ -460,16 +459,13 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
       await page.waitForTimeout(400);
       if (await page.locator(".web-oauth-link, .web-oauth-node, .web-oauth-provider").count()) throw new Error("the sign-in illustration is back");
     }},
-    // Google (gogcli) OAuth client JSON, in the connect dialog: the picker is a styled button; the native file input must stay hidden before and after choosing.
-    {id: "connections-google-json", tab: "connections", container: ".connect-dialog", run: async ({page}) => {
+    // The Google step lists the official Workspace MCP servers and the Personal mode link.
+    {id: "connections-google", tab: "connections", container: ".connect-dialog", run: async ({page}) => {
       await click(page.getByRole("button", {name: "Add connection"}), "Connections: Add connection");
       await click(page.locator('.connect-dialog [data-integration-id="google"]'), "Connections: Google");
-      const field = page.locator(".connect-dialog .connect-field", {has: page.locator('input[type="file"]')});
-      await field.waitFor({timeout: 6000});
-      if (!/No file chosen/.test(await field.innerText())) throw new Error("Google OAuth JSON picker does not show the empty state");
-      await field.getByRole("button", {name: "Choose file…"}).waitFor({timeout: 2000});
-      await field.locator('input[type="file"]').setInputFiles({name: "client_secret.json", mimeType: "application/json", buffer: Buffer.from('{"web":{"client_id":"sample"}}')});
-      await field.locator(".file-chip", {hasText: "client_secret.json"}).waitFor({timeout: 3000});
+      await page.locator('.connect-dialog [data-integration-id="google-gmail"]').waitFor({timeout: 6000});
+      await page.locator('.connect-dialog [data-integration-id="google-tasks"]').waitFor({timeout: 2000});
+      if (!/Personal mode/.test(await page.locator(".connect-dialog").innerText())) throw new Error("the Google step does not offer Personal mode onboarding");
       await page.waitForTimeout(300);
     }},
     {id: "connections-add", tab: "connections", run: async ({page}) => { await click(page.getByRole("button", {name: /^Add/}), "Connections: Add"); await page.waitForTimeout(500); }},
@@ -478,8 +474,8 @@ void i18nReady.then(()=>setLanguage((query.get('lang') as any)||'en')).then(()=>
     // The permission menu of one tool, and the page's Advanced section, audited at every viewport.
     {id: "connections-permission-menu", tab: "connections", run: async ({page}) => { await click(page.locator('.mcp-service[aria-label="acme_tracker"] .mcp-service-open'), "Connections: open the connection"); await click(page.locator(".mcp-tier-trigger").first(), "Connections: permission menu"); await page.getByRole("menu").waitFor({timeout: 4000}).catch(() => warnings.push("step skipped: permission menu did not open")); await page.waitForTimeout(300); }},
     {id: "connections-advanced", tab: "connections", run: async ({page}) => { await click(page.locator('.mcp-service[aria-label="acme_tracker"] .mcp-service-open'), "Connections: open the connection"); await click(page.locator(".mcp-detail").getByRole("button", {name: "Advanced"}), "Connections: Advanced"); await page.waitForTimeout(500); }},
-    // The connect dialog's directory, and the Workspace preview grouping opened inside it.
-    {id: "connections-directory", tab: "connections", container: ".connect-dialog", run: async ({page}) => { await click(page.getByRole("button", {name: "Add connection"}), "Connections: Add connection"); await page.locator(".connect-dialog").waitFor({timeout: 4000}); await click(page.getByRole("button", {name: /Google Workspace servers/}), "Connections: Workspace preview"); await page.waitForTimeout(500); }},
+    // The connect dialog's directory, and the Google Workspace grouping opened inside it.
+    {id: "connections-directory", tab: "connections", container: ".connect-dialog", run: async ({page}) => { await click(page.getByRole("button", {name: "Add connection"}), "Connections: Add connection"); await page.locator(".connect-dialog").waitFor({timeout: 4000}); await click(page.getByRole("button", {name: /Google Workspace servers/}), "Connections: Google Workspace"); await page.waitForTimeout(500); }},
     {id: "skills-paste", tab: "skills", run: async ({page}) => { await click(page.getByRole("button", {name: /Paste SKILL\.md/}), "Skills: paste"); await page.waitForTimeout(500); }},
     {id: "skills-bundle-open", tab: "skills", run: async ({page}) => { await click(page.getByRole("button", {name: /Show 2 Skills/}), "Skills: show bundle members"); await page.getByRole("button", {name: /Versions \(2\)/}).click().catch(() => warnings.push("step skipped: versions disclosure")); await page.waitForTimeout(400); }},
     {id: "permissions-modes", tab: "permissions", section: "advanced", run: async ({page}) => {

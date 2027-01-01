@@ -271,7 +271,11 @@ func snapshotGuestRunner(ctx context.Context, g guestRunnerFiles) (snap runnerSn
 	sort.Slice(records, func(i, j int) bool { return records[i].Spec.ID < records[j].Spec.ID })
 	for _, rec := range records {
 		id := rec.Spec.ID
-		if !localMCPID(id) || rec.Request.ID != id || (rec.Request.Kind != "builtin_gog" && rec.Request.Kind != "npm" && rec.Request.Kind != "pypi") {
+		// The bundled Google (gogcli) plugin was removed; its data is not migrated.
+		if rec.Request.Kind == "builtin_gog" {
+			continue
+		}
+		if !localMCPID(id) || rec.Request.ID != id || (rec.Request.Kind != "npm" && rec.Request.Kind != "pypi") {
 			return runnerSnapshot{}, false, fmt.Errorf("the computer's Runner lists an unsupported plugin %q", id)
 		}
 		dir := guestRunnerDir + "/plugins/" + id
@@ -281,57 +285,32 @@ func snapshotGuestRunner(ctx context.Context, g guestRunnerFiles) (snap runnerSn
 			plugin.Files = append(plugin.Files, importFileOf(rel, data))
 			snap.digests[id+"/"+rel] = digestOf(data)
 		}
-		if rec.Request.Kind == "builtin_gog" {
-			for _, name := range []string{"keyring-password", "gog-account.json"} {
-				data, err := g.ReadFile(ctx, dir+"/"+name, guestCopyMaxFile)
-				if errors.Is(err, errGuestMissing) {
-					continue // a Google account that was never connected has no account file
-				}
-				if err != nil {
-					return runnerSnapshot{}, false, err
-				}
-				add(name, data)
-			}
-		} else {
-			// The environment a person gave the package. The manifest says where each value is
-			// kept; only a file inside this plugin's own secrets folder is read.
-			keys := make([]string, 0, len(rec.Spec.SecretEnv))
-			for key := range rec.Spec.SecretEnv {
-				keys = append(keys, key)
-			}
-			sort.Strings(keys)
-			for _, key := range keys {
-				file := rec.Spec.SecretEnv[key]
-				if path.Dir(path.Clean(file)) != dir+"/secrets" || path.Base(file) != key {
-					return runnerSnapshot{}, false, fmt.Errorf("plugin %q keeps a secret outside its own folder", id)
-				}
-				data, err := g.ReadFile(ctx, file, 16<<10)
-				if err != nil {
-					return runnerSnapshot{}, false, err
-				}
-				if plugin.Request.Env == nil {
-					plugin.Request.Env = map[string]string{}
-				}
-				plugin.Request.Env[key] = string(data)
-				snap.digests[id+"/env/"+key] = digestOf(data)
-			}
+		// The environment a person gave the package. The manifest says where each value is
+		// kept; only a file inside this plugin's own secrets folder is read.
+		keys := make([]string, 0, len(rec.Spec.SecretEnv))
+		for key := range rec.Spec.SecretEnv {
+			keys = append(keys, key)
 		}
+		sort.Strings(keys)
+		for _, key := range keys {
+			file := rec.Spec.SecretEnv[key]
+			if path.Dir(path.Clean(file)) != dir+"/secrets" || path.Base(file) != key {
+				return runnerSnapshot{}, false, fmt.Errorf("plugin %q keeps a secret outside its own folder", id)
+			}
+			data, err := g.ReadFile(ctx, file, 16<<10)
+			if err != nil {
+				return runnerSnapshot{}, false, err
+			}
+			if plugin.Request.Env == nil {
+				plugin.Request.Env = map[string]string{}
+			}
+			plugin.Request.Env[key] = string(data)
+			snap.digests[id+"/env/"+key] = digestOf(data)
+		}
+
 		budget := guestCopyMaxEntries
 		if err := collectGuestTree(ctx, g, dir+"/home", "home", 0, &budget, add); err != nil {
 			return runnerSnapshot{}, false, err
-		}
-		if rec.Request.Kind == "builtin_gog" {
-			// The stored Google token is encrypted under the keyring password. Data without
-			// its password is useless in the container and the guest's copy is the only
-			// one that could still be repaired, so the account does not switch.
-			hasKeyring, hasHome := false, false
-			for _, f := range plugin.Files {
-				hasKeyring = hasKeyring || f.Path == "keyring-password"
-				hasHome = hasHome || strings.HasPrefix(f.Path, "home/")
-			}
-			if hasHome && !hasKeyring {
-				return runnerSnapshot{}, false, fmt.Errorf("plugin %q has Google data on the computer but no keyring password; not switching", id)
-			}
 		}
 		snap.plugins = append(snap.plugins, plugin)
 	}
@@ -504,9 +483,6 @@ func (s *Server) switchToContainerRunner(ctx context.Context, ids, kept []string
 		return fmt.Errorf("could not record the Runner switch: %w", err)
 	}
 	m.switched.Store(true)
-	s.gogStatus.mu.Lock()
-	s.gogStatus.checked = time.Time{}
-	s.gogStatus.mu.Unlock()
 	return s.attachMigratedConnections(ctx)
 }
 

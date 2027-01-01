@@ -3,7 +3,6 @@ package app
 import (
 	"context"
 	"encoding/json"
-	"fmt"
 	"strings"
 	"testing"
 	"unicode/utf8"
@@ -55,28 +54,5 @@ func TestReadAttachmentPagesFitTheModelBudgetWhenEncoded(t *testing.T) {
 	}
 	if got.String() != body {
 		t.Fatal("pages do not rebuild the attachment")
-	}
-}
-
-func TestGoogleTextPageStaysUnderTheModelBudget(t *testing.T) {
-	data := []byte(strings.Repeat("日本語, ", 20000))
-	var got strings.Builder
-	offset := 0
-	for pages := 0; pages < 100; pages++ {
-		page := googleTextPage("doc.txt", data, offset, 0)
-		if len(page) > resultcut.ModelBudget {
-			t.Fatalf("page is %d bytes", len(page))
-		}
-		got.WriteString(page[strings.Index(page, "\n\n")+2:])
-		i := strings.Index(page, "call again with offset ")
-		if i < 0 {
-			break
-		}
-		if _, err := fmt.Sscanf(page[i+len("call again with offset "):], "%d", &offset); err != nil {
-			t.Fatal(err)
-		}
-	}
-	if got.String() != string(data) {
-		t.Fatal("pages do not rebuild the file")
 	}
 }

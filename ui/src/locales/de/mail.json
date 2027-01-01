@@ -20,6 +20,7 @@
     "edit": "Bearbeiten",
     "demo_badge": "Demo · wird nicht gesendet",
     "demo_hint": "Nur Oberflächen-Demo, Gmail wird nicht kontaktiert",
+    "gmail_hint": "Hier freigeben, dann den Bot den Entwurf in Gmail erstellen lassen; dort prüfst und sendest du ihn.",
     "add_recipient": "Empfänger hinzufügen",
     "add_cc": "Cc hinzufügen",
     "add_bcc": "Bcc hinzufügen",
@@ -27,7 +28,6 @@
     "hold": "Noch nicht",
     "sending": "Wird gesendet…",
     "demo_send": "Demo-Versand",
-    "send": "E-Mail senden",
     "sending_now": "Wird gesendet…",
     "motion_lab_note": "Demodaten aus Motion Lab, Gmail wird nicht kontaktiert.",
     "restore_to_act": "Stelle die Unterhaltung wieder her, um diesen Entwurf zu bearbeiten."

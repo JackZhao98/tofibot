@@ -4,7 +4,7 @@ import { ServiceMark } from "./ServiceMark";
 import { CATS, EmptyState } from "./EmptyCat";
 import { useTranslation } from "./i18n";
 import { RepoLink, useRepoStars } from "./connections/repoStars";
-import { heldIntegrations, LOCAL_PLUGIN_REPOS, integrationAuthLabel, integrationCatalog, integrationOriginLabel, matchesIntegration, type IntegrationPreset } from "./integrationCatalog";
+import { heldIntegrations, integrationAuthLabel, integrationCatalog, integrationOriginLabel, matchesIntegration, type IntegrationPreset } from "./integrationCatalog";
 
 /** One catalog service as a directory row (the directory and the Workspace servers inside the Google step share it). */
 export function IntegrationTile({ item, installed, stars, onSelect }: { item: IntegrationPreset; installed: boolean; stars: Record<string, number>; onSelect: (preset: IntegrationPreset) => void }) {
@@ -16,11 +16,11 @@ export function IntegrationTile({ item, installed, stars, onSelect }: { item: In
 }
 
 /**
- * The directory in the "Add connection" dialog: Google as one tile (Gmail, Calendar and Drive; its Workspace MCP servers sit inside it),
+ * The directory in the "Add connection" dialog: Google as one tile (its official Workspace MCP servers sit inside it),
  * the other services, then the advanced "Custom" paths. Choosing one hands off to its setup step; nothing is configured here.
  */
-export function IntegrationBrowser({ query, servers, googleAdded, localAvailable, onQueryChange, onSelect, onGoogle, onCustom, onPackage }: {
-  query: string; servers: { url: string }[]; googleAdded: boolean; localAvailable: boolean;
+export function IntegrationBrowser({ query, servers, googleAdded, onQueryChange, onSelect, onGoogle, onCustom, onPackage }: {
+  query: string; servers: { url: string }[]; googleAdded: boolean;
   onQueryChange: (query: string) => void; onSelect: (preset: IntegrationPreset) => void; onGoogle: () => void; onCustom: () => void; onPackage?: () => void;
 }) {
   const { t } = useTranslation("extensions");
@@ -28,7 +28,7 @@ export function IntegrationBrowser({ query, servers, googleAdded, localAvailable
   const held = heldIntegrations.filter(item => item.upstream === "vendor" && matchesIntegration(item, query));
   const matching = integrationCatalog.filter(item => matchesIntegration(item, query));
   const needle = query.trim().toLowerCase();
-  const stars = useRepoStars([...integrationCatalog.map(item => item.repo ?? ""), ...(localAvailable ? [LOCAL_PLUGIN_REPOS.gog] : [])]);
+  const stars = useRepoStars(integrationCatalog.map(item => item.repo ?? ""));
   // One Google tile stands for Gmail, Calendar, Drive and the Workspace servers: any of those words finds it.
   const googleName = t("connections.google.tile_name"), googleText = t("connections.google.tile_description");
   const showGoogle = !needle || `${googleName} ${googleText} gmail google calendar drive docs sheets slides workspace mail`.toLowerCase().includes(needle);
@@ -38,7 +38,7 @@ export function IntegrationBrowser({ query, servers, googleAdded, localAvailable
   return <div className="connect-directory">
     <TextInput className="integration-search" icon="search" aria-label={t("browser.search")} placeholder={t("browser.search")} value={query} onChange={e => onQueryChange(e.target.value)} />
     {(showGoogle || services.length > 0) && <section className="integration-section"><h3>{t("browser.services")}</h3><div className="integration-grid">
-      {showGoogle && <div className="integration-item"><button className="integration-tile" data-integration-id="google" onClick={onGoogle}><ServiceMark name="Google" /><span><strong>{googleName}</strong><small>{googleText}</small><small className="integration-details">{localAvailable ? t("browser.local_details") : t("browser.google_workspace_details")}</small></span>{googleAdded ? <span className="integration-added">{t("browser.added")}</span> : <TofiIcon name="chevron-right" size={16} />}</button>{localAvailable && <div className="integration-repo"><RepoLink repo={LOCAL_PLUGIN_REPOS.gog} stars={stars[LOCAL_PLUGIN_REPOS.gog]} /></div>}</div>}
+      {showGoogle && <div className="integration-item"><button className="integration-tile" data-integration-id="google" onClick={onGoogle}><ServiceMark name="Google" /><span><strong>{googleName}</strong><small>{googleText}</small><small className="integration-details">{t("browser.google_workspace_details")}</small></span>{googleAdded ? <span className="integration-added">{t("browser.added")}</span> : <TofiIcon name="chevron-right" size={16} />}</button></div>}
       {services.map(item => tile(item))}
     </div></section>}
     {held.length > 0 && <section className="integration-section integration-held" aria-label={t("browser.held_label")}><h3>{t("browser.held_title")}</h3><ul>{held.map(item => <li key={item.id} data-held-integration-id={item.id}><ServiceMark name={item.name} /><div><strong>{item.name}</strong><small>{integrationAuthLabel(item.auth)} · {item.maintenance === "retired" ? `${t("browser.retired_origin")} · ${t("browser.retired")}` : integrationOriginLabel(item.upstream)}</small><p>{item.reason}</p><a href={item.docsURL} target="_blank" rel="noopener noreferrer">{item.maintenance === "retired" ? t("docs.retired") : item.upstream === "community" ? t("docs.community") : t("docs.vendor")}<TofiIcon name="external-link" size={14} /></a></div></li>)}</ul></section>}

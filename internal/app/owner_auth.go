@@ -700,9 +700,6 @@ func ownerIndependentRoute(r *http.Request) bool {
 			return true
 		}
 	}
-	if len(p) == 5 && p[0] == "extensions" && p[1] == "local-mcp" && p[2] == "gog" && p[3] == "oauth" && p[4] == "callback" && r.Method == http.MethodGet {
-		return true
-	}
 	return len(p) == 5 && p[0] == "extensions" && p[1] == "mcp" && p[2] != "" && p[3] == "oauth" && p[4] == "callback" && r.Method == http.MethodGet
 }
 func (s *Server) ownerAuthorized(w http.ResponseWriter, r *http.Request) (*http.Request, func(), bool) {

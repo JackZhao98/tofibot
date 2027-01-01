@@ -15,8 +15,8 @@ import (
 )
 
 // A package a person installs into the local Runner is attached as a community
-// connection: its name and version travel with the saved server, the bundled
-// gogcli does not get them, and neither the Runner credential nor the package's
+// connection: its name and version travel with the saved server, and neither
+// the Runner credential nor the package's
 // own secret appears in the settings view.
 func TestAttachedCommunityPackageCarriesProvenance(t *testing.T) {
 	root := t.TempDir()
@@ -31,7 +31,7 @@ func TestAttachedCommunityPackageCarriesProvenance(t *testing.T) {
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"id":"x","state":"sleeping"}`))
 		case r.URL.Path == "/v1/plugins" && r.Method == http.MethodGet:
-			_, _ = w.Write([]byte(`{"plugins":[{"id":"chat","kind":"npm","package":"@example/community-server","version":"1.2.3","state":"sleeping"},{"id":"gog","kind":"builtin_gog","state":"sleeping"}]}`))
+			_, _ = w.Write([]byte(`{"plugins":[{"id":"chat","kind":"npm","package":"@example/community-server","version":"1.2.3","state":"sleeping"}]}`))
 		default:
 			http.NotFound(w, r)
 		}
@@ -44,7 +44,7 @@ func TestAttachedCommunityPackageCarriesProvenance(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	for _, id := range []string{"chat", "gog"} {
+	for _, id := range []string{"chat"} {
 		w := httptest.NewRecorder()
 		body := `{"id":"` + id + `","kind":"npm","package":"@example/community-server","version":"1.2.3","binary":"b","env":{"DISCORD_TOKEN":"` + botToken + `"}}`
 		if !s.routeLocalMCP(w, httptest.NewRequest(http.MethodPost, "/api/extensions/local-mcp/install", strings.NewReader(body)), "extensions/local-mcp/install") || w.Code != http.StatusCreated {
@@ -55,7 +55,7 @@ func TestAttachedCommunityPackageCarriesProvenance(t *testing.T) {
 		}
 	}
 	views, err := s.extensions.ListMCP()
-	if err != nil || len(views) != 2 {
+	if err != nil || len(views) != 1 {
 		t.Fatalf("views=%+v err=%v", views, err)
 	}
 	byName := map[string]extensions.MCPServerView{}
@@ -65,9 +65,6 @@ func TestAttachedCommunityPackageCarriesProvenance(t *testing.T) {
 	chat := byName["local_chat"].Provenance
 	if chat == nil || chat.Origin != extensions.MCPOriginCommunity || chat.Kind != "npm" || chat.Package != "@example/community-server" || chat.Version != "1.2.3" {
 		t.Fatalf("community provenance = %+v", chat)
-	}
-	if byName["local_gog"].Provenance != nil {
-		t.Fatalf("the bundled gogcli is not a community package: %+v", byName["local_gog"].Provenance)
 	}
 	encoded, _ := json.Marshal(views)
 	if strings.Contains(string(encoded), botToken) || strings.Contains(string(encoded), "private-runner-token") {

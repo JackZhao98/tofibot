@@ -20,6 +20,7 @@
     "edit": "編輯",
     "demo_badge": "示範 · 不會寄出",
     "demo_hint": "僅示範介面，不會連線 Gmail",
+    "gmail_hint": "在這裡確認後，讓 Bot 在 Gmail 中建立草稿；你在 Gmail 裡檢查並寄出。",
     "add_recipient": "新增收件人",
     "add_cc": "新增副本",
     "add_bcc": "新增密件副本",
@@ -27,7 +28,6 @@
     "hold": "再想想",
     "sending": "寄送中…",
     "demo_send": "示範寄送",
-    "send": "寄出郵件",
     "sending_now": "正在寄送…",
     "motion_lab_note": "Motion Lab 示範資料，不會連線 Gmail。",
     "restore_to_act": "還原對話後即可處理草稿。"

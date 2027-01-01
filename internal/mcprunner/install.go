@@ -2,8 +2,6 @@ package mcprunner
 
 import (
 	"context"
-	"crypto/rand"
-	"encoding/hex"
 	"encoding/json"
 	"errors"
 	"fmt"
@@ -28,7 +26,7 @@ var (
 // mandatory; the runner never resolves "latest" at plugin startup.
 type InstallRequest struct {
 	ID      string            `json:"id"`
-	Kind    string            `json:"kind"` // npm, pypi, or builtin_gog
+	Kind    string            `json:"kind"` // npm or pypi
 	Package string            `json:"package,omitempty"`
 	Version string            `json:"version,omitempty"`
 	Binary  string            `json:"binary,omitempty"`
@@ -82,13 +80,16 @@ func LoadRecords(path string) ([]Spec, error) {
 	}
 	specs := make([]Spec, 0, len(records))
 	for _, record := range records {
+		// The bundled Google (gogcli) plugin was removed in favour of Google's
+		// official Workspace MCP servers. A manifest entry for it is dropped,
+		// not loaded: its data stays on disk but no plugin is offered.
+		if record.Spec.Kind == "builtin_gog" {
+			continue
+		}
 		specs = append(specs, record.Spec)
 	}
 	return specs, nil
 }
-
-// gogBinary is the bundled gogcli; tests point it at a fixture.
-var gogBinary = "/usr/local/bin/gog"
 
 func (r *Runner) Install(ctx context.Context, input InstallRequest) error {
 	return r.install(ctx, input, nil)
@@ -106,17 +107,14 @@ func (r *Runner) install(ctx context.Context, input InstallRequest, fill func(pl
 			return errors.New("invalid plugin argument")
 		}
 	}
-	if input.Kind != "builtin_gog" && (!packageName.MatchString(input.Package) || !versionName.MatchString(input.Version) || !binName.MatchString(input.Binary)) {
+	if !packageName.MatchString(input.Package) || !versionName.MatchString(input.Version) || !binName.MatchString(input.Binary) {
 		return errors.New("a package, pinned version, and binary name are required")
 	}
-	if input.Kind != "builtin_gog" && input.Kind != "npm" && input.Kind != "pypi" {
+	if input.Kind != "npm" && input.Kind != "pypi" {
 		return errors.New("unsupported package kind")
 	}
 	if input.Integrity != "" && (input.Kind != "npm" || !sriSHA512.MatchString(input.Integrity)) {
 		return errors.New("integrity must be an npm sha512 digest and applies to npm packages only")
-	}
-	if input.Kind == "builtin_gog" && len(input.Env) > 0 {
-		return errors.New("gogcli environment is managed by Runner")
 	}
 	if len(input.Env) > 32 {
 		return errors.New("too many environment variables")
@@ -204,45 +202,19 @@ func (r *Runner) install(ctx context.Context, input InstallRequest, fill func(pl
 			return err
 		}
 		command = filepath.Join(target, "bin", input.Binary)
-	case "builtin_gog":
-		command = gogBinary
-		if len(args) == 0 {
-			args = []string{"mcp", "--allow-tool", "gmail"}
-		}
-		password := make([]byte, 32)
-		if _, err := rand.Read(password); err != nil {
-			return err
-		}
-		if err := pr.WriteFile("keyring-password", []byte(hex.EncodeToString(password)), 0600); err != nil {
-			return err
-		}
 	}
-	if input.Kind == "builtin_gog" {
-		if _, err := os.Stat(command); err != nil {
-			return fmt.Errorf("installed executable missing: %w", err)
-		}
-	} else if _, err := pr.Lstat(strings.TrimPrefix(command, target+string(filepath.Separator))); err != nil {
+	if _, err := pr.Lstat(strings.TrimPrefix(command, target+string(filepath.Separator))); err != nil {
 		return fmt.Errorf("installed executable missing: %w", err)
 	}
 	spec := r.stamp(Spec{ID: input.ID, Kind: input.Kind, Command: command, Args: args, WorkDir: target, Env: map[string]string{"HOME": filepath.Join(target, "home")}})
-	if input.Kind != "builtin_gog" {
-		// Provenance for the connection details; operator-visible, never a secret.
-		spec.Package, spec.Version = input.Package, input.Version
-	}
+	// Provenance for the connection details; operator-visible, never a secret.
+	spec.Package, spec.Version = input.Package, input.Version
 	if len(input.Env) > 0 {
 		secrets, err := installSecretEnv(pr, target, input.Env)
 		if err != nil {
 			return err
 		}
 		spec.SecretEnv = secrets
-	}
-	if input.Kind == "builtin_gog" {
-		spec.Env["GOG_HOME"] = filepath.Join(target, "home")
-		spec.Env["GOG_KEYRING_BACKEND"] = "file"
-		if spec.SecretEnv == nil {
-			spec.SecretEnv = map[string]string{}
-		}
-		spec.SecretEnv["GOG_KEYRING_PASSWORD"] = filepath.Join(target, "keyring-password")
 	}
 	if fill != nil {
 		if err := fill(pr); err != nil {
@@ -362,8 +334,6 @@ func (r *Runner) Remove(id string) error {
 	} else if err != nil && !errors.Is(err, os.ErrNotExist) {
 		return err
 	}
-	p.gogMu.Lock()
-	defer p.gogMu.Unlock()
 	// Retire first: no new lease (health check, discovery, tool call) can start
 	// from here on, so the leases left are only those already in flight.
 	p.mu.Lock()
@@ -464,13 +434,4 @@ func ParseRecords(data []byte) ([]InstalledRecord, error) {
 		return nil, err
 	}
 	return records, nil
-}
-
-// UseGogBinary replaces the path of the bundled gogcli and returns a function
-// that restores it. It exists for tests of code that installs the gog plugin
-// on a machine without gogcli.
-func UseGogBinary(path string) (restore func()) {
-	old := gogBinary
-	gogBinary = path
-	return func() { gogBinary = old }
 }

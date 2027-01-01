@@ -94,14 +94,14 @@ func TestOAuthPageLanguageFromRequest(t *testing.T) {
 	t.Cleanup(func() { s.Close() })
 	call := func(accept string) string {
 		w := httptest.NewRecorder()
-		r := httptest.NewRequest(http.MethodGet, "/api/extensions/local-mcp/gog/oauth/callback?code=c&state=s", nil)
+		r := httptest.NewRequest(http.MethodGet, "/api/extensions/mcp/google-gmail/oauth/callback?code=c&state=s", nil)
 		if accept != "" {
 			r.Header.Set("Accept-Language", accept)
 		}
-		s.routeLocalMCP(w, r, "extensions/local-mcp/gog/oauth/callback")
+		s.routeExtensions(w, r, "extensions/mcp/google-gmail/oauth/callback")
 		return w.Body.String()
 	}
-	if body := call("de-DE,de;q=0.9"); !strings.Contains(body, `<html lang="de">`) || !strings.Contains(body, oauthText("de", "msg_gog_failed")) {
+	if body := call("de-DE,de;q=0.9"); !strings.Contains(body, `<html lang="de">`) || !strings.Contains(body, oauthText("de", "msg_callback_invalid")) {
 		t.Errorf("Accept-Language ignored: %s", body)
 	}
 	if body := call(""); !strings.Contains(body, `<html lang="en">`) {

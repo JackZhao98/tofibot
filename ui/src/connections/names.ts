@@ -1,16 +1,14 @@
-import { i18n } from "../i18n";
-import { integrationCatalog, type IntegrationPreset } from "../integrationCatalog";
+import { integrationCatalog, isPresetURL, type IntegrationPreset } from "../integrationCatalog";
 import { localPluginId, type MCP } from "./shared";
 
 /** The catalog entry a saved connection came from, by address; a LAN service's address is the person's own, so it is found by the preset's name too. */
-export const presetFor = (server: MCP): IntegrationPreset | undefined => integrationCatalog.find(item => item.url === server.url || (item.lan && item.id === server.name));
+export const presetFor = (server: MCP): IntegrationPreset | undefined => integrationCatalog.find(item => isPresetURL(item, server.url) || (item.lan && item.id === server.name));
 
-/** The name a person sees: a catalog name, "Gmail" for the personal Gmail plugin, else what they called it. Never `local_gog`. */
+/** The name a person sees: a catalog name, else the local plugin's id or what they called it. */
 export function displayName(server: MCP, preset: IntegrationPreset | undefined = presetFor(server)) {
   if (preset) return preset.name;
-  const plugin = localPluginId(server.name);
-  return plugin === "gog" ? i18n.t("extensions:connections.local.gog.name") : plugin || server.name;
+  return localPluginId(server.name) || server.name;
 }
 
-/** The mark name for a connection: the vendor's brand for Gmail, else the display name. */
-export const markName = (server: MCP, display: string) => localPluginId(server.name) === "gog" ? "Gmail" : display;
+/** The mark name for a connection: the display name. */
+export const markName = (_server: MCP, display: string) => display;

@@ -7,21 +7,18 @@
 export type Phase = "idle" | "checking" | "ready" | "auth" | "authorizing" | "waiting" | "error" | "removing";
 export type ConnectionKind = "ready" | "needs_auth" | "api_disabled" | "error" | "paused" | "checking" | "waiting" | "working";
 
-export function connectionKind(input: { phase: Phase; needsAuth: boolean; error: string; accountMissing?: boolean; accountExpired?: boolean; apiDisabled?: boolean; paused?: boolean }): ConnectionKind {
-  const { phase, needsAuth, error, accountMissing, accountExpired, apiDisabled, paused } = input;
+export function connectionKind(input: { phase: Phase; needsAuth: boolean; error: string; apiDisabled?: boolean; paused?: boolean }): ConnectionKind {
+  const { phase, needsAuth, error, apiDisabled, paused } = input;
   // A paused connection keeps its configuration and is not probed or used; nothing else about it is news.
   if (paused) return "paused";
-  // A Google account that is gone or whose grant Google rejected is not news the probe can improve: sign in again.
-  if ((accountMissing || accountExpired) && phase !== "authorizing" && phase !== "removing" && phase !== "waiting") return "needs_auth";
   if (phase === "checking" || phase === "idle") return "checking";
-  // Tools answered, but the person's account was never authorised: that is not "connected".
-  if (phase === "ready") return accountMissing ? "needs_auth" : apiDisabled ? "api_disabled" : "ready";
+  if (phase === "ready") return apiDisabled ? "api_disabled" : "ready";
   if (phase === "authorizing" || phase === "removing") return "working";
   if (phase === "waiting") return "waiting";
   // A named, fixable problem: Google says the API is not enabled in the project (a structured error, never wording).
   if (apiDisabled) return "api_disabled";
   if (error) return "error";
-  if (needsAuth || accountMissing) return "needs_auth";
+  if (needsAuth) return "needs_auth";
   return "checking";
 }
 

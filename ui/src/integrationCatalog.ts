@@ -46,10 +46,12 @@ export type IntegrationPreset = {
 };
 
 export const googleAudienceURL = "https://console.cloud.google.com/auth/audience";
+/** Google's Personal mode onboarding: one page that creates or picks the project, enables the Workspace APIs and MCP services, and creates a Web OAuth client marked for an AI-powered agent. A personal account needs no app verification and no consent-screen setup. */
+export const googlePersonalModeURL = "https://console.cloud.google.com/auth/overview/personal?apis=ws,wsmcp,tasksmcp&clientType=web&isAgent=true";
 export const googleAPIEnableURL = (api: string, project?: string) => googleEnableURL(api, project) || `https://console.cloud.google.com/apis/enableflow;apiid=${api}`;
 // Catalog text is read at access time, so it follows the current UI language.
 const googleSetup = () => [
-  i18n.t("extensions:catalog.google_setup.preview_access"),
+  i18n.t("extensions:catalog.google_setup.personal_mode"),
   i18n.t("extensions:catalog.google_setup.enable_apis"),
   i18n.t("extensions:catalog.google_setup.consent_screen"),
   i18n.t("extensions:catalog.google_setup.agentic_client"),
@@ -57,9 +59,16 @@ const googleSetup = () => [
 ];
 
 /**
- * Google Workspace's first-party MCP servers are separate endpoints. They
- * are currently in Google's public Developer Preview, so they are intentionally
- * represented as six presets rather than a fictional all-in-one endpoint.
+ * Google Workspace's first-party MCP servers are separate endpoints, one per
+ * product, so they are eight presets rather than a fictional all-in-one
+ * endpoint. They are generally available; a personal account sets them up
+ * through Personal mode onboarding with its own OAuth client (no shared Tofi
+ * client, no app verification). The presets use the /mcp/v1self endpoint:
+ * /mcp/v1 asks for human approval through MCP form elicitation, which Tofi's
+ * MCP client does not answer, and Google documents /mcp/v1self as the
+ * fallback for such hosts. Tofi's own approvals still gate every write. A
+ * connection saved earlier on /mcp/v1 keeps working and is still recognised
+ * (isPresetURL); only new connections get /mcp/v1self.
  */
 export const integrationCatalog: IntegrationPreset[] = [
   {id:"microsoft-learn", repo: "MicrosoftDocs/mcp", name:"Microsoft Learn", get description() { return i18n.t("extensions:catalog.microsoft_learn.description"); }, category:"service", url:"https://learn.microsoft.com/api/mcp", docsURL:"https://learn.microsoft.com/en-us/training/support/mcp", upstream:"vendor", get setup() { return [i18n.t("extensions:catalog.microsoft_learn.setup.no_account")]; }, auth:"none", status:"active"},
@@ -69,14 +78,14 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Gmail",
     get description() { return i18n.t("extensions:catalog.google_gmail.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://gmailmcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://gmailmcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/gmail/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/gmail.readonly", "https://www.googleapis.com/auth/gmail.compose"],
     get note() { return i18n.t("extensions:catalog.google_gmail.note"); },
-    status: "developer-preview",
+    status: "active",
   },
   {
     id: "google-drive",
@@ -84,14 +93,14 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Drive",
     get description() { return i18n.t("extensions:catalog.google_drive.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://drivemcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://drivemcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/drive/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive.file"],
     get note() { return i18n.t("extensions:catalog.google_drive.note"); },
-    status: "developer-preview",
+    status: "active",
   },
   {
     id: "google-docs",
@@ -99,14 +108,14 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Docs",
     get description() { return i18n.t("extensions:catalog.google_docs.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://docsmcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://docsmcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/docs/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/documents.readonly", "https://www.googleapis.com/auth/documents"],
     get note() { return i18n.t("extensions:catalog.google_docs.note"); },
-    status: "developer-preview",
+    status: "active",
   },
   {
     id: "google-sheets",
@@ -114,14 +123,14 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Sheets",
     get description() { return i18n.t("extensions:catalog.google_sheets.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://sheetsmcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://sheetsmcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/sheets/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/spreadsheets.readonly", "https://www.googleapis.com/auth/spreadsheets"],
     get note() { return i18n.t("extensions:catalog.google_sheets.note"); },
-    status: "developer-preview",
+    status: "active",
   },
   {
     id: "google-slides",
@@ -129,14 +138,14 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Slides",
     get description() { return i18n.t("extensions:catalog.google_slides.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://slidesmcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://slidesmcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/slides/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/drive.readonly", "https://www.googleapis.com/auth/drive.file", "https://www.googleapis.com/auth/presentations.readonly", "https://www.googleapis.com/auth/presentations"],
     get note() { return i18n.t("extensions:catalog.google_slides.note"); },
-    status: "developer-preview",
+    status: "active",
   },
   {
     id: "google-calendar",
@@ -144,14 +153,45 @@ export const integrationCatalog: IntegrationPreset[] = [
     name: "Google Calendar",
     get description() { return i18n.t("extensions:catalog.google_calendar.description"); },
     category: "google",
-    upstream: "vendor", // Google publishes these servers itself (Workspace Developer Preview)
-    url: "https://calendarmcp.googleapis.com/mcp/v1",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://calendarmcp.googleapis.com/mcp/v1self",
     docsURL: "https://developers.google.com/workspace/calendar/api/guides/configure-mcp-server",
     get setup() { return googleSetup(); },
     auth: "oauth",
     scopes: ["https://www.googleapis.com/auth/calendar.calendarlist.readonly", "https://www.googleapis.com/auth/calendar.events.freebusy", "https://www.googleapis.com/auth/calendar.events.readonly"],
     get note() { return i18n.t("extensions:catalog.google_calendar.note"); },
-    status: "developer-preview",
+    status: "active",
+  },
+  {
+    id: "google-chat",
+    googleAPIs: { api: "chat.googleapis.com", mcp: "chatmcp.googleapis.com" },
+    name: "Google Chat",
+    get description() { return i18n.t("extensions:catalog.google_chat.description"); },
+    category: "google",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://chatmcp.googleapis.com/mcp/v1self",
+    docsURL: "https://developers.google.com/workspace/chat/api/guides/configure-mcp-server",
+    get setup() { return googleSetup(); },
+    auth: "oauth",
+    // Read and send: the write scopes Google lists beyond sending (memberships, reactions, creating spaces) stay out.
+    scopes: ["https://www.googleapis.com/auth/chat.spaces.readonly", "https://www.googleapis.com/auth/chat.memberships.readonly", "https://www.googleapis.com/auth/chat.messages.readonly", "https://www.googleapis.com/auth/chat.messages.create"],
+    get note() { return i18n.t("extensions:catalog.google_chat.note"); },
+    status: "active",
+  },
+  {
+    id: "google-tasks",
+    googleAPIs: { api: "tasks.googleapis.com", mcp: "tasksmcp.googleapis.com" },
+    name: "Google Tasks",
+    get description() { return i18n.t("extensions:catalog.google_tasks.description"); },
+    category: "google",
+    upstream: "vendor", // Google publishes these servers itself (generally available)
+    url: "https://tasksmcp.googleapis.com/mcp/v1self",
+    docsURL: "https://developers.google.com/workspace/tasks/guides/configure-mcp-server",
+    get setup() { return googleSetup(); },
+    auth: "oauth",
+    scopes: ["https://www.googleapis.com/auth/tasks.readonly", "https://www.googleapis.com/auth/tasks"],
+    get note() { return i18n.t("extensions:catalog.google_tasks.note"); },
+    status: "active",
   },
   {
     id: "github-readonly", repo: "github/github-mcp-server",
@@ -328,6 +368,16 @@ export const integrationCatalog: IntegrationPreset[] = [
 export const getIntegrationPreset = (id: string): IntegrationPreset | undefined =>
   integrationCatalog.find((preset) => preset.id === id);
 
+/** Whether a saved connection address is this preset's: the same address, or a Google Workspace server on either of Google's two endpoint paths (connections saved before the presets moved to /mcp/v1self still count as added and keep their setup help). */
+export const isPresetURL = (preset: IntegrationPreset, url: string): boolean => {
+  if (preset.url === url) return true;
+  if (preset.category !== "google") return false;
+  try {
+    const saved = new URL(url), own = new URL(preset.url);
+    return saved.protocol === "https:" && saved.host === own.host && (saved.pathname === "/mcp/v1" || saved.pathname === "/mcp/v1self");
+  } catch { return false; }
+};
+
 /** Research status only. No endpoint or installation arguments can be saved. */
 export type HeldIntegration = {
   id: string;
@@ -383,4 +433,3 @@ export const matchesIntegration = (item: Pick<IntegrationPreset, "name" | "descr
   `${item.name} ${item.description}`.toLowerCase().includes(query.trim().toLowerCase());
 
 /** Open-source repositories of the local plugins TOFI ships (owner/name, checked against what the runner image builds). */
-export const LOCAL_PLUGIN_REPOS: Record<string, string> = { gog: "openclaw/gogcli" };

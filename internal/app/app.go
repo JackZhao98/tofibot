@@ -338,7 +338,6 @@ type Server struct {
 	telegram                             telegramRuntime  // the Telegram channel (telegram.go)
 	shareIndex                           func(token string, add bool) error
 	desktopStarting                      atomic.Int32 // desktop.start calls in flight; the computer info reports it as desktop_starting
-	gogStatus                            gogStatusCache
 	accountID                            string
 	accountIsAdmin                       func() bool                                       // nil outside a gateway
 	orgPolicy                            func(ctx context.Context) (ResolvedPolicy, error) // Config.OrgPolicy; nil outside a gateway
@@ -3391,7 +3390,7 @@ func NewServer(c Config) (*Server, error) {
 	} else if switched > 0 {
 		log.Printf("[model-settings] %d Bot(s) now follow the global model", switched)
 	}
-	server.extensions = extensions.NewManager(extensions.Config{MCPConfigPath: c.MCPConfigPath, SkillsDir: c.SkillsDir, ExpandToolQuery: server.expandToolSearchQuery, HTTPTransport: server.localMCPTransport, AllowPrivateEndpoints: server.mcpPrivateAllowed, ServerUsable: server.mcpServerUsable, SkillAccess: st.skillEnabledFilter, HasBotComputer: func() bool { return server.computer() != nil }, ConnectionAccess: st.connectionAccessFilter, BotToolTier: st.botToolTier, BotToolTierRaised: st.botToolTierRaised, ServerIdentityChanged: server.markStandingServerChanged})
+	server.extensions = extensions.NewManager(extensions.Config{MCPConfigPath: c.MCPConfigPath, SkillsDir: c.SkillsDir, ExpandToolQuery: server.expandToolSearchQuery, HTTPTransport: server.localMCPTransport, AllowPrivateEndpoints: server.mcpPrivateAllowed, SkillAccess: st.skillEnabledFilter, HasBotComputer: func() bool { return server.computer() != nil }, ConnectionAccess: st.connectionAccessFilter, BotToolTier: st.botToolTier, BotToolTierRaised: st.botToolTierRaised, ServerIdentityChanged: server.markStandingServerChanged})
 	if err := server.migrateSkillLibraryData(); err != nil {
 		st.Close()
 		return nil, fmt.Errorf("skill library migration: %w", err)
@@ -5677,7 +5676,6 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 		base = append(base, s.mailDraftTools(c, r)...)
 	}
 	base = append(base, s.workspaceTools(c, r)...)
-	base = append(base, s.googleFileTools(c, r)...)
 	base = append(base, s.settingsTool(c, r), s.manualTool(c, r))
 	base = append(base, s.extensionManagementTools(c, r)...)
 	base = append(base, s.attachmentTools(c, r)...)
@@ -5707,10 +5705,8 @@ func (s *Server) withoutIdleMCPTools(tools []Tool) []Tool {
 	if err != nil {
 		return tools
 	}
-	for _, server := range servers {
-		if s.mcpServerUsable(context.Background(), server.Name) {
-			return tools
-		}
+	if len(servers) > 0 {
+		return tools
 	}
 	out := make([]Tool, 0, len(tools))
 	for _, tool := range tools {

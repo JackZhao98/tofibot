@@ -69,7 +69,7 @@ func mcpInspectionDiagnostic(name, endpoint string, err error) Diagnostic {
 	case strings.Contains(message, "access_denied"):
 		d.Code, d.Message = "access_denied", "Google denied access. If the app is in testing mode, check that this account is a test user; an account or organization restriction is also possible."
 	case authStatus, strings.Contains(message, "permission_denied"), strings.Contains(message, "status 403"), strings.Contains(message, "status code: 403"):
-		d.Code, d.Message = "permission_denied", "Google refused to list the tools. First confirm the Cloud project has joined the Google Workspace Developer Preview Program, then confirm the OAuth client has \"Use this client for an AI-powered agent\" checked (from 2026-11-11 the Workspace MCP rejects unmarked clients; the setting is fixed after 11-12, so a new client is needed); finally check the API and MCP enablement and the account's permissions. A 401 or 403 alone cannot tell which one it is."
+		d.Code, d.Message = "permission_denied", "Google refused to list the tools. First confirm the OAuth client has \"Use this client for an AI-powered agent\" checked (Workspace MCP rejects unmarked clients, and the setting cannot be changed on an existing client, so create a new one); then confirm the product API and its MCP service are enabled in the client's project (Personal mode onboarding enables both), the scopes were granted, and the account may use them. A 401 or 403 alone cannot tell which one it is."
 	}
 	return d
 }
@@ -95,9 +95,10 @@ func isGoogleWorkspaceMCPEndpoint(endpoint string) bool {
 	if err != nil || u.Scheme != "https" || u.User != nil || u.Port() != "" {
 		return false
 	}
-	switch u.Hostname() {
-	case "gmailmcp.googleapis.com", "drivemcp.googleapis.com", "docsmcp.googleapis.com", "sheetsmcp.googleapis.com", "slidesmcp.googleapis.com", "calendarmcp.googleapis.com":
-		return true
+	for _, host := range googleapi.ServiceMCPAPI {
+		if u.Hostname() == host {
+			return true
+		}
 	}
 	return false
 }
@@ -127,7 +128,7 @@ func googleAuthRejection(endpoint string, call *mcpCallStatus) string {
 	if status := call.status.Load(); !isGoogleWorkspaceMCPEndpoint(endpoint) || (status != http.StatusUnauthorized && status != http.StatusForbidden) {
 		return ""
 	}
-	return "Google Workspace MCP rejected the call with an authorization status. Check in this order: (1) the Google Cloud project is enrolled in the Google Workspace Developer Preview Program; (2) the OAuth client is marked \"Use this client for an AI-powered agent\" (required from 2026-11-11, permanent on an existing client from 2026-11-12, so a new client is needed); (3) the product API and its MCP service are enabled, the scopes are granted and the account is a test user. The status alone cannot tell which one applies."
+	return "Google Workspace MCP rejected the call with an authorization status. Check in this order: (1) the OAuth client is marked \"Use this client for an AI-powered agent\" (Workspace MCP rejects unmarked clients, and the setting cannot be changed on an existing client, so create a new one); (2) the product API and its MCP service are enabled in the client's project (Personal mode onboarding enables both); (3) the scopes this tool needs were granted and the account may use them. The status alone cannot tell which one applies."
 }
 
 // isLANEndpoint is true for an address that lives on the person's own network: a literal private, loopback,

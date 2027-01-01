@@ -4,16 +4,18 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"net/url"
 	"sort"
+	"strings"
 
 	"github.com/JackZhao98/tofibot/internal/extensions"
 	"github.com/JackZhao98/tofibot/internal/googleapi"
 )
 
-// One Google OAuth client for the whole workspace. The first Google connection uploads the client JSON; it is kept in
-// the sealed secret vault (kind google_client, never listed or exported) so a second Google service, through gogcli or
-// a Workspace MCP entry, signs in again with the same client and never asks for the JSON. The browser can read which
-// project it belongs to and replace or remove it; it can never read the secret back.
+// One Google OAuth client for the whole workspace. The first Google Workspace MCP connection's client id and
+// secret are kept in the sealed secret vault (kind google_client, never listed or exported) so a second Google
+// service signs in with the same client and never asks for them again. The browser can read which project it
+// belongs to and replace or remove it; it can never read the secret back.
 const (
 	googleClientKind = "google_client"
 	googleClientID   = "workspace:google_client"
@@ -98,7 +100,7 @@ type googleAPIView struct {
 }
 
 // googleOverview is what Settings shows once for the Google account: the saved client's project (never its
-// secret), the account signed in through gogcli, and the enable link of every Google API TOFI offers, built for that project.
+// secret) and the enable link of every Google API TOFI offers, built for that project.
 func (s *Server) googleOverview(r *http.Request) map[string]any {
 	out := map[string]any{"client": map[string]any{"configured": false}}
 	project := ""
@@ -165,4 +167,29 @@ func (s *Server) useWorkspaceGoogleClient(w http.ResponseWriter, oauth **extensi
 	}
 	(*oauth).ClientID, (*oauth).ClientSecret = client.ClientID, client.ClientSecret
 	return true
+}
+
+// rememberGoogleClient seals the client a person just typed into a Google Workspace MCP connection, so the next
+// Google service reuses it. Anything else (another host, a masked secret) is left alone.
+func (s *Server) rememberGoogleClient(rawURL string, oauth *extensions.OAuthConfig) {
+	if oauth == nil || oauth.ClientID == "" || oauth.ClientSecret == "" || strings.Contains(oauth.ClientSecret, "•") {
+		return
+	}
+	u, err := url.Parse(rawURL)
+	if err != nil || u.Scheme != "https" {
+		return
+	}
+	known := false
+	for _, api := range googleapi.ServiceMCPAPI {
+		if u.Host == api {
+			known = true
+		}
+	}
+	if !known {
+		return
+	}
+	raw, err := json.Marshal(map[string]any{"web": map[string]string{"client_id": oauth.ClientID, "client_secret": oauth.ClientSecret}})
+	if err == nil {
+		_, _ = s.saveGoogleClient(raw)
+	}
 }

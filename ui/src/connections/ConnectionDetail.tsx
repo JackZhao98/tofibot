@@ -19,7 +19,7 @@ import type { ConnectionKind } from "./status";
 /** Facts the Advanced section lists. Each is optional: a section row appears only for what this connection has. */
 export type AdvancedFacts = {
   source?: string; repo?: { name: string; stars?: number }; address?: string; transport?: MCPTransport; headers?: string[];
-  allow?: string[]; deny?: string[]; scopes?: string[]; redirect?: "loopback"; pkg?: string; project?: string; previewNote?: boolean;
+  allow?: string[]; deny?: string[]; scopes?: string[]; redirect?: "loopback"; pkg?: string; project?: string; workspaceNote?: boolean;
 };
 export type DetailConfirm = { text: string; submit: string; onCancel: () => void; onConfirm: () => void };
 export type DetailDanger = { key: string; label: string; onSelect: () => void; remove?: boolean }[];
@@ -178,7 +178,7 @@ function AdvancedSection({ facts }: { facts: AdvancedFacts }) {
   return <section className="conn-section" data-section="advanced"><div className="conn-card">
     <Disclosure title={t("detail.advanced.title")}>
       <dl className="conn-facts">{rows.map(([term, value]) => <div key={term}><dt>{term}</dt><dd>{value}</dd></div>)}</dl>
-      {facts.previewNote && <p className="conn-lead">{t("connections.preview_note")}</p>}
+      {facts.workspaceNote && <p className="conn-lead">{t("connections.workspace_note")}</p>}
     </Disclosure>
   </div></section>;
 }
