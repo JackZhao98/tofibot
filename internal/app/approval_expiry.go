@@ -36,8 +36,30 @@ func migrateApprovalExpiry(db *sql.DB) error {
 
 // Expiry and its queue entry commit together. The immutable checkpoint and
 // approval/effect bindings survive terminal cleanup in this recovery record.
+// approvalExpiredDegradeOutcome is what a host-gate card that timed out
+// resolves to: the one bound action is skipped (never executed, never
+// retried in this run) and the agent continues the remaining work and
+// reports the skip. It is safe because expiry happens before dispatch, so
+// execution certainty is not_executed.
+func approvalExpiredDegradeOutcome() tooloutcome.Outcome {
+	return tooloutcome.New(tooloutcome.Expired, "approval_window_expired", "not_executed",
+		"The approval window expired with no answer, so this one action was skipped and was not executed. Do not retry it or perform the same effect another way in this run. Continue the remaining work and tell the user this step was skipped for lack of approval.",
+		"explain_blocker")
+}
+
+// degradableApproval reports whether an expired card skips its action and
+// lets the run continue instead of entering approval-expiry recovery.
+func degradableApproval(q Question) bool {
+	return q.Type == questionApproval && q.Approval != nil && q.Approval.DegradeOnExpiry && !q.Approval.ReviewOnly
+}
+
 func enqueueApprovalExpiryTx(tx *sql.Tx, q Question) error {
 	if q.Type != questionApproval || q.Status != questionExpired {
+		return nil
+	}
+	if degradableApproval(q) {
+		// No expiry recovery: refreshInputWaits resumes the run normally
+		// and the waiting call resolves to approvalExpiredDegradeOutcome.
 		return nil
 	}
 	var checkpoint, runStatus, runID, waitState string

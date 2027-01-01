@@ -366,9 +366,10 @@ func TestBrowserFailoverKeepsEffectReview(t *testing.T) {
 		calls++
 		return "", browserError("computer_not_configured", "not_executed")
 	}}
+	denyHostCards(t, s, r.ConversationID)
 	tool := s.browserTool(r, &vm)
 	_, err := tool.Execute(context.Background(), json.RawMessage(`{"action":"browser.navigate","url":"https://synthetic.invalid","effect":"submit"}`))
-	if toolCode(err) != "user_confirmation_required" || calls != 1 {
+	if toolCode(err) != "approval_denied" || calls != 1 {
 		t.Fatalf("review skipped: %v calls %d", err, calls)
 	}
 	var jobs int

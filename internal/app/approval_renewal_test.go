@@ -15,13 +15,13 @@ import (
 	"time"
 )
 
-func TestExpiredApprovalRestartConcludesWithoutRenewOrRemoteEffect(t *testing.T) {
+func TestExpiredApprovalRestartSkipsWithoutRenewOrRemoteEffect(t *testing.T) {
 	var effects atomic.Int32
 	remote := newAppMCPFixture(t, "fixture", newAppTextTool("write", "Synthetic write", "target"), func(context.Context, *mcp.CallToolRequest) (*mcp.CallToolResult, error) {
 		effects.Add(1)
 		return &mcp.CallToolResult{Content: []mcp.Content{&mcp.TextContent{Text: "synthetic write executed"}}}, nil
 	})
-	model := newScheduledApprovalModel(t, "approve", &effects)
+	model := newScheduledApprovalModel(t, "expire", &effects)
 	defer model.Close()
 	engine, err := runtime.New(runtime.Config{Provider: "openai_completions", BaseURL: model.URL + "/v1", Model: "test-model"})
 	if err != nil {
@@ -31,6 +31,9 @@ func TestExpiredApprovalRestartConcludesWithoutRenewOrRemoteEffect(t *testing.T)
 	config := Config{DataDir: dir, Provider: "test", Engine: engine, MCPConfigPath: filepath.Join(dir, "mcp.json")}
 	s, err := NewServer(config)
 	if err != nil {
+		t.Fatal(err)
+	}
+	if err := s.store.putUserStructuredOutput(false); err != nil {
 		t.Fatal(err)
 	}
 	defer func() {
@@ -84,9 +87,11 @@ func TestExpiredApprovalRestartConcludesWithoutRenewOrRemoteEffect(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunStatus(t, s, r.ID, "failed")
+	// The expired host card skips the one call; the run resumes, reports
+	// the skip and completes instead of failing as approval_expired.
+	waitForRunStatus(t, s, r.ID, "done")
 	expired, _ := s.store.GetQuestion(old.ID)
-	if expired.Card().Outcome.Status != "approval_expired" || expired.Card().Outcome.NextAction != "finish_summary" {
+	if expired.Card().Outcome.Status != "approval_expired" || expired.Card().Outcome.NextAction != "explain_blocker" {
 		t.Fatalf("expired=%+v", expired.Card())
 	}
 	if response := answerOtherQuestionHTTP(s, old.ID, `{"value":true}`); response.Code != http.StatusConflict {
@@ -115,7 +120,7 @@ func TestExpiredApprovalRestartConcludesWithoutRenewOrRemoteEffect(t *testing.T)
 	if err != nil {
 		t.Fatal(err)
 	}
-	waitForRunStatus(t, s, r.ID, "failed")
+	waitForRunStatus(t, s, r.ID, "done")
 	if effects.Load() != 0 {
 		t.Fatal("restart replayed expired action")
 	}

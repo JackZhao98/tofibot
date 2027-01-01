@@ -391,7 +391,8 @@ Return exactly one JSON object: {"decision":"allow"|"confirm","reason":"<one sho
 
 // guardAction lets a declared consequential action through when the reviewer
 // allows it or a person already approved this target in the run; otherwise
-// the model is told to ask the user. A reviewer failure asks the user.
+// the host raises its own approval card for the exact action and waits on
+// it. A reviewer failure asks the user.
 //
 // The returned settle func must be called with the dispatch result. A person's
 // approval is spent when the action is cleared to start; settle gives it back
@@ -435,11 +436,10 @@ func (s *Server) guardAction(ctx context.Context, r Run, a actionReview) (settle
 			reason = why
 		}
 	}
-	// The label is shown on a line of its own, exactly as it is compared (see
-	// approvalLabelText), never Go-quoted: a model copies what it sees.
-	return nil, tooloutcome.New(tooloutcome.NeedApproval, "user_confirmation_required", "not_executed",
-		fmt.Sprintf("This %s (%s) needs the user's confirmation: %s Ask with request_approval and set target to exactly the label on the next line, without quotes or added characters. Repeat the action only after they approve.\n%s", a.Kind, a.Effect, reason, approvalLabelText(label)),
-		"request_approval").Err()
+	// The host shows its own card for this exact action and waits on it
+	// (host_action_approval.go); the model no longer writes the card or
+	// echoes a label to match an approval against.
+	return s.askHostActionApproval(ctx, r, a, label, reason)
 }
 
 // settleApprovalClaim returns a spent approval when the guarded call failed

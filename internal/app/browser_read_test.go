@@ -131,8 +131,9 @@ func TestActionReviewFollowsDeclaredEffect(t *testing.T) {
 		t.Fatalf("reviewer input=%+v", seen)
 	}
 	decision = "confirm"
+	denyHostCards(t, s, conv.ID)
 	_, err = s.guardAction(context.Background(), run, actionReview{Kind: "click", Effect: "purchase", Element: "Place order"})
-	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "user_confirmation_required" {
+	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "approval_denied" {
 		t.Fatalf("confirm must ask the user: %v", err)
 	}
 	s.autoReviewProvider = &reviewStub{t: t, reply: func(context.Context, *provider.ChatRequest) (*provider.ChatResponse, error) {

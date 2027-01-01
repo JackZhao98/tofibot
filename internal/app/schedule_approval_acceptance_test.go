@@ -141,28 +141,15 @@ func scheduledMCPApprovalRestartHTTPDelivery(t *testing.T, structured bool) {
 					}
 				}
 			}
-			if outcome == "expire" {
-				waitForRunStatus(t, server, run.ID, "failed")
-				deadline := time.Now().Add(3 * time.Second)
-				for {
-					q, _ := server.store.GetQuestion(question.ID)
-					if q.Status == questionExpired {
-						break
-					}
-					if time.Now().After(deadline) {
-						t.Fatal("approval did not expire")
-					}
-					time.Sleep(10 * time.Millisecond)
-				}
-				response := answerOtherQuestionHTTP(server, question.ID, `{"value":true}`)
-				if response.Code != http.StatusConflict || remoteCalls.Load() != 0 {
-					t.Fatalf("expired approval executed: HTTP=%d calls=%d", response.Code, remoteCalls.Load())
-				}
-				return
-			}
-			wantStatus, wantCalls, wantDelivery := "failed", int32(0), false
+			// Deny fails the scheduled task; expiry degrades: the call is
+			// skipped, the run reports the skip and completes, and the
+			// remote write never happens.
+			wantStatus, wantCalls, wantDelivery, wantReceipts := "failed", int32(0), false, 0
 			if outcome == "approve" {
-				wantStatus, wantCalls, wantDelivery = "done", 1, true
+				wantStatus, wantCalls, wantDelivery, wantReceipts = "done", 1, true, 1
+			}
+			if outcome == "expire" {
+				wantStatus, wantDelivery, wantReceipts = "done", true, 1
 			}
 			waitForRunStatus(t, server, run.ID, wantStatus)
 			assertScheduledApprovalSnapshots(t, server, conversation.ID, run.ID, question.ID)
@@ -187,7 +174,7 @@ func scheduledMCPApprovalRestartHTTPDelivery(t *testing.T, structured bool) {
 			if err := server.store.db.QueryRow(`SELECT COUNT(*) FROM mcp_call_approvals WHERE run_id=?`, run.ID).Scan(&approvals); err != nil {
 				t.Fatal(err)
 			}
-			if receipts != int(wantCalls) || replies != int(wantCalls) || approvals != 1 {
+			if receipts != wantReceipts || replies != wantReceipts || approvals != 1 {
 				t.Fatalf("receipts=%d replies=%d approvals=%d", receipts, replies, approvals)
 			}
 			// A late duplicate or attempted approval of an expired card must
@@ -229,7 +216,7 @@ func scheduledMCPApprovalRestartHTTPDelivery(t *testing.T, structured bool) {
 			if err := server.store.db.QueryRow(`SELECT COUNT(*) FROM schedule_occurrences WHERE schedule_id=?`, x.ID).Scan(&occurrenceCount); err != nil {
 				t.Fatal(err)
 			}
-			if finalReplies != int(wantCalls) || claimedApprovals != int(wantCalls) || occurrenceCount != 1 {
+			if finalReplies != wantReceipts || claimedApprovals != int(wantCalls) || occurrenceCount != 1 {
 				t.Fatalf("after duplicate: replies=%d claimed=%d occurrences=%d", finalReplies, claimedApprovals, occurrenceCount)
 			}
 			assertScheduledApprovalReplay(t, server, conversation.ID, cursor)
@@ -402,6 +389,19 @@ func newScheduledApprovalModel(t *testing.T, outcome string, remoteCalls *atomic
 				} else {
 					call("receipt", "complete_scheduled_task", `{"content":"Synthetic scheduled write delivered."}`)
 				}
+			case outcome == "expire" && seen["receipt"] == "":
+				// The card timed out: the call was skipped, and the run
+				// reports that instead of failing.
+				if !strings.Contains(seen["execute-after"], "approval_window_expired") {
+					t.Errorf("expired call outcome: %q", seen["execute-after"])
+				}
+				if sayProtocol {
+					call("receipt", "send_message", `{"purpose":"answer","outcome":"done","text":"The synthetic write was skipped: its approval expired and nothing was executed.","sources":["fixture"]}`)
+				} else {
+					call("receipt", "complete_scheduled_task", `{"content":"The synthetic write was skipped: its approval expired and nothing was executed."}`)
+				}
+			case sayProtocol && outcome == "expire" && seen["receipt"] != "" && seen["receipt-again"] == "" && !strings.Contains(seen["receipt"], "Delivered"):
+				call("receipt-again", "send_message", `{"purpose":"answer","outcome":"done","text":"The synthetic write was skipped: its approval expired and nothing was executed.","sources":["fixture"]}`)
 			case sayProtocol && outcome == "approve" && seen["receipt-again"] == "" && !strings.Contains(seen["receipt"], "Delivered"):
 				// The answer's one-time review refused it; send it again.
 				call("receipt-again", "send_message", `{"purpose":"answer","outcome":"done","text":"Synthetic scheduled write delivered.","sources":["fixture"]}`)

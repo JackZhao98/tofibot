@@ -185,9 +185,10 @@ func TestDesktopEngineActionsGoThroughActionReview(t *testing.T) {
 	if _, err := tools["desktop_click"].Execute(ctx, json.RawMessage(`{"app":"pcmanfm","ref":"1","element":"Home","effect":"none"}`)); err != nil || stub.calls.Load() != 0 {
 		t.Fatalf("a no-effect click must not be reviewed: %v calls=%d", err, stub.calls.Load())
 	}
+	denyHostCards(t, s, run.ConversationID)
 	sent := len(rec.actions)
 	_, err := tools["desktop_set_value"].Execute(ctx, json.RawMessage(`{"app":"pcmanfm","ref":"2","element":"Name","value":"rm all","effect":"delete"}`))
-	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "user_confirmation_required" {
+	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "approval_denied" {
 		t.Fatalf("a refused review must ask the user: %v", err)
 	}
 	if len(rec.actions) != sent {

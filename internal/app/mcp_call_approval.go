@@ -208,6 +208,8 @@ func (s *Server) approveMCPCallOnce(ctx context.Context, c Conversation, r Run, 
 			if normalizeErr != nil {
 				return normalizeErr
 			}
+			// A timed-out MCP card skips this one call; the run continues.
+			in.Approval.DegradeOnExpiry = true
 			if standingID != "" {
 				// Re-checked at the point of use; a revoked allowance means a card.
 				if again, matchErr := s.matchStandingAllowance(s.store.db, c, r, call); matchErr != nil {
@@ -379,8 +381,14 @@ func (s *Server) parkExpiredMCPApproval(ctx context.Context, c Conversation, id 
 	if err := s.store.expireApproval(id); err != nil {
 		return err
 	}
-	if q, err := s.store.GetQuestion(id); err == nil {
+	q, qErr := s.store.GetQuestion(id)
+	if qErr == nil {
 		_, _ = s.store.Event(c.ID, "question", q.Card())
+	}
+	if qErr == nil && degradableApproval(q) {
+		// Skip this call and let the run continue; never re-park on the
+		// expired card, and never execute the proposal.
+		return approvalExpiredDegradeOutcome().Err()
 	}
 	if runtime.CanSuspend(ctx) {
 		return runtime.SuspendForUserInput(ctx, id)

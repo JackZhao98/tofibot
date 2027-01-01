@@ -299,18 +299,20 @@ func TestApprovalLabelIsShownAndMatchedWithoutGoEscaping(t *testing.T) {
 	s.autoReviewProvider = &reviewStub{t: t, reply: func(context.Context, *provider.ChatRequest) (*provider.ChatResponse, error) {
 		return &provider.ChatResponse{Content: `{"decision":"confirm","reason":"stub"}`}, nil
 	}}
+	denyHostCards(t, s, conv.ID)
 	label := "Delete “draft” — don’t \\ ask again​"
 	_, err = s.guardAction(context.Background(), run, actionReview{Kind: "click", Effect: "delete", Element: label})
 	o, ok := tooloutcome.FromError(err)
-	if !ok || o.Code != "user_confirmation_required" {
+	if !ok || o.Code != "approval_denied" {
 		t.Fatalf("%v", err)
 	}
-	if strings.Contains(o.Message, `\"`) || strings.Contains(o.Message, `\u`) || strings.Contains(o.Message, `\\`) {
-		t.Fatalf("label shown with Go escapes: %q", o.Message)
+	// The host card names the target exactly as compared, without Go escapes.
+	shown := latestCardTarget(t, s, conv.ID)
+	if strings.Contains(shown, `\"`) || strings.Contains(shown, `\u`) || strings.Contains(shown, `\\`) {
+		t.Fatalf("label shown with Go escapes: %q", shown)
 	}
-	lines := strings.Split(o.Message, "\n")
-	shown := lines[len(lines)-1]
-	// The model copies the shown line (in plain or typographic quotes) as target.
+	// A legacy model-asked approval whose target copies the shown label (in
+	// plain or typographic quotes, any case) still clears the action.
 	for _, target := range []string{shown, strings.ReplaceAll(shown, `"`, "“"), strings.ToUpper(shown)} {
 		q, err := s.store.CreateQuestion(conv.ID, run, askQuestionInput{Question: "Delete?", Type: "approval", Approval: &ApprovalDetails{Action: "Click", Target: target, Impact: "Deletes"}})
 		if err != nil {
@@ -346,6 +348,9 @@ func TestSpentApprovalIsReturnedOnlyWhenNothingWasDone(t *testing.T) {
 	if _, _, err := s.store.AnswerQuestion(q.ID, "user", true); err != nil {
 		t.Fatal(err)
 	}
+	// Once the approval is spent, the gate raises a fresh host card; the
+	// person refuses it, so the action stays blocked.
+	denyHostCards(t, s, conv.ID)
 	guard := func() (func(error), error) {
 		return s.guardAction(context.Background(), run, actionReview{Kind: "click", Effect: "purchase", Element: "Place order"})
 	}

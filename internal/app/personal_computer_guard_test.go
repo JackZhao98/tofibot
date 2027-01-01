@@ -31,6 +31,7 @@ func personalGuardServer(t *testing.T, decision string) (*Server, *testMac, Run,
 		return &provider.ChatResponse{Content: `{"decision":"` + decision + `","reason":"stub"}`}, nil
 	}}
 	s.autoReviewProvider = stub
+	denyHostCards(t, s, run.ConversationID)
 	return s, mac, run, stub
 }
 
@@ -47,7 +48,7 @@ func TestPersonalGuardBlocksConsequentialActions(t *testing.T) {
 		{"shell.exec", `{"command":"rm -rf x"}`},
 	} {
 		_, err := runCall(tool, mac.id, c.action, c.args)
-		if toolCode(err) != "user_confirmation_required" {
+		if toolCode(err) != "approval_denied" {
 			t.Fatalf("%s: want approval, got %v", c.action, err)
 		}
 	}
@@ -76,7 +77,7 @@ func TestPersonalGuardUndeclaredInputIsConsequential(t *testing.T) {
 	}
 	for _, c := range cases {
 		_, err := runCall(tool, mac.id, c.action, c.args)
-		if toolCode(err) != "user_confirmation_required" {
+		if toolCode(err) != "approval_denied" {
 			t.Fatalf("%s %s: want approval, got %v", c.action, c.args, err)
 		}
 	}
@@ -203,7 +204,7 @@ func TestPersonalGuardWritesIgnoreDeclaredNone(t *testing.T) {
 		{"shell.exec", `{"command":"rm -rf x","effect":" None "}`},
 	} {
 		_, err := runCall(tool, mac.id, c.action, c.args)
-		if toolCode(err) != "user_confirmation_required" {
+		if toolCode(err) != "approval_denied" {
 			t.Fatalf("%s %s: want approval, got %v", c.action, c.args, err)
 		}
 	}
@@ -222,14 +223,14 @@ func TestPersonalGuardReviewShowsKeyModifiers(t *testing.T) {
 	}
 	tool := computerActionTool(s, run)
 	_, err := runCall(tool, mac.id, "desktop.key", `{"key":"q","modifiers":["command"],"effect":"other_external"}`)
-	if toolCode(err) != "user_confirmation_required" {
+	if toolCode(err) != "approval_denied" {
 		t.Fatalf("want approval, got %v", err)
 	}
 	if !strings.Contains(seen, `"typed_text":"key cmd+q"`) {
 		t.Fatalf("review input %s", seen)
 	}
-	if !strings.Contains(err.Error(), "key cmd+q") {
-		t.Fatalf("approval label: %v", err)
+	if target := latestCardTarget(t, s, run.ConversationID); !strings.Contains(target, "key cmd+q") {
+		t.Fatalf("approval card label: %q", target)
 	}
 }
 
@@ -260,7 +261,7 @@ func TestPersonalInputReviewModes(t *testing.T) {
 		done := make(chan error, 1)
 		go func() { _, err := runCall(tool, mac.id, c.action, c.args); done <- err }()
 		if c.reviewed {
-			if err := <-done; toolCode(err) != "user_confirmation_required" {
+			if err := <-done; toolCode(err) != "approval_denied" {
 				t.Fatalf("mode %q %s %s: want review, got %v", c.mode, c.action, c.args, err)
 			}
 			continue
@@ -302,7 +303,7 @@ func TestPersonalReviewSeesMacContext(t *testing.T) {
 	}
 	mac.answer(got.Job, `{"app":{"name":"TextEdit","bundle_id":"com.apple.TextEdit"},"window":"Untitled\n2","element":{"role":"AXButton","role_description":"button","title":"Don't Save","app":"TextEdit"}}`)
 	err := <-done
-	if toolCode(err) != "user_confirmation_required" || !strings.Contains(err.Error(), "\n\"Don't Save\" button in TextEdit") {
+	if toolCode(err) != "approval_denied" || latestCardTarget(t, s, run.ConversationID) != "\"Don't Save\" button in TextEdit" {
 		t.Fatalf("approval: %v", err)
 	}
 	for _, want := range []string{`"application":"TextEdit"`, `"window_title":"Untitled 2"`, `"element":"\"Don't Save\" button in TextEdit"`, `"declared_effect":"discard"`} {
@@ -312,7 +313,7 @@ func TestPersonalReviewSeesMacContext(t *testing.T) {
 	}
 	// No answer from the Mac: the review goes on with the point as the label.
 	_, err = runCall(tool, mac.id, "desktop.click", `{"x":30,"y":40,"effect":"purchase"}`)
-	if toolCode(err) != "user_confirmation_required" || !strings.Contains(err.Error(), "\nscreen point 30,40") {
+	if toolCode(err) != "approval_denied" || latestCardTarget(t, s, run.ConversationID) != "screen point 30,40" {
 		t.Fatalf("approval without context: %v", err)
 	}
 	// The look is the server's own step, never a Bot's action.

@@ -279,6 +279,7 @@ func TestBrowserEngineRelaysRefsAsTargets(t *testing.T) {
 
 func TestBrowserEngineRejectsBadArguments(t *testing.T) {
 	s, rec, run := pwServer(t, browserEnginePlaywright)
+	denyHostCards(t, s, run.ConversationID)
 	tools := pwToolMap(s.microVMTools(run))
 	for name, raw := range map[string]string{
 		"browser_click":       `{"element":"x"}`,
@@ -323,9 +324,10 @@ func TestBrowserEngineActionsGoThroughActionReview(t *testing.T) {
 		t.Fatalf("a no-effect click must not be reviewed: %v calls=%d", err, stub.calls.Load())
 	}
 	s.traceWG.Wait()
+	denyHostCards(t, s, run.ConversationID)
 	sent := len(rec.actions)
 	_, err := tools["browser_click"].Execute(ctx, json.RawMessage(`{"ref":"e7","element":"Pay button","effect":"purchase"}`))
-	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "user_confirmation_required" {
+	if o, ok := tooloutcome.FromError(err); !ok || o.Code != "approval_denied" {
 		t.Fatalf("a refused review must ask the user: %v", err)
 	}
 	s.traceWG.Wait()
