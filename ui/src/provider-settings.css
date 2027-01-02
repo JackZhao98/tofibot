@@ -2,69 +2,69 @@
 /* Models page rules from settings/settings-components.css (V3 PR 6.1), at the top of the layer so the sheet's own rules still win a tie, as they did when these lived in an earlier sheet; PR 6.3 takes them out. */
 /* Models: providers as rows of one group. */
 .settings-card.provider-list{display:grid;gap:0;padding:0}
-.settings-card>.detail-content.provider-card,.settings-card>.provider-card{margin:0;padding:14px 16px;border:0;border-radius:0;background:transparent}
+.settings-card>.detail-content.provider-card,.settings-card>.provider-card{margin:0;padding:var(--space-3) var(--space-4);border:0;border-radius:0;background:transparent}
 .settings-card>.provider-card+.provider-card{border-top:1px solid var(--line)}
 .model-fields-rows{margin:0;min-width:0}
-.model-fields-rows .tb-note{margin:8px 0 0}
+.model-fields-rows .tb-note{margin:var(--space-2) 0 0}
 .provider-key-form{display:grid}
 .provider-key-form>.tb-btn{justify-self:end}
 @media(max-width:700px){.provider-card-head .settings-tag{display:none}}
-.model-providers{min-width:0;margin:0 0 30px}
-.provider-list{display:grid;gap:12px}
-.detail-content.provider-card,.provider-card{min-width:0;margin:0;padding:16px;border:0;border-radius:var(--radius-md);background:var(--surface-2);box-shadow:none}
-.provider-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:12px;margin:0 0 12px}
+.model-providers{min-width:0;margin:0 0 var(--space-6)}
+.provider-list{display:grid;gap:var(--space-3)}
+.detail-content.provider-card,.provider-card{min-width:0;margin:0;padding:var(--space-4);border:0;border-radius:var(--radius-md);background:var(--surface-2);box-shadow:none}
+.provider-card-head{display:flex;align-items:flex-start;justify-content:space-between;gap:var(--space-3);margin:0 0 var(--space-3)}
 .provider-card-head h3{margin:0;color:var(--ink);font:600 15px/1.4 var(--font-body)}
-.provider-card-head p{margin:4px 0 0;color:var(--muted);font-size:12px;line-height:1.6}
+.provider-card-head p{margin:var(--space-1) 0 0;color:var(--muted);font-size:11px;line-height:1.6}
 .provider-card-head .settings-tag{flex:none;margin-top:2px}
-.settings-page-body .provider-key-form>label,.provider-key-form>label{display:block;margin:0 0 8px;font-size:13px;color:var(--ink-soft)}
-.provider-key-row{display:flex;gap:10px;align-items:stretch}
+.settings-page-body .provider-key-form>label,.provider-key-form>label{display:block;margin:0 0 var(--space-2);font-size:13px;color:var(--ink-soft)}
+.provider-key-row{display:flex;gap:var(--space-3);align-items:stretch}
 .provider-key-row .tb-input{flex:1;min-width:0}
 /* Raw inputs in a key row: the Admin resource, backup and group cards (PR 6.9 moves them to the kit TextInput and deletes this line). */
 .provider-key-row>input{flex:1;min-width:0;font-family:var(--font-mono)}
-.provider-key-form .tb-note--error,.provider-key-form .tb-note{margin:8px 0 0}
-.provider-card>.verification-card{margin:0 0 14px}
+.provider-key-form .tb-note--error,.provider-key-form .tb-note{margin:var(--space-2) 0 0}
+.provider-card>.verification-card{margin:0 0 var(--space-3)}
 @media(max-width:560px){.provider-key-row{flex-direction:column}}
-.provider-card>.tb-note{margin:0 0 12px}
+.provider-card>.tb-note{margin:0 0 var(--space-3)}
 
 /* Compact provider cards: a heading row, one status line, small actions. The key input appears only on demand. */
-.provider-card .provider-card-head{align-items:center;margin:0 0 10px}
-.provider-card-marks{display:inline-flex;align-items:center;gap:8px;flex:none}
+.provider-card .provider-card-head{align-items:center;margin:0 0 var(--space-3)}
+.provider-card-marks{display:inline-flex;align-items:center;gap:var(--space-2);flex:none}
 .provider-card-head>.provider-card-mark{flex:none}
-.provider-card-note{margin:0 0 12px;color:var(--muted);font-size:12.5px;line-height:1.55}
-.provider-key-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:4px 10px;margin:0;color:var(--ink);font:var(--type-meta);overflow-wrap:anywhere}
+.provider-card-note{margin:0 0 var(--space-3);color:var(--muted);font-size:13px;line-height:1.55}
+.provider-key-line{display:flex;flex-wrap:wrap;align-items:baseline;gap:var(--space-1) var(--space-3);margin:0;color:var(--ink);font:var(--type-meta);overflow-wrap:anywhere}
 .provider-key-line.is-muted{color:var(--muted)}
 .provider-key-line.is-failed{color:var(--danger-text)}
 .provider-key-mask{padding:0;background:transparent;color:var(--ink);font:600 13px/1.4 var(--font-mono);letter-spacing:.02em}
-.provider-key-meta{color:var(--muted);font-size:12.5px}
-.provider-actions{display:flex;flex-wrap:wrap;align-items:center;gap:4px 16px;margin-top:8px}
-.provider-also{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-top:10px;padding-top:10px;border-top:1px solid var(--line);color:var(--muted);font-size:12.5px}
-.provider-key-line+.provider-key-form,.provider-actions+.provider-key-form{margin-top:12px}
-.provider-key-form .provider-key-row+label{margin-top:12px}
-.model-providers .settings-card+.settings-card{margin-top:12px}
+.provider-key-meta{color:var(--muted);font-size:13px}
+.provider-actions{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-4);margin-top:var(--space-2)}
+.provider-also{display:flex;flex-wrap:wrap;align-items:center;gap:var(--space-1) var(--space-3);margin-top:var(--space-3);padding-top:var(--space-3);border-top:1px solid var(--line);color:var(--muted);font-size:13px}
+.provider-key-line+.provider-key-form,.provider-actions+.provider-key-form{margin-top:var(--space-3)}
+.provider-key-form .provider-key-row+label{margin-top:var(--space-3)}
+.model-providers .settings-card+.settings-card{margin-top:var(--space-3)}
 
 /* OpenAI-compatible endpoint: address, optional key, typed model IDs and the fetched list. */
 .compat-form{display:grid;gap:0}
-.compat-form>label{margin-top:12px}
+.compat-form>label{margin-top:var(--space-3)}
 .compat-form>label:first-child{margin-top:0}
 .compat-form .tb-input,.compat-form .tb-textarea{width:100%;min-width:0}
 .compat-form .tb-textarea{resize:vertical}
-.compat-form .tb-note{margin:6px 0 0}
-.compat-form .provider-key-row{margin-top:14px;flex-wrap:wrap}
+.compat-form .tb-note{margin:var(--space-2) 0 0}
+.compat-form .provider-key-row{margin-top:var(--space-3);flex-wrap:wrap}
 .compat-form .provider-key-row .tb-btn{flex:none}
 .provider-key-row .tb-btn{flex:none;white-space:nowrap}
-.compat-listed{margin-top:10px;padding:10px 12px;border:0;border-radius:var(--radius-md);background:var(--surface-2)}
-.compat-listed .tb-note{margin:0 0 6px}
-.compat-listed ul{display:grid;gap:4px;margin:0;padding:0;list-style:none;font-size:12.5px}
-.compat-listed li{display:flex;flex-wrap:wrap;gap:2px 10px;align-items:baseline;overflow-wrap:anywhere}
+.compat-listed{margin-top:var(--space-3);padding:var(--space-3) var(--space-3);border:0;border-radius:var(--radius-md);background:var(--surface-2)}
+.compat-listed .tb-note{margin:0 0 var(--space-2)}
+.compat-listed ul{display:grid;gap:var(--space-1);margin:0;padding:0;list-style:none;font-size:13px}
+.compat-listed li{display:flex;flex-wrap:wrap;gap:2px var(--space-3);align-items:baseline;overflow-wrap:anywhere}
 .compat-listed li span,.compat-more{color:var(--muted)}
-.compat-presets{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 12px}
+.compat-presets{display:flex;flex-wrap:wrap;gap:var(--space-2);margin:0 0 var(--space-3)}
 .compat-presets .tb-btn[aria-pressed="true"]{background:var(--sunk)}
-.compat-ollama{padding:8px 10px;color:var(--ink-soft)}
+.compat-ollama{padding:var(--space-2) var(--space-3);color:var(--ink-soft)}
 
 /* Provider rows keep one status and one management action; forms stay below it. */
-.model-providers .provider-card-head{gap:12px;flex-wrap:wrap;margin:0}
+.model-providers .provider-card-head{gap:var(--space-3);flex-wrap:wrap;margin:0}
 .model-providers .provider-card-head h3{flex:1;min-width:100px}
 .model-providers .provider-card-head>.status-badge{margin-left:auto}
-.provider-card .provider-key-form{margin-top:12px}
-.provider-choices.provider-actions{margin:0;gap:8px}
+.provider-card .provider-key-form{margin-top:var(--space-3)}
+.provider-choices.provider-actions{margin:0;gap:var(--space-2)}
 }
