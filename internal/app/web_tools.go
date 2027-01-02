@@ -779,7 +779,7 @@ func webFailure(tool string, err error, skips []webtools.Skip) error {
 	next := "explain_blocker"
 	switch {
 	case tool == "web_fetch" && rendered && !computerTried && !computerSkipped:
-		b.WriteString(" The page needs a browser: open it with computer_browser.")
+		b.WriteString(" The page needs a browser: open it with browser_navigate (classic fallback: computer_browser).")
 		next = "replan"
 	case tool == "web_fetch" && rendered:
 		b.WriteString(" The page needs a browser and none could render it. Say the page could not be read.")

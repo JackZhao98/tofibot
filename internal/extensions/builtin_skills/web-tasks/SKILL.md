@@ -13,6 +13,6 @@ kind: procedure
 
 ## On the page
 
-- Fields are filled with browser.click and desktop.type. A field's existing text is selected first (key ctrl+a) so that typing replaces it.
+- Fields are filled with browser_click/browser_type by snapshot ref (classic fallback: browser.click and desktop.type, selecting existing text first with ctrl+a so typing replaces it).
 - Every click, type and key carries its real effect in the effect parameter. The rules for effects and approvals are in that parameter's text and apply to every page action.
 - After submitting, the confirmation page is read and the reply says what happened.

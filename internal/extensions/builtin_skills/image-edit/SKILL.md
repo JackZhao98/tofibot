@@ -18,7 +18,7 @@ kind: deliverable
 ## Getting the input file
 
 - A file the person sent is on the Bot computer at the path listed with it.
-- A picture of the screen is saved with the save_to parameter of desktop.capture on computer_desktop; a picture of a page is saved with save_to on browser.snapshot of computer_browser, and full_page together with save_to saves the whole page. save_to is an absolute path under /workspace that ends in .png; the result gives saved_to, saved_width and saved_height, the size of the file's own coordinates.
+- A picture of the screen is saved with the save_to parameter of desktop.capture on computer_desktop; a picture of a page is saved with save_to on browser.snapshot of computer_browser (the classic tool; browser_snapshot returns a text tree, not a picture), and full_page together with save_to saves the whole page. save_to is an absolute path under /workspace that ends in .png; the result gives saved_to, saved_width and saved_height, the size of the file's own coordinates.
 - A picture or video on the web is downloaded with curl into the Bot's own directory.
 - A generated image is at the computer_path its result gives.
 

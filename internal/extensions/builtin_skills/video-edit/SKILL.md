@@ -20,7 +20,7 @@ Reading what a video shows or says belongs to the video Skill. This Skill produc
 ## Getting the input file
 
 - A file the person sent is on the Bot computer at the path listed with it.
-- A frame of the screen or of a page is saved with the save_to parameter of desktop.capture on computer_desktop or of browser.snapshot on computer_browser (an absolute .png path under /workspace).
+- A frame of the screen or of a page is saved with the save_to parameter of desktop.capture on computer_desktop or of browser.snapshot on computer_browser (the classic tool; browser_snapshot returns a text tree, not a picture) (an absolute .png path under /workspace).
 - A video on the web is downloaded with curl into the Bot's own directory.
 
 ## Probing
