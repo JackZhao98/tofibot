@@ -1,7 +1,7 @@
 /* V3 kit: styles several components share. Unlayered on purpose (V3 PLAN 1 and 7.5): a rule outside every layer beats
    every layered one. Every value is a skin role or a structure token. Imported by the components that use it. */
 .tb-mono { font-family: var(--font-mono); font-feature-settings: "zero" 1; }
-.tb-eyebrow { font: 600 10px/1.2 var(--font-mono); letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.tb-eyebrow { font: 600 11px/1.2 var(--font-body); letter-spacing: .04em; color: var(--muted); }
 .tb-glass {
   background: var(--glass);
   -webkit-backdrop-filter: var(--glass-blur);

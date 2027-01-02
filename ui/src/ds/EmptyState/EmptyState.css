@@ -1,12 +1,12 @@
-.tb-empty { display: grid; justify-items: center; text-align: center; gap: 8px; padding: 36px 20px; border: var(--border-1) dashed var(--line); border-radius: var(--radius-md); color: var(--ink); }
-.tb-empty-icon { width: 56px; height: 56px; display: grid; place-items: center; border: var(--border-1) solid transparent; border-radius: var(--radius-md); background: color-mix(in srgb, var(--mustard) 24%, var(--surface)); color: var(--mustard-text); margin-bottom: 6px; }
-.tb-empty-art img { width: 88px; height: auto; display: block; }
-.tb-empty-title { margin: 0; font: 700 18px/1.2 var(--font-display); }
-.tb-empty-text { margin: 0; max-width: 34ch; color: var(--ink-soft); font: 400 14px/1.5 var(--font-body); }
-.tb-empty-action { margin-top: 8px; }
+.tb-empty { display: grid; justify-items: center; text-align: center; gap: var(--space-2); padding: var(--space-6) var(--space-4); border: var(--border-1) dashed var(--line); border-radius: var(--radius-md); color: var(--ink); }
+.tb-empty-icon { width: 56px; height: 56px; display: grid; place-items: center; border: var(--border-1) solid transparent; border-radius: var(--radius-md); background: color-mix(in srgb, var(--mustard) 24%, var(--surface)); color: var(--mustard-text); margin-bottom: var(--space-1); }
+.tb-empty-art img { width: 64px; opacity: .92; height: auto; display: block; }
+.tb-empty-title { margin: 0; font: 700 15px/1.2 var(--font-display); }
+.tb-empty-text { margin: 0; max-width: 34ch; color: var(--ink-soft); font: 400 13px/1.5 var(--font-body); }
+.tb-empty-action { margin-top: var(--space-2); }
 /* Product callers hand the kit their own p, h2 and button children (src/EmptyCat.tsx), so those read like the parts above. */
-.tb-empty > p { margin: 0; max-width: 34ch; color: var(--ink-soft); font: 400 14px/1.5 var(--font-body); }
-.tb-empty > h2 { margin: 0; font: 700 18px/1.2 var(--font-display); }
-.tb-empty > button { margin-top: 8px; }
-.tb-empty.is-compact { padding: 14px 12px; border-style: none; }
-.tb-empty.is-compact .tb-empty-art img { width: 56px; }
+.tb-empty > p { margin: 0; max-width: 34ch; color: var(--ink-soft); font: 400 13px/1.5 var(--font-body); }
+.tb-empty > h2 { margin: 0; font: 700 15px/1.2 var(--font-display); }
+.tb-empty > button { margin-top: var(--space-2); }
+.tb-empty.is-compact { padding: var(--space-3); border-style: none; }
+.tb-empty.is-compact .tb-empty-art img { width: 48px; }

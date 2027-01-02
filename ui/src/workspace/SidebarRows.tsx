@@ -10,7 +10,7 @@ const GROUP_TONES: AvatarTone[] = ["mustard", "teal", "grape", "lime", "tomato"]
 const STAMP: Partial<Record<RowIndicatorKind, BadgeTone>> = { attention: "needs", failed: "error" };
 
 /** The lead of a conversation row: the Bot's squircle (a dot while it works), or the group's initials. */
-export function RowLead({ name, botId, group, working, size = 36 }: { name: string; botId: string; group: boolean; working: boolean; size?: number }) {
+export function RowLead({ name, botId, group, working, size = 32 }: { name: string; botId: string; group: boolean; working: boolean; size?: number }) {
   return group
     ? <Avatar name={name} tone={GROUP_TONES[botId.charCodeAt(botId.length - 1) % 5]} size={size} working={working} />
     : <BotAvatar id={botId} name={name} size={size} state={working ? "working" : undefined} />;
