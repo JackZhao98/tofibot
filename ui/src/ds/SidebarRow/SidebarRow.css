@@ -1,29 +1,29 @@
-.tb-srow { width: 100%; font: inherit; text-align: left; background: transparent; cursor: pointer; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 6px 10px; box-sizing: border-box; border: var(--border-1) solid transparent; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
+.tb-srow { width: 100%; font: inherit; text-align: left; background: transparent; cursor: pointer; display: flex; align-items: center; gap: var(--space-3); min-height: 44px; padding: var(--space-1) var(--space-3); box-sizing: border-box; border: var(--border-1) solid transparent; border-radius: var(--radius-sm); color: var(--ink); text-decoration: none; }
 .tb-srow:hover { background: var(--c-srow-hover); }
 .tb-srow:active { background: var(--c-srow-hover); }
 .tb-srow:focus-visible { outline: var(--focus-width) solid var(--focus); outline-offset: var(--focus-offset); }
 /* The selected row keeps its bold ink edge on every platform (S2); only its fill follows the material. */
-.tb-srow.is-active, .tb-srow.is-active:active { background: var(--c-srow-active-bg); border: var(--c-srow-active-outline); padding: 5px 9px; }
+.tb-srow.is-active, .tb-srow.is-active:active { background: var(--c-srow-active-bg); border: var(--c-srow-active-outline); padding: calc(var(--space-1) - 1px) calc(var(--space-3) - 1px); }
 /* The Mac sidebar stays transparent over native vibrancy (S13); an unfocused window dims the selected fill. */
 html[data-desktop="darwin"][data-window-focused="false"] .tb-srow.is-active { background: color-mix(in srgb, var(--c-srow-active-bg) 85%, transparent); }
 .tb-srow-lead { flex: none; display: grid; place-items: center; }
 .tb-srow-icon { width: 34px; height: 34px; color: var(--ink-soft); }
 .tb-srow.is-active .tb-srow-icon { color: var(--tomato-text); }
 .tb-srow-main { flex: 1; min-width: 0; display: grid; }
-.tb-srow-label { font: 600 14px/1.35 var(--font-body); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-srow-label { font: var(--type-row-title); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .tb-srow.is-unread .tb-srow-label { font-weight: 800; }
-.tb-srow-meta { font: 400 12px/1.35 var(--font-body); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-.tb-srow > .tb-badge { flex: none; padding: 0 4px; }
-.tb-srow--dense:not(.tb-srow--lead) { min-height: 40px; gap: 8px; }
-.tb-srow--dense:not(.tb-srow--lead) .tb-srow-main { display: flex; align-items: baseline; gap: 6px; }
+.tb-srow-meta { font: var(--type-meta); color: var(--muted); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.tb-srow > .tb-badge { flex: none; padding: 0 var(--space-1); }
+.tb-srow--dense:not(.tb-srow--lead) { min-height: 40px; gap: var(--space-2); }
+.tb-srow--dense:not(.tb-srow--lead) .tb-srow-main { display: flex; align-items: baseline; gap: var(--space-2); }
 .tb-srow--dense:not(.tb-srow--lead) .tb-srow-label { flex: none; max-width: 60%; font-weight: 500; }
 .tb-srow--dense:not(.tb-srow--lead) .tb-srow-meta { flex: 1 1 auto; min-width: 0; }
 .tb-srow--dense:not(.tb-srow--lead) .tb-srow-meta::before { content: "· "; }
-.tb-srow--dense:not(.tb-srow--lead)[aria-haspopup]::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px 5px 0; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--m-quick) var(--ease-out), margin var(--m-quick) var(--ease-out); }
-.tb-srow--dense:not(.tb-srow--lead)[aria-expanded="true"]::after { margin-top: 3px; transform: rotate(-135deg); }
+.tb-srow--dense:not(.tb-srow--lead)[aria-haspopup]::after { content: ""; flex: none; width: 6px; height: 6px; margin: -3px var(--space-1) 0; border: solid var(--muted); border-width: 0 1.5px 1.5px 0; transform: rotate(45deg); transition: transform var(--m-quick) var(--ease-out), margin var(--m-quick) var(--ease-out); }
+.tb-srow--dense:not(.tb-srow--lead)[aria-expanded="true"]::after { margin-top: var(--space-1); transform: rotate(-135deg); }
 /* A dense row's small avatar: a smaller presence dot (the Avatar sets one initial at 12 px). */
 .tb-srow--dense:not(.tb-srow--lead) .tb-presence { right: -1px; bottom: -1px; width: 8px; height: 8px; border-width: 1.5px; }
-.tb-count { min-width: 20px; height: 20px; padding: 0 6px; box-sizing: border-box; display: inline-grid; place-items: center; font: 600 11px/1 var(--font-mono); border-radius: var(--radius-pill); background: var(--mustard); color: var(--on-block); border: var(--border-1) solid transparent; }
+.tb-count { min-width: 20px; height: 20px; padding: 0 var(--space-2); box-sizing: border-box; display: inline-grid; place-items: center; font: var(--type-status); line-height: 1; border-radius: var(--radius-pill); background: var(--mustard); color: var(--on-block); border: var(--border-1) solid transparent; }
 /* The drag lift (sidebarDndEngine.ts): a held row is a card, and the rows around it do not light up. */
 /* Repeated on purpose: it is opaque over the selected row's fill too (translucent in the Mac app), or names show through it. */
 .tb-srow[data-dnd-dragging][data-dnd-dragging][data-dnd-dragging][data-dnd-dragging] { background: var(--surface); box-shadow: var(--shadow); }

@@ -1,19 +1,19 @@
 /* The closing block under a finished run's answer: a receipt of the Bot's key facts and the follow-ups it proposed (V3: Card, Badge,
    secondary Button; no new colour or radius). Chips share the first-run handover keys' look. */
 @layer legacy {
-.workspace .result-tail{display:grid;gap:var(--space-3,12px);margin-top:var(--space-2,8px);width:100%;max-width:var(--tb-col-max,680px);box-sizing:border-box}
+.workspace .result-tail{display:grid;gap:var(--space-3);margin-top:var(--space-2);width:100%;max-width:var(--tb-col-max,680px);box-sizing:border-box}
 /* The receipt hugs its facts: each fact is a small stat (label over value), side by side, so one key figure reads as a figure,
    not a near-empty table. Done needs no stamp (the answer itself is the finish); only "needs you" keeps its badge. */
 .result-card{width:fit-content;max-width:100%}
-.result-card .tb-card-body{display:grid;gap:var(--space-2,8px)}
-.result-head{display:flex;align-items:center;gap:8px}
-.result-facts{display:flex;flex-wrap:wrap;gap:var(--space-3,12px) var(--space-6,28px);margin:0}
+.result-card .tb-card-body{display:grid;gap:var(--space-2)}
+.result-head{display:flex;align-items:center;gap:var(--space-2)}
+.result-facts{display:flex;flex-wrap:wrap;gap:var(--space-3) var(--space-6);margin:0}
 .result-fact{display:grid;gap:2px;min-width:0;max-width:28ch}
 .result-facts dt{margin:0;color:var(--muted);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .result-facts dd{margin:0;font:500 15px/1.4 var(--font-body);color:var(--ink);overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
-.result-chips{display:grid;gap:10px}
+.result-chips{display:grid;gap:var(--space-3)}
 .result-next-label{margin:0;color:var(--ink-soft);font:var(--type-meta);font-weight:500}
-.result-chips-row{display:flex;flex-wrap:wrap;gap:10px}
-.result-chip{max-width:100%;height:auto;min-height:40px;padding-block:8px;text-align:left;overflow-wrap:anywhere}
+.result-chips-row{display:flex;flex-wrap:wrap;gap:var(--space-3)}
+.result-chip{max-width:100%;height:auto;min-height:40px;padding-block:var(--space-2);text-align:left;overflow-wrap:anywhere}
 @media(max-width:560px){.result-card{width:auto}.result-fact{max-width:none}.result-chip{flex:1 1 100%;min-height:44px}}
 }

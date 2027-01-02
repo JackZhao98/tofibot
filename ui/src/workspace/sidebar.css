@@ -7,7 +7,7 @@
 .search-box:has(:focus-visible){outline:2px solid var(--focus);outline-offset:2px}
 .workspace-grid{--sidebar-width:272px;grid-template-columns:var(--sidebar-width) minmax(0,1fr);transition:grid-template-columns var(--m-panel-in) var(--ease-out)}
 .contact-section{overflow-x:hidden}
-.sidebar-footer{border-top:0;padding:10px 6px 0}
+.sidebar-footer{border-top:0;padding:var(--space-3) var(--space-2) 0}
 @media (min-width:1280px) {
  /* The widget column lives inside the chat area and owns no grid track (context-card.css); only the drawer reserves this one. */
  .workspace-grid:has(.detail-pane.visible:not(.widget-column)):not(:has(.settings-shell)){grid-template-columns:var(--sidebar-width) minmax(0,1fr) 340px}
@@ -20,46 +20,46 @@
 @media (max-width:767px) {
  .sidebar-toggle-slot{display:none}
 }
-@media (max-width:767px) {.contact-pane{padding:16px 12px}
+@media (max-width:767px) {.contact-pane{padding:var(--space-4) var(--space-3)}
 }
 /* The avatar is the product's visual signature; let it read in the list. */
-.contact-pane{padding-inline:6px}
+.contact-pane{padding-inline:var(--space-2)}
 @media (max-width:767px) {
-  .contact-pane{padding-inline:8px}
+  .contact-pane{padding-inline:var(--space-2)}
 }
 .search-box { min-height:42px; border:1.5px solid var(--line); background:var(--surface-2); }
 .search-box:has(:focus-visible) { border-color:var(--line); box-shadow:0 0 0 3px color-mix(in srgb,var(--focus) 32%,transparent); }
 .workspace .workspace-grid { --sidebar-width:var(--v2-sidebar-width); }
 .workspace .contact-pane {
   background:var(--sunk); border-right:1px solid var(--line);
-  padding:16px 10px 10px;
+  padding:var(--space-4) var(--space-3) var(--space-3);
 }
 @media (min-width:768px) {
   /* The account menu can extend past the sidebar when it opens or the rail is collapsed, so the sidebar column sits one
      step above the chat's chrome (header, composer), which would otherwise win the tie by coming later in the DOM. */
   .workspace .contact-pane { position:relative; z-index:calc(var(--z-chrome) + 1); overflow:visible; }
 }
-.workspace .sidebar-top { margin:0 6px 12px; min-height:42px; }
+.workspace .sidebar-top { margin:0 var(--space-2) var(--space-3); min-height:42px; }
 .workspace .brand-logo { font:600 25px/1 var(--font-display); color:var(--ink); letter-spacing:-.025em; }
 .workspace .search-box {
-  height:40px; margin:0 2px 10px; border:1px solid var(--line);
+  height:40px; margin:0 2px var(--space-3); border:1px solid var(--line);
   border-radius:var(--radius-md); background:var(--surface-2); color:var(--muted);
 }
 .workspace .search-box input { min-height:0; height:40px; border:0; outline:0; border-radius:0; box-shadow:none; transform:none; background:transparent; }
 .workspace .search-box input:is(:hover,:focus) { border:0; outline:0; border-radius:0; background:transparent; box-shadow:none; transform:none; }
-.workspace .sidebar-footer { border-top:1px solid var(--line); padding:12px 6px 0; }
-:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu { width:min(280px,calc(100vw - 24px)); padding:8px; }
-:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-heading { display:grid; gap:3px; padding:8px 10px 10px; border-bottom:1px solid var(--line); }
+.workspace .sidebar-footer { border-top:1px solid var(--line); padding:var(--space-3) var(--space-2) 0; }
+:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu { width:min(280px,calc(100vw - 24px)); padding:var(--space-2); }
+:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-heading { display:grid; gap:var(--space-1); padding:var(--space-2) var(--space-3) var(--space-3); border-bottom:1px solid var(--line); }
 :is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-heading strong { font:600 14px/1.3 var(--font-display); }
 :is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-heading small { color:var(--muted); font:10px/1.3 var(--font-mono); }
 :is(.workspace,[id="tofi-layers"]) .sidebar-account-submenu { width:min(210px,calc(100vw - 24px)); max-height:min(70vh,var(--radix-dropdown-menu-content-available-height)); overflow:auto; }
-:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-rule { height:1px; margin:6px 5px; background:var(--line); }
-:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer { display:flex; align-items:center; gap:4px; }
-:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer > button { width:auto; padding:8px 10px; }
+:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-rule { height:1px; margin:var(--space-2) var(--space-1); background:var(--line); }
+:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer { display:flex; align-items:center; gap:var(--space-1); }
+:is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer > button { width:auto; padding:var(--space-2) var(--space-3); }
 :is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer > .sidebar-account-logout { flex:1; }
 :is(.workspace,[id="tofi-layers"]) .sidebar-account-menu-footer > .sidebar-account-theme { justify-content:center; width:38px; margin-left:auto; }
 @media (max-width:767px) {
-  .workspace .contact-pane { padding-inline:8px; }
+  .workspace .contact-pane { padding-inline:var(--space-2); }
 }
 @media (prefers-reduced-motion:reduce) {
   .workspace .sidebar-logo-expand :is(.sidebar-logo-art,.sidebar-logo-arrow) { transition:none; }
@@ -67,21 +67,21 @@
 }
 @layer legacy {
 /* The list. */
-.workspace .contact-section { margin-inline: -6px; padding-inline: 6px; overflow-x: hidden; overflow-anchor: none; }
+.workspace .contact-section { margin-inline: calc(var(--space-2) * -1); padding-inline: var(--space-2); overflow-x: hidden; overflow-anchor: none; }
 .workspace .contact-section .tb-srow { flex: none; margin-bottom: 2px; -webkit-touch-callout: none; }
-.workspace .sidebar-eyebrow { padding: 14px 10px 6px; }
+.workspace .sidebar-eyebrow { padding: var(--space-3) var(--space-3) var(--space-2); }
 .workspace .contact-section > .sidebar-eyebrow:first-child { padding-top: 2px; }
 .workspace .pin-dock > .sidebar-eyebrow { padding-top: 2px; }
-.workspace .pin-frame:not([data-empty]) + .sidebar-plain > .sidebar-eyebrow { padding-top: 16px; }
+.workspace .pin-frame:not([data-empty]) + .sidebar-plain > .sidebar-eyebrow { padding-top: var(--space-4); }
 .workspace .contact-row .contact-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; }
 
 /* The footer: the update banner, then one dense account row (owner 2026-12-15, SidebarRow dense). Its menu holds Settings and the
    rest; there is no separate Settings row. */
-.workspace .sidebar-footer { padding: 8px 0 0; border-top: var(--border-1) solid var(--line); }
+.workspace .sidebar-footer { padding: var(--space-2) 0 0; border-top: var(--border-1) solid var(--line); }
 .workspace .sidebar-account { position: relative; display: grid; gap: 2px; }
 /* The Mac app's update (AppUpdateButton): a round button after the account row's chevron. Its rim is the download's progress, filling
    clockwise from twelve o'clock; the rail stacks it under the avatar. */
-.workspace .sidebar-account-line { display: flex; align-items: center; gap: 4px; }
+.workspace .sidebar-account-line { display: flex; align-items: center; gap: var(--space-1); }
 .workspace .sidebar-account-line > .tb-srow { flex: 1 1 auto; min-width: 0; }
 .workspace .sidebar-collapsed .sidebar-account-line { flex-direction: column; }
 .workspace .sidebar-app-update { position: relative; flex: none; display: grid; place-items: center; width: 32px; height: 32px; padding: 0; border: 0; border-radius: 50%; background: transparent; color: var(--tomato-text); cursor: pointer; transition: background-color var(--m-press) var(--ease-out); }
@@ -92,7 +92,7 @@
 .workspace .sidebar-app-update-track { stroke: var(--line); }
 .workspace .sidebar-app-update-ring { stroke: var(--tomato); stroke-linecap: round; stroke-dasharray: 1 1; stroke-dashoffset: calc(1 - var(--update-progress, 0)); transition: stroke-dashoffset var(--m-base) linear; }
 .workspace .sidebar-app-update[data-state="available"] .sidebar-app-update-ring { stroke-width: 0; }
-.workspace .finish-chip { margin: 0 0 8px; }
+.workspace .finish-chip { margin: 0 0 var(--space-2); }
 .workspace .sidebar-account-lost { color: var(--danger-text); }
 
 /* The collapse toggle is a desktop control: a phone has no rail. */
@@ -101,7 +101,7 @@
 /* Narrow list (the phone): the empty workspace hero is behind the list, so the list offers the first step itself. */
 .workspace .empty-copy > p { margin: 0; }
 .workspace .sidebar-empty-create { display: none; }
-@media (max-width: 767px) { .workspace .sidebar-empty-create { display: inline-flex; margin-top: 14px; } }
+@media (max-width: 767px) { .workspace .sidebar-empty-create { display: inline-flex; margin-top: var(--space-3); } }
 @media (max-width: 700px) { .workspace .sidebar-footer { padding-bottom: max(0px, env(safe-area-inset-bottom)); } }
 
 /* The collapsed rail (72 px): rows are their lead (SidebarRow `compact`), the name is the hint. The Mac card has its own capsule
@@ -109,18 +109,18 @@
 @media (min-width: 768px) {
   .workspace .workspace-grid.sidebar-collapsed { --sidebar-width: var(--sidebar-collapsed); }
   .workspace .sidebar-collapsed { --rail-item-w: 52px; --rail-item-h: 48px; }
-  .workspace .sidebar-collapsed .contact-pane { padding-inline: 10px; overflow: visible; }
+  .workspace .sidebar-collapsed .contact-pane { padding-inline: var(--space-3); overflow: visible; }
   .workspace .sidebar-collapsed .sidebar-eyebrow { display: none; }
-  .workspace .sidebar-collapsed .contact-section { margin-inline: -10px; padding-inline: 10px; align-items: center; scrollbar-width: none; }
+  .workspace .sidebar-collapsed .contact-section { margin-inline: calc(var(--space-3) * -1); padding-inline: var(--space-3); align-items: center; scrollbar-width: none; }
   .workspace .sidebar-collapsed .contact-section::-webkit-scrollbar { display: none; }
   .workspace .sidebar-collapsed .contact-section > :is(.pin-frame, .sidebar-plain) { width: 100%; display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-dock { display: flex; flex-direction: column; align-items: center; }
   .workspace .sidebar-collapsed .pin-frame { padding: 0; border-width: 0; margin-inline: 0; }
-  .workspace .sidebar-collapsed .pin-frame:not([data-empty]) { padding-bottom: 6px; margin-bottom: 6px; }
+  .workspace .sidebar-collapsed .pin-frame:not([data-empty]) { padding-bottom: var(--space-2); margin-bottom: var(--space-2); }
   .workspace .sidebar-collapsed .pin-frame-hint { display: none; }
 
   /* Top: the expand control (the logo), search and new, on one axis. */
-  .workspace .sidebar-collapsed .sidebar-top { flex-direction: column; align-items: center; gap: 8px; margin: 0 0 14px; min-height: 0; }
+  .workspace .sidebar-collapsed .sidebar-top { flex-direction: column; align-items: center; gap: var(--space-2); margin: 0 0 var(--space-3); min-height: 0; }
   .workspace .sidebar-collapsed .sidebar-actions,
   .workspace .sidebar-collapsed .create-menu-anchor { position: relative; width: 100%; display: flex; align-items: center; justify-content: center; flex-direction: column; }
   .workspace .sidebar-collapsed .create-menu-anchor { position: static; }
@@ -135,9 +135,9 @@
   .workspace .sidebar-collapsed .sidebar-logo-expand:is(:hover, :focus-visible) .sidebar-logo-arrow { opacity: 1; transform: scale(1); }
 
   /* Bottom: the account's lead on the same axis. */
-  .workspace .sidebar-collapsed .sidebar-footer { border-top: 0; padding: 10px 0 0; display: grid; justify-items: center; }
+  .workspace .sidebar-collapsed .sidebar-footer { border-top: 0; padding: var(--space-3) 0 0; display: grid; justify-items: center; }
   .workspace .sidebar-collapsed .sidebar-account { justify-items: center; }
-  .workspace .sidebar-collapsed .finish-chip { margin-bottom: 4px; }
+  .workspace .sidebar-collapsed .finish-chip { margin-bottom: var(--space-1); }
 }
 @media (prefers-reduced-motion: reduce) {
   .workspace .sidebar-collapsed :is(.sidebar-logo-art, .sidebar-logo-arrow) { transition: none; }
@@ -161,25 +161,25 @@
 .workspace .contact-section { position: relative; }
 .pin-frame { border: 2px solid transparent; border-radius: var(--radius-md); padding: 0; margin-inline: -2px; transition: border-color var(--m-quick) var(--ease-out), background-color var(--m-quick) var(--ease-out); }
 .pin-frame[data-empty] { display: none; }
-.pin-frame-hint { display: none; justify-items: center; gap: 2px; padding: 4px 0 10px; color: var(--muted); }
+.pin-frame-hint { display: none; justify-items: center; gap: 2px; padding: var(--space-1) 0 var(--space-3); color: var(--muted); }
 .pin-frame[data-dnd="row"][data-dnd-over="pin"] { border-color: var(--tomato); background: color-mix(in srgb, var(--tomato) 14%, var(--sunk)); }
 .pin-frame[data-dnd="row"][data-dnd-over="pin"][data-empty] { display: grid; align-content: center; position: absolute; inset: 0 0 auto; z-index: var(--z-drag); min-height: 56px; margin: 0; }
-.pin-frame[data-dnd="row"][data-dnd-over="pin"][data-empty] .pin-frame-hint { display: grid; padding: 6px 0; animation: pin-zone-in var(--m-quick) var(--ease-out) backwards; }
+.pin-frame[data-dnd="row"][data-dnd-over="pin"][data-empty] .pin-frame-hint { display: grid; padding: var(--space-2) 0; animation: pin-zone-in var(--m-quick) var(--ease-out) backwards; }
 @keyframes pin-zone-in { from { opacity: 0; transform: translateY(-6px); } }
 .pin-frame-hint strong { font: 600 14px/1.3 var(--font-display); color: var(--ink); }
-.pin-frame-hint small { font: 12px/1.35 var(--font-body); }
+.pin-frame-hint small { font: var(--type-meta); }
 @media (prefers-reduced-motion: reduce) { .pin-frame, .pin-frame-hint { animation: none; transition: none; } }
 }
 
 /* Folders and Messages: sections on the level of Pinned, under the same small label; rows are not indented. The section box reaches
    4 px past the rows on each side so the drop highlight frames them without moving them. */
 @layer legacy {
-  .workspace .sidebar-folder, .workspace .sidebar-plain { display: flex; flex-direction: column; margin-inline: -4px; padding: 0 4px 4px; border-radius: var(--radius-md); transition: background-color var(--m-quick) var(--ease-out), box-shadow var(--m-quick) var(--ease-out); }
+  .workspace .sidebar-folder, .workspace .sidebar-plain { display: flex; flex-direction: column; margin-inline: -4px; padding: 0 var(--space-1) var(--space-1); border-radius: var(--radius-md); transition: background-color var(--m-quick) var(--ease-out), box-shadow var(--m-quick) var(--ease-out); }
   .workspace .sidebar-folder[data-dnd-over], .workspace .sidebar-plain[data-dnd-over] { background: color-mix(in srgb, var(--tomato) 14%, var(--sunk)); box-shadow: inset 0 0 0 2px var(--tomato); }
   .workspace :is(.sidebar-folder, .sidebar-plain)[data-dnd-over] .sidebar-eyebrow { color: var(--tomato-text); }
-  .workspace .sidebar-folder-head { display: flex; align-items: center; gap: 2px; margin-top: 10px; border-radius: var(--radius-sm); }
+  .workspace .sidebar-folder-head { display: flex; align-items: center; gap: 2px; margin-top: var(--space-3); border-radius: var(--radius-sm); }
   .workspace .sidebar-folder-head:hover { background: var(--c-srow-hover); }
-  .workspace .sidebar-folder-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: 4px; min-height: 28px; padding: 4px 10px; border: 0; background: none; text-align: start; cursor: pointer; border-radius: var(--radius-sm); }
+  .workspace .sidebar-folder-toggle { flex: 1; min-width: 0; display: flex; align-items: center; gap: var(--space-1); min-height: 28px; padding: var(--space-1) var(--space-3); border: 0; background: none; text-align: start; cursor: pointer; border-radius: var(--radius-sm); }
   .workspace .sidebar-folder-toggle:hover { color: var(--ink-soft); }
   .workspace .sidebar-folder-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
   .workspace .sidebar-folder-chev { flex: none; opacity: 0; transition: transform var(--m-quick) var(--ease-out), opacity var(--m-quick) var(--ease-out); }
@@ -187,18 +187,18 @@
   .workspace .sidebar-folder[data-folded] .sidebar-folder-chev { transform: rotate(-90deg); }
   .workspace .sidebar-folder-count, .workspace .sidebar-folder-total { margin-inline-start: auto; }
   .workspace .sidebar-folder-total { font: var(--type-status-regular); letter-spacing: 0; text-transform: none; color: var(--muted); }
-  .workspace .sidebar-folder-more { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-inline-end: 4px; padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-soft); cursor: pointer; opacity: 0; }
+  .workspace .sidebar-folder-more { flex: none; display: grid; place-items: center; width: 24px; height: 24px; margin-inline-end: var(--space-1); padding: 0; border: 0; border-radius: var(--radius-sm); background: none; color: var(--ink-soft); cursor: pointer; opacity: 0; }
   .workspace .sidebar-folder-more:hover { background: var(--hover); }
   .workspace .sidebar-folder-head:is(:hover, :focus-within) .sidebar-folder-more { opacity: 1; }
   @media (hover: none) { .workspace .sidebar-folder-more { opacity: 1; width: 36px; height: 36px; } .workspace .sidebar-folder-toggle { min-height: 40px; } }
-  .workspace .sidebar-folder-rename { flex: 1; min-width: 0; height: 28px; margin: 0 4px; padding: 0 8px; border: var(--border-1) solid var(--edge); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); font: var(--type-row-title); }
-  .workspace .sidebar-folder-empty { display: flex; align-items: center; gap: 8px; height: 40px; padding: 0 12px; border: var(--border-1) dashed var(--line); border-radius: var(--radius-sm); color: var(--muted); font: 12px/1.35 var(--font-body); }
+  .workspace .sidebar-folder-rename { flex: 1; min-width: 0; height: 28px; margin: 0 var(--space-1); padding: 0 var(--space-2); border: var(--border-1) solid var(--edge); border-radius: var(--radius-sm); background: var(--surface); box-shadow: var(--shadow-sm); color: var(--ink); font: var(--type-row-title); }
+  .workspace .sidebar-folder-empty { display: flex; align-items: center; gap: var(--space-2); height: 40px; padding: 0 var(--space-3); border: var(--border-1) dashed var(--line); border-radius: var(--radius-sm); color: var(--muted); font: var(--type-meta); }
   @media (prefers-reduced-motion: reduce) { .workspace .sidebar-folder, .workspace .sidebar-plain, .workspace .sidebar-folder-chev { transition: none; } }
 }
 @media (min-width: 768px) {
   @layer legacy {
     .workspace .sidebar-collapsed .contact-section > :is(.sidebar-folder, .sidebar-plain) { width: 100%; align-items: center; margin-inline: 0; padding: 0; }
     .workspace .sidebar-collapsed .sidebar-folder-head, .workspace .sidebar-collapsed .sidebar-folder-empty { display: none; }
-    .workspace .sidebar-collapsed .sidebar-folder { border-top: var(--border-1) solid var(--line); border-radius: 0; padding-top: 6px; margin-top: 6px; }
+    .workspace .sidebar-collapsed .sidebar-folder { border-top: var(--border-1) solid var(--line); border-radius: 0; padding-top: var(--space-2); margin-top: var(--space-2); }
   }
 }
