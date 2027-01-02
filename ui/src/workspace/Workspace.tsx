@@ -1212,15 +1212,17 @@ export function Workspace() {
   const computerStateLabel = !computerOn ? t("header.computer_off") : activeDesktopOwner ? t("header.computer_driving", { name: botById.get(activeDesktopOwner.bot_id)?.name ?? "Bot" }) : t("header.computer_on");
   const sortedConversations = useMemo(() => [...pinnedOf(conversations), ...listOrder(conversations)], [conversations]);
   const filteredConversations = sortedConversations.filter((conversation) => !conversation.archived);
-  const visibleSidebarConversations = filteredConversations.filter((conversation) => !conversation.archived);
-  const pinnedConversations = visibleSidebarConversations.filter((conversation) => conversation.pinned);
+  // Single-agent sidebar: group chats are hidden from the list (not deleted; deep links and search still reach them),
+  // and pinned/folder sections are not rendered. The primary Bot's conversation is pinned to the top by position,
+  // everything else is one history list. Pinned/project data on conversations is left untouched.
+  const visibleSidebarConversations = filteredConversations.filter((conversation) => !conversation.archived && conversation.kind !== "group");
+  const pinnedConversations: Conversation[] = [];
   const projects = useProjects();
-  // A folder's chats sit in the folder's section, not in Messages. A chat counts as a folder's only once that folder is known here;
-  // until then it stays in Messages.
-  const folderSections = projects.map(project => ({ project, items: visibleSidebarConversations.filter(item => !item.pinned && item.project_id === project.id) }));
+  const folderSections: { project: Project; items: Conversation[] }[] = [];
   const knownProjects = new Set(projects.map(project => project.id));
   const inKnownProject = (item: Conversation) => !!item.project_id && knownProjects.has(item.project_id);
-  const defaultSidebarConversations = visibleSidebarConversations.filter((conversation) => !conversation.pinned && !inKnownProject(conversation));
+  const primaryConversationId = bots.find(bot => bot.is_primary && !bot.archived)?.dm_conversation_id;
+  const defaultSidebarConversations = [...visibleSidebarConversations].sort((a, b) => Number(b.id === primaryConversationId) - Number(a.id === primaryConversationId));
   const [foldedFolders, setFoldedFolders] = useState<ReadonlySet<string>>(readFoldedFolders);
   const setFolded = (id: string, folded: boolean) => setFoldedFolders(current => {
     if (current.has(id) === folded) return current;
