@@ -4145,6 +4145,8 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 		AttachmentIDs    []string `json:"attachment_ids"`
 		RecipientBotID   string   `json:"recipient_bot_id"`
 		ExpectedRunID    string   `json:"expected_run_id"`
+		TargetTaskID     string   `json:"target_task_id"`
+		TargetRunID      string   `json:"target_run_id"`
 		ClientMessageID  string   `json:"client_message_id"`
 		OriginComputerID string   `json:"origin_computer_id"`
 		Mode             string   `json:"mode"`
@@ -4158,7 +4160,20 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 	}
 	var specs []runSpec
 	interrupt := false
-	if c.Kind == "group" {
+	// Addressed steering (message bus): the person named one task or run.
+	// The message goes to exactly that run or fails; it never retargets to
+	// the Bot's latest run and never starts a new turn.
+	addressed := messageAddress{BotID: x.RecipientBotID, TaskID: x.TargetTaskID, RunID: x.TargetRunID}
+	if addressed.pinned() {
+		if x.ExpectedRunID != "" && x.TargetRunID != "" && x.ExpectedRunID != x.TargetRunID {
+			writeErr(w, http.StatusBadRequest, "invalid_request", "expected_run_id and target_run_id disagree")
+			return
+		}
+		if addressed.RunID == "" {
+			addressed.RunID = x.ExpectedRunID
+		}
+		specs = []runSpec{{BotID: x.RecipientBotID, Address: addressed}}
+	} else if c.Kind == "group" {
 		if x.ExpectedRunID != "" {
 			writeErr(w, http.StatusBadRequest, "invalid_request", "expected_run_id requires a direct message")
 			return
@@ -4259,6 +4274,14 @@ func (s *Server) postMessage(w http.ResponseWriter, r *http.Request, c Conversat
 	if e != nil {
 		if errors.Is(e, errSteerTargetChanged) {
 			writeErr(w, http.StatusConflict, "steer_target_changed", "The original run no longer accepts messages. Edit the message to send it again.")
+			return
+		}
+		if errors.Is(e, errAddressNotFound) {
+			writeErr(w, http.StatusNotFound, "address_not_found", "The addressed task or run was not found in this conversation.")
+			return
+		}
+		if errors.Is(e, errAddressAmbiguous) {
+			writeErr(w, http.StatusBadRequest, "address_ambiguous", "The address names conflicting destinations.")
 			return
 		}
 		if errors.Is(e, ErrConversationBusy) {

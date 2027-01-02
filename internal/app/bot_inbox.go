@@ -23,6 +23,9 @@ const (
 	inboxWaitResult   = "wait_result"
 	inboxProgress     = "progress"
 	inboxReaction     = "reaction"
+	// inboxSteer is guidance addressed to one exact run (message bus), from
+	// the member that gave the work. It is read at that run's next boundary.
+	inboxSteer = "steer"
 
 	// wakeSourceInbox marks a run started from inbox rows; its request holds them.
 	wakeSourceInbox = "inbox"
