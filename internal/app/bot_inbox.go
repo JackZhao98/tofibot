@@ -23,6 +23,10 @@ const (
 	inboxWaitResult   = "wait_result"
 	inboxProgress     = "progress"
 	inboxReaction     = "reaction"
+	// inboxBotMessage is a member Bot's message steered into the recipient's
+	// running turn (message bus): same ingress as a person message, pinned
+	// to the exact run, rendered as member guidance, never as the person.
+	inboxBotMessage = "bot_message"
 
 	// wakeSourceInbox marks a run started from inbox rows; its request holds them.
 	wakeSourceInbox = "inbox"

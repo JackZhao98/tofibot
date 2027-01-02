@@ -59,8 +59,16 @@ func (s *Server) execMessage(ctx context.Context, c Conversation, r Run, b json.
 		if err != nil {
 			return "", nil, err
 		}
+		steered := 0
 		for _, child := range children {
+			if child.Status == "running" {
+				steered++
+				continue
+			}
 			s.enqueue(c, child)
+		}
+		if steered > 0 {
+			return fmt.Sprintf("message sent to %d Bot(s); %d already working took it into their current turn and will pick it up at the next boundary. You will be woken with a recap when that turn ends. Do not repeat it.", len(children), steered), children, nil
 		}
 		return fmt.Sprintf("message sent to %d Bot(s)", len(children)), children, nil
 	}

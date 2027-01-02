@@ -9,6 +9,7 @@ package app
 import (
 	"database/sql"
 	"errors"
+	"strings"
 	"time"
 )
 
@@ -77,7 +78,7 @@ CREATE TABLE IF NOT EXISTS bot_inbox(
  id TEXT PRIMARY KEY,
  bot_id TEXT NOT NULL,
  conversation_id TEXT NOT NULL DEFAULT '',
- kind TEXT NOT NULL CHECK(kind IN ('user_message','task_update','task_question','task_result','wait_result','progress','reaction')),
+ kind TEXT NOT NULL CHECK(kind IN ('user_message','task_update','task_question','task_result','wait_result','progress','reaction','bot_message')),
  task_id TEXT NOT NULL DEFAULT '',
  root_task_id TEXT NOT NULL DEFAULT '',
  wait_group TEXT NOT NULL DEFAULT '',
@@ -156,6 +157,9 @@ CREATE INDEX IF NOT EXISTS command_waits_bot ON command_waits(bot_id);`); err !=
 	// tree_key names the task tree a run or an inbox row belongs to (decision 0064):
 	// a woken run inherits the key of the rows that woke it.
 	if err := ensureColumn(db, "bot_inbox", "tree_key", `ALTER TABLE bot_inbox ADD COLUMN tree_key TEXT NOT NULL DEFAULT ''`); err != nil {
+		return err
+	}
+	if err := migrateInboxBotMessageKind(db); err != nil {
 		return err
 	}
 	// A side table, not a column of runs: a wider runs row changes the plans of the
@@ -272,6 +276,66 @@ func migrateLiveDelegations(db *sql.DB) error {
 		if _, err = recordTaskForChildTx(tx, child); err != nil {
 			return err
 		}
+	}
+	return tx.Commit()
+}
+
+// migrateInboxBotMessageKind widens the bot_inbox kind CHECK for bot-to-bot
+// steering rows (message bus). SQLite cannot alter a CHECK, so a table
+// created before the bot_message kind is rebuilt once, preserving every
+// column and row; a fresh table already carries the wider CHECK.
+func migrateInboxBotMessageKind(db *sql.DB) error {
+	var schema string
+	if err := db.QueryRow(`SELECT sql FROM sqlite_master WHERE type='table' AND name='bot_inbox'`).Scan(&schema); err != nil {
+		return err
+	}
+	if strings.Contains(schema, "'bot_message'") {
+		return nil
+	}
+	tx, err := db.Begin()
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	columns := `id,bot_id,conversation_id,kind,task_id,root_task_id,wait_group,body,wakes,needs_reply,priority,parent_run,after_run,via,anchor,created_at,consumed_by_run,consumed_at,drained,tree_key`
+	if _, err = tx.Exec(`CREATE TABLE bot_inbox_bot_message(
+ id TEXT PRIMARY KEY,
+ bot_id TEXT NOT NULL,
+ conversation_id TEXT NOT NULL DEFAULT '',
+ kind TEXT NOT NULL CHECK(kind IN ('user_message','task_update','task_question','task_result','wait_result','progress','reaction','bot_message')),
+ task_id TEXT NOT NULL DEFAULT '',
+ root_task_id TEXT NOT NULL DEFAULT '',
+ wait_group TEXT NOT NULL DEFAULT '',
+ body TEXT NOT NULL DEFAULT '',
+ wakes INTEGER NOT NULL DEFAULT 0,
+ needs_reply INTEGER NOT NULL DEFAULT 0,
+ priority INTEGER NOT NULL DEFAULT 0,
+ parent_run TEXT NOT NULL DEFAULT '',
+ after_run TEXT NOT NULL DEFAULT '',
+ via TEXT NOT NULL DEFAULT '',
+ anchor TEXT NOT NULL DEFAULT '',
+ created_at TEXT NOT NULL,
+ consumed_by_run TEXT NOT NULL DEFAULT '',
+ consumed_at TEXT NOT NULL DEFAULT '',
+ drained INTEGER NOT NULL DEFAULT 0,
+ tree_key TEXT NOT NULL DEFAULT ''
+)`); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`INSERT INTO bot_inbox_bot_message(` + columns + `) SELECT ` + columns + ` FROM bot_inbox`); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`DROP TABLE bot_inbox`); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`ALTER TABLE bot_inbox_bot_message RENAME TO bot_inbox`); err != nil {
+		return err
+	}
+	if _, err = tx.Exec(`
+CREATE INDEX IF NOT EXISTS bot_inbox_bot_open ON bot_inbox(bot_id,consumed_at,created_at);
+CREATE INDEX IF NOT EXISTS bot_inbox_root ON bot_inbox(root_task_id);
+CREATE UNIQUE INDEX IF NOT EXISTS bot_inbox_one_wait_result ON bot_inbox(wait_group) WHERE kind='wait_result' AND wait_group<>''`); err != nil {
+		return err
 	}
 	return tx.Commit()
 }
