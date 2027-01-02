@@ -39,6 +39,9 @@ func (s *Server) taskWaitTools(c Conversation, r Run) []Tool {
 		return nil
 	}
 	tools := []Tool{s.delegateTool(c, r), s.waitForTool(c, r), s.cancelWaitTool(r), s.taskUpdateTool(r), s.taskAskTool(r)}
+	if r.Kind != runKindSubagent {
+		tools = append(tools, s.spawnSubagentTool(c, r))
+	}
 	if c.Kind == "group" {
 		tools = append(tools, s.claimTaskTool(r), s.passTaskTool(c, r))
 	}

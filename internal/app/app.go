@@ -822,6 +822,7 @@ CREATE TABLE IF NOT EXISTS run_waits(run_id TEXT PRIMARY KEY,conversation_id TEX
 CREATE TABLE IF NOT EXISTS run_steering(new_run_id TEXT NOT NULL,old_run_id TEXT NOT NULL,PRIMARY KEY(new_run_id,old_run_id),FOREIGN KEY(new_run_id) REFERENCES runs(id) ON DELETE CASCADE,FOREIGN KEY(old_run_id) REFERENCES runs(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS events(id INTEGER PRIMARY KEY AUTOINCREMENT,conversation_id TEXT NOT NULL,type TEXT NOT NULL,data TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(conversation_id) REFERENCES conversations(id) ON DELETE CASCADE);
 CREATE TABLE IF NOT EXISTS summaries(conversation_id TEXT NOT NULL,version INTEGER NOT NULL,covered_seq INTEGER NOT NULL,content TEXT NOT NULL,created_at TEXT NOT NULL,PRIMARY KEY(conversation_id,version));
+CREATE TABLE IF NOT EXISTS subagent_runs(run_id TEXT PRIMARY KEY,parent_run_id TEXT NOT NULL,origin_conversation_id TEXT NOT NULL,title TEXT NOT NULL DEFAULT '',tool_allowlist TEXT NOT NULL DEFAULT '[]',deadline_at TEXT NOT NULL,created_at TEXT NOT NULL,FOREIGN KEY(run_id) REFERENCES runs(id) ON DELETE CASCADE);
 CREATE INDEX IF NOT EXISTS messages_run ON messages(run_id,conversation_id,role,kind);
 CREATE INDEX IF NOT EXISTS runs_conversation ON runs(conversation_id,created_at);
 CREATE INDEX IF NOT EXISTS messages_direct_user ON messages(conversation_id,created_at) WHERE role='user' AND run_id IS NULL;
@@ -4382,6 +4383,11 @@ func (s *Server) execute(c Conversation, r Run) {
 		return
 	}
 	ctx, cancel := context.WithCancel(context.Background())
+	if r.Kind == runKindSubagent {
+		if _, deadline, ok := s.store.subagentSpec(r.ID); ok && !deadline.IsZero() {
+			ctx, cancel = context.WithDeadline(ctx, deadline)
+		}
+	}
 	s.mu.Lock()
 	if _, exists := s.runs[r.ID]; s.closing || exists {
 		s.mu.Unlock()
@@ -4536,6 +4542,10 @@ func (s *Server) execute(c Conversation, r Run) {
 			system += "\nSome configured extensions are unavailable. Consult extension_status when relevant; never claim an unavailable tool was executed."
 			tools = append(tools, Tool{Name: "extension_status", Description: "Read configuration diagnostics for unavailable extensions", Parameters: objectSchema(map[string]any{}, nil), Execute: func(ctx context.Context, _ json.RawMessage) (string, error) { return string(diagnostics), ctx.Err() }})
 		}
+	}
+	if r.Kind == runKindSubagent {
+		allow, _, _ := s.store.subagentSpec(r.ID)
+		tools = filterSubagentTools(tools, allow)
 	}
 	if r.Kind != runKindTriage {
 		tools = append(tools, capabilityTool(deferOnDemandTools(tools)))
