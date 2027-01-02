@@ -112,3 +112,11 @@ func TestMessageReactionHTTPRoute(t *testing.T) {
 		t.Fatalf("missing present status %d", record.Code)
 	}
 }
+
+func TestReactionGuidanceGatesOnSocialJudgment(t *testing.T) {
+	for _, want := range []string{"would a friend tap", "plain reports", "concrete thing", "at most one reaction per turn", "last two person messages"} {
+		if !strings.Contains(reactionAndEmojiGuidance, want) {
+			t.Fatalf("reaction guidance missing %q", want)
+		}
+	}
+}

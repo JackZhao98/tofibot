@@ -9,7 +9,7 @@ import (
 )
 
 func (s *Server) reactionTool(c Conversation, r Run) Tool {
-	return Tool{Name: "react_to_message", Description: "Add or remove one emoji reaction on a message in this conversation. Use a reaction instead of a short message to confirm, agree, acknowledge or take on work; do not react to every message. A reaction never changes task state. Omit message_id only to target this run's triggering message; use an exact message_id from recent conversation context or search_history for another. Idempotent.", Parameters: objectSchema(map[string]any{
+	return Tool{Name: "react_to_message", Description: "Add or remove one emoji reaction on a message in this conversation. Gate first: would a friend tap this message? Jokes, warm moments, small wins and thanks earn a reaction; plain reports and instructions do not. Prefer the concrete thing's emoji over a generic emotion. At most one per turn, and skip if you reacted to either of the last two person messages. A reaction can replace a short confirm/agree/acknowledge message; it never changes task state. Omit message_id only to target this run's triggering message; use an exact message_id from recent conversation context or search_history for another. Idempotent.", Parameters: objectSchema(map[string]any{
 		"message_id": map[string]any{"type": "string", "description": "Exact message id; omit for the message that triggered this run"},
 		"emoji":      map[string]any{"type": "string", "description": "One fitting emoji reaction"},
 		"action":     map[string]any{"type": "string", "enum": []string{"add", "remove"}, "description": "Defaults to add"},
