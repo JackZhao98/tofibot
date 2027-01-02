@@ -24,7 +24,7 @@
 /* Back to latest: centred on the message column, 8px above the composer (which has 14px of top padding); it moves left with the column when the widgets open. */
 .workspace .chat-body > .jump-latest { position: absolute; z-index: var(--z-pill); left: 0; right: var(--context-room, 0px); margin-inline: auto; bottom: calc(var(--composer-height, 90px) - 6px); }
 /* An idle DM reserves 18px plus a 10px gap. Only use that space when there is no status or banner above the field. */
-.workspace .chat-body:has(+ .composer > .working-members:not(.group-working-members)):not(:has(+ .composer .working-label, + .composer > :not([hidden]) ~ .working-members)) > .jump-latest {
+.workspace .chat-body:has(+ .composer .working-members:not(.group-working-members)):not(:has(+ .composer .working-label)) > .jump-latest {
   bottom: calc(var(--composer-height, 90px) - 6px - 28px);
 }
 @media (min-width: 1100px) {
@@ -379,7 +379,7 @@
 .workspace .composer-at-chip { padding:0; border-radius:4px; background:var(--grape); color:var(--on-block); box-shadow:3px 0 0 var(--grape),-3px 0 0 var(--grape); font-weight:inherit; -webkit-box-decoration-break:clone; box-decoration-break:clone; }
 .workspace .composer-input-wrap.has-mentions textarea { position:relative; z-index:1; -webkit-text-fill-color:transparent; caret-color:var(--tomato); }
 :is(#_,.workspace .composer-input-wrap.has-mentions textarea){color:transparent}
-.workspace .composer > .working-members {
+.workspace .composer .working-members {
   position:relative; z-index:2; display:flex; flex-wrap:wrap; align-items:flex-end; gap:8px 14px;
   max-width:var(--chat-max); width:100%; margin:8px auto -12px; padding:0 0 0 18px;
   color:var(--teal-text); font:11px/1.4 var(--font-mono);
@@ -388,9 +388,9 @@
 /* The no-model banner shows the Bot's own cat; the perched cat waits until it goes, instead of sitting above the banner on the messages. */
 .workspace .work-companion>.avatar { display:none; }
 .workspace .work-companion:not(:has(.working-label)) { display:none; }
-.workspace .composer > .working-members:not(.group-working-members) { display:block; min-height:18px; margin:0 auto 10px; padding:0 8px; font:var(--type-meta); }
+.workspace .composer .working-members:not(.group-working-members) { display:block; min-height:18px; margin:0 auto 10px; padding:0 8px; font:var(--type-meta); }
 /* The row keeps its height when the work ends, so the conversation above it never moves (owner 2026-12-04). */
-.workspace .composer > .working-members:not(.group-working-members):not(:has(.working-label)) { visibility:hidden; }
+.workspace .composer .working-members:not(.group-working-members):not(:has(.working-label)) { visibility:hidden; }
 .workspace .composer .working-member.work-companion { min-height:18px; }
 .workspace .composer .working-member.work-companion .working-label { margin:0; color:var(--muted); font:var(--type-meta); line-height:18px; }
 .workspace .working-member { display:flex; align-items:flex-end; gap:8px; min-width:0; }
@@ -500,4 +500,23 @@
 /* Emphasis in a reply is a semibold, not a heavy black (owner 2026-12-04: no bold overuse). */
 .workspace .message-content :is(strong, b) { font-weight:600; }
 .workspace .message-content :is(img,video,iframe,svg) { max-width:100%; }
+
+/* P0-5: one fixed-height status row above the composer. Spend, plan and working
+   share the row instead of stacking; an opened plan floats above the messages
+   so the row (and the message area) never changes height. */
+.workspace .composer-status { position:relative; z-index:2; display:flex; align-items:center; gap:var(--space-2); box-sizing:border-box; width:100%; max-width:var(--chat-max); min-height:36px; margin:0 auto var(--space-2); }
+.workspace .composer-status > .spend-banner { flex:0 1 auto; width:auto; min-width:0; margin:0; }
+.workspace .composer-status > .plan-dock { flex:1 1 auto; width:auto; min-width:0; margin:0; }
+.workspace .composer-status .plan-dock-cards { padding-top:0; gap:6px; }
+.workspace .composer-status .plan-card-frame { position:relative; }
+.workspace .composer-status .plan-card-body { position:absolute; left:0; right:0; bottom:calc(100% + 6px); z-index:3; padding:10px 12px; border:1px solid var(--line); border-radius:var(--radius-md, 12px); background:var(--surface); box-shadow:0 12px 32px color-mix(in srgb, var(--ink) 16%, transparent); }
+.workspace .composer-status > .working-members { flex:0 1 auto; min-width:0; width:auto; margin:0; padding:0; }
+.workspace .composer-status > .working-members:not(.group-working-members) { min-height:0; margin:0; padding:0; }
+.workspace .composer-status > .group-working-members { min-height:0; padding-left:0; align-items:center; }
+.workspace .composer-status .group-working-cat { flex-basis:36px; width:36px; height:36px; }
+.workspace .composer-status .group-working-cat .avatar { width:36px; height:36px; margin:0; }
+.workspace .composer-status .working-member.work-active .working-label { margin:0; }
+/* Header: two actions reserve less room than three, so the cat stays centred. */
+.tb-chathead.chat-header--two-actions { --hr:88px; }
+@media (pointer:coarse) { .tb-chathead.chat-header--two-actions { --hr:104px; } }
 }

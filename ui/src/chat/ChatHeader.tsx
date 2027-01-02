@@ -90,7 +90,7 @@ export function ChatHeader({ chatHeaderRef, setMobileList, t, active, columnMode
     bare={bare}
     away={away}
     headerRef={chatHeaderRef}
-    className="chat-header"
+    className={`chat-header${computers.length ? "" : " chat-header--two-actions"}`}
     position={position}
     title={active.name}
     subtitle={active.kind === "group" ? t("header.member_count", { count: active.bot_ids.length }) : undefined}
