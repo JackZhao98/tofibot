@@ -97,3 +97,24 @@ func TestHealthAndRecoverNeverAdmitAndClassifyReplies(t *testing.T) {
 		t.Fatalf("old manager health = %v", err)
 	}
 }
+
+func TestInfoAndResourcesNeverAdmit(t *testing.T) {
+	client := healthTestClient(t, func(w http.ResponseWriter, r *http.Request) {
+		switch r.URL.Path {
+		case "/v1/info":
+			_ = json.NewEncoder(w).Encode(Info{State: StateHibernated})
+		case "/v1/resources":
+			_ = json.NewEncoder(w).Encode(Resources{State: StateHibernated})
+		default:
+			http.NotFound(w, r)
+		}
+	}, func(context.Context) error { t.Error("status queries must not admit (wake) the computer"); return nil })
+	info, err := client.Info(context.Background())
+	if err != nil || info.State != StateHibernated {
+		t.Fatalf("info = %+v, %v", info, err)
+	}
+	res, err := client.Resources(context.Background())
+	if err != nil || res.State != StateHibernated {
+		t.Fatalf("resources = %+v, %v", res, err)
+	}
+}

@@ -373,11 +373,15 @@ func FinishActionResult(out ActionResult) (ActionResult, error) {
 	return out, nil
 }
 
+// Info reports the computer's state without waking it: a status query (top
+// bar, run context, list_computers) must never admit a hibernated computer
+// just to learn that it is asleep. The manager answers /v1/info itself;
+// waking stays with Action and Retry (the person's wake route).
 func (c *Client) Info(ctx context.Context) (Info, error) {
 	infoCtx, cancel := context.WithTimeout(ctx, controlInfoTimeout)
 	defer cancel()
 	var out Info
-	if err := c.request(infoCtx, http.MethodGet, "/v1/info", nil, &out); err != nil {
+	if err := c.do(infoCtx, http.MethodGet, "/v1/info", nil, &out, false, 0); err != nil {
 		return out, err
 	}
 	if out.Kind == "" {
@@ -523,8 +527,9 @@ type MemoryUsage struct {
 
 func (c *Client) Resources(ctx context.Context) (Resources, error) {
 	var out Resources
-	// The limit bounds the request, not waking a hibernated computer first.
-	err := c.do(ctx, http.MethodGet, "/v1/resources", nil, &out, true, controlInfoTimeout)
+	// Read-only like Info: viewing the allocation must not wake the computer.
+	// The limit bounds the request itself.
+	err := c.do(ctx, http.MethodGet, "/v1/resources", nil, &out, false, controlInfoTimeout)
 	return out, err
 }
 func (c *Client) ConfigureResources(ctx context.Context, value ResourceAllocation) (Resources, error) {
