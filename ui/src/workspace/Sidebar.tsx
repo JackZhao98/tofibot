@@ -11,6 +11,7 @@ import { SidebarFolder } from "./SidebarFolder";
 import { Suspense } from "react";
 import { CATS, EmptyState } from "../EmptyCat";
 import { FinishSetupChip } from "../OnboardingChrome";
+import { ApprovalQueueEntry } from "../ApprovalQueue";
 import { chipStep, type OnboardingStep } from "../onboardingFlow";
 import type { Bot, Conversation } from "../types";
 import { type CoverId } from "../surfaces";
@@ -82,7 +83,7 @@ export function Sidebar({ CreateMenu, mobileList, modalPanelOpen, desktopExpande
             {onboardingState !== "sheet" && !visibleSidebarConversations.length && !bots.length && !conversations.length && <Suspense fallback={null}><FirstRunHero side onCreate={() => void createNewBot()} busy={newBotBusy} error={newBotError} /></Suspense>}
             {onboardingState !== "sheet" && !visibleSidebarConversations.length && <EmptyState name="sidebar" className={`empty-copy is-compact${!bots.length && !conversations.length ? " first-run-hide-mobile" : ""}`} look={CATS.mochi} pose="asleep"><p>{t("sidebar.empty")}</p><Button variant="primary" className="sidebar-empty-create" disabled={newBotBusy} onClick={() => void createNewBot()}>{newBotBusy ? t("create.creating") : t("create.create_bot")}</Button></EmptyState>}
           </div>
-          <div className="sidebar-footer">{onboardingState === "chip" && <FinishSetupChip compact={sidebarFolded} step={chipStep(modelReady)} onClick={() => setOnboardingForced(chipStep(modelReady))} />}<SidebarAccount compact={sidebarFolded} connected={linkConnected} onSettings={() => { setPortabilityBotID(""); setPortabilityFile(undefined); openSettings("general", "home"); }} onUsage={() => { setUsageBotId(""); openSettings("usage"); }} onConnection={() => openSettings("models")} onArtifacts={() => { setArtifactsMode("artifacts"); openCoverPanel("artifacts"); }} onMemory={() => openCoverPanel("memories")} /></div>
+          <div className="sidebar-footer"><ApprovalQueueEntry compact={sidebarFolded} />{onboardingState === "chip" && <FinishSetupChip compact={sidebarFolded} step={chipStep(modelReady)} onClick={() => setOnboardingForced(chipStep(modelReady))} />}<SidebarAccount compact={sidebarFolded} connected={linkConnected} onSettings={() => { setPortabilityBotID(""); setPortabilityFile(undefined); openSettings("general", "home"); }} onUsage={() => { setUsageBotId(""); openSettings("usage"); }} onConnection={() => openSettings("models")} onArtifacts={() => { setArtifactsMode("artifacts"); openCoverPanel("artifacts"); }} onMemory={() => openCoverPanel("memories")} /></div>
         </aside>
   );
 }

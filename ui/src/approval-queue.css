@@ -1,0 +1,16 @@
+@layer legacy {
+.approval-queue-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;background:rgba(0,0,0,.4);padding:16px}
+.approval-queue-panel{background:var(--surface);color:inherit;border:1px solid var(--line);border-radius:16px;max-width:560px;width:100%;max-height:min(80vh,720px);display:flex;flex-direction:column;padding:16px;gap:12px}
+.approval-queue-head{display:flex;align-items:center;justify-content:space-between;gap:8px}
+.approval-queue-head h2{margin:0;font-size:15px}
+.approval-queue-recap,.approval-queue-empty{margin:0;font-size:13px;color:var(--muted)}
+.approval-queue-error{margin:0;font-size:13px;color:var(--danger,#c0392b)}
+.approval-queue-select-all{display:flex;align-items:center;gap:8px;font-size:13px}
+.approval-queue-list{list-style:none;margin:0;padding:0;overflow-y:auto;display:flex;flex-direction:column;gap:8px}
+.approval-queue-item{border:1px solid var(--line);border-radius:12px;padding:12px}
+.approval-queue-item label{display:flex;gap:8px;align-items:flex-start;cursor:pointer}
+.approval-queue-item-main{display:flex;flex-direction:column;gap:4px;min-width:0}
+.approval-queue-item-title{font-size:15px;overflow-wrap:anywhere}
+.approval-queue-item-meta{font-size:13px;color:var(--muted);overflow-wrap:anywhere}
+.approval-queue-actions{display:flex;justify-content:flex-end;gap:8px}
+}

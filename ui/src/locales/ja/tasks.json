@@ -703,5 +703,18 @@
     "reversible": "元に戻せる",
     "reversible_yes": "はい",
     "reversible_no": "いいえ（元に戻せません）"
+  },
+  "approval_queue": {
+    "entry": "承認待ちが{{count}}件",
+    "title": "承認待ち",
+    "close": "閉じる",
+    "empty": "承認待ちはありません。",
+    "select_all": "すべて選択",
+    "approve_selected": "{{count}}件を承認",
+    "decline_selected": "{{count}}件を却下",
+    "expires": "期限 {{time}}",
+    "recap": "不在の間：期限切れ{{expired}}件、承認{{approved}}件、却下{{denied}}件。",
+    "partial_failed": "一部のカードは決定できず、キューに残っています。",
+    "failed": "一括送信に失敗しました。もう一度お試しください。"
   }
 }

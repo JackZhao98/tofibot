@@ -703,5 +703,18 @@
     "reversible": "되돌릴 수 있음",
     "reversible_yes": "예",
     "reversible_no": "아니요, 되돌릴 수 없습니다"
+  },
+  "approval_queue": {
+    "entry": "승인 대기 {{count}}건",
+    "title": "승인 대기",
+    "close": "닫기",
+    "empty": "승인 대기 중인 항목이 없습니다.",
+    "select_all": "모두 선택",
+    "approve_selected": "{{count}}건 승인",
+    "decline_selected": "{{count}}건 거절",
+    "expires": "만료 {{time}}",
+    "recap": "자리를 비운 사이: 만료 {{expired}}건, 승인 {{approved}}건, 거절 {{denied}}건.",
+    "partial_failed": "일부 카드는 결정되지 않아 큐에 남아 있습니다.",
+    "failed": "일괄 제출에 실패했습니다. 다시 시도하세요."
   }
 }

@@ -4,6 +4,7 @@ import { i18n } from "./i18n";
 import { codeText } from "./i18n/codeText";
 import { invalidateModelCatalog } from "./modelCatalogStore";
 import { setProxyChallenge } from "./proxyChallenge";
+import type { ApprovalBatchResult, ApprovalQueueData } from "./approvalQueue";
 
 export class ApiError extends Error {
   constructor(public status: number, message: string, public code?: string, public data?: Record<string, unknown>) {
@@ -96,6 +97,8 @@ export const api = {
   putOnboarding: (update: { step?: number; completed?: boolean; skipped?: boolean }) => request<unknown>("/api/onboarding", { method: "PUT", body: JSON.stringify(update) }),
   firstBot: () => request<{ bot: Bot; created: boolean }>("/api/onboarding/first-bot", json({ locale: i18n.resolvedLanguage ?? i18n.language })),
   updateBot: (id: string, input: Partial<Pick<Bot, "name" | "instructions" | "model" | "reasoning_effort">>) => request<Bot>(`/api/bots/${encodeURIComponent(id)}`, { method: "PATCH", body: JSON.stringify(input) }),
+  approvalQueue: (since?: string, signal?: AbortSignal) => request<ApprovalQueueData>(`/api/approvals/queue${since ? `?since=${encodeURIComponent(since)}` : ""}`, { signal }),
+  approvalBatch: (decisions: { question_id: string; value: boolean }[]) => request<{ results: ApprovalBatchResult[] }>("/api/approvals/batch", json({ decisions })),
   conversations: async (includeArchived = false) => {
     const result = await request<{ conversations: Conversation[] | null }>(`/api/conversations${includeArchived ? "?include_archived=true" : ""}`);
     return { conversations: result.conversations ?? [] };
