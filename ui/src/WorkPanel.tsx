@@ -27,6 +27,7 @@ import { useUserTimezone } from "./UserTimezone";
 import { dateTimeFormat, formatZonedTime } from "./timezone";
 import { formatClock, intlLocale } from "./i18n/format";
 import { WorkExecution } from "./WorkExecution";
+import { CommitmentSection } from "./CommitmentSection";
 import { WorkTaskFacts } from "./WorkTaskFacts";
 import { workExecutionActive, workExecutionStatusKeys } from "./workExecutionState";
 import { useTranslation } from "./i18n";
@@ -54,6 +55,7 @@ function WorkPanelView({ conversation, conversations, bots, refreshToken, onClos
   const [goalFilter, setGoalFilter] = useState("");
   const [creating, setCreating] = useState(false);
   const [creatingBusy, setCreatingBusy] = useState(false);
+  const [commitmentCount, setCommitmentCount] = useState(0);
   const [pending, setPending] = useState("");
   const [operationError, setOperationError] = useState<{ text: string; id: string; retry: () => Promise<unknown> } | null>(null);
   const operationView = useMemo(() => ({ active: false }), [conversation.id, conversation.archived, history, member]);
@@ -142,7 +144,8 @@ function WorkPanelView({ conversation, conversations, bots, refreshToken, onClos
     {operationError && <Banner tone="error" className="work-banner" action={<Button variant="ghost" size="sm" disabled={!!pending} onClick={() => void mutate(operationError.id, operationError.retry)}>{t("panel.retry_action")}</Button>}>{operationError.text}</Banner>}
     {error && <Banner tone="error" className="work-banner" action={<Button variant="ghost" size="sm" disabled={!!pending} onClick={() => void reload()}>{t("panel.reload")}</Button>}>{error}</Banner>}
     {loading && <DelayedFeedback><div className="inline-state">{t("panel.loading")}</div></DelayedFeedback>}
-    {!loading && !error && !goals.length && !tasks.length && !visibleSchedules.length && <EmptyState name={history ? "work-history-empty" : "work-empty"} className="work-empty" look={history ? CATS.kiwi : CATS.taro} pose={history ? "asleep" : "curious"}><p>{history ? t("panel.empty_history") : t("panel.empty")}</p></EmptyState>}
+    {!loading && !error && !goals.length && !tasks.length && !visibleSchedules.length && (history || !commitmentCount) && <EmptyState name={history ? "work-history-empty" : "work-empty"} className="work-empty" look={history ? CATS.kiwi : CATS.taro} pose={history ? "asleep" : "curious"}><p>{history ? t("panel.empty_history") : t("panel.empty")}</p></EmptyState>}
+    {!history && <CommitmentSection botId={botView ? conversation.bot_id! : undefined} memberIds={botView ? undefined : conversation.bot_ids} member={member} bots={bots} conversations={conversations} refreshToken={refreshToken} onNavigate={onNavigate} onCount={setCommitmentCount} />}
     {!!goals.length && <section className="work-section"><h3>{t("panel.goals")} <span>{goals.length}</span></h3>{goals.map(renderItem)}</section>}
     {!!tasks.length && <section className="work-section"><h3>{t("panel.tasks")} <span>{tasks.length}</span></h3>{tasks.map(renderItem)}</section>}
     {!!visibleSchedules.length && <section className="work-section"><h3>{history ? t("panel.schedules_ended") : t("panel.schedules")}<span>{preference.timezone}</span></h3><div className="work-timeline">{visibleSchedules.map(item => {
