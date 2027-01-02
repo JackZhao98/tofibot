@@ -1043,5 +1043,10 @@
     "create_chat": "チャットを作成",
     "chat_name": "チャット名",
     "pick_hint": "1〜8 体の Bot を選んでください。"
+  },
+  "background": {
+    "working": "{{name}} がバックグラウンドで作業中",
+    "cancel": "バックグラウンドタスクをキャンセル",
+    "cancel_failed": "バックグラウンドタスクをキャンセルできませんでした。"
   }
 }

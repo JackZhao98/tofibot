@@ -1071,5 +1071,10 @@
     "create_chat": "Chat erstellen",
     "chat_name": "Chatname",
     "pick_hint": "1–8 Bots auswählen."
+  },
+  "background": {
+    "working": "{{name}} arbeitet im Hintergrund",
+    "cancel": "Hintergrundaufgabe abbrechen",
+    "cancel_failed": "Die Hintergrundaufgabe konnte nicht abgebrochen werden."
   }
 }

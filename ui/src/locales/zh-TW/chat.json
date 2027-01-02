@@ -1043,5 +1043,10 @@
     "create_chat": "建立對話",
     "chat_name": "對話名稱",
     "pick_hint": "選擇 1–8 位成員。"
+  },
+  "background": {
+    "working": "{{name}} 正在背景工作",
+    "cancel": "取消背景任務",
+    "cancel_failed": "取消背景任務失敗。"
   }
 }

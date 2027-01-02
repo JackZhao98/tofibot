@@ -1099,5 +1099,10 @@
     "create_chat": "Créer la discussion",
     "chat_name": "Nom de la discussion",
     "pick_hint": "Choisissez 1 à 8 Bots."
+  },
+  "background": {
+    "working": "{{name}} travaille en arrière-plan",
+    "cancel": "Annuler la tâche en arrière-plan",
+    "cancel_failed": "Impossible d'annuler la tâche en arrière-plan."
   }
 }

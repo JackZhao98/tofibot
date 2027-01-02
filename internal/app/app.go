@@ -4077,6 +4077,10 @@ func (s *Server) conversation(w http.ResponseWriter, r *http.Request, id string)
 		s.events(w, r, id)
 		return
 	}
+	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/background-runs") {
+		s.backgroundRuns(w, r, id)
+		return
+	}
 	if r.Method == http.MethodGet && strings.HasSuffix(r.URL.Path, "/runs") {
 		limit, _ := strconv.Atoi(r.URL.Query().Get("limit"))
 		v, more, e := s.store.RunsPage(id, limit, r.URL.Query().Get("before"), r.URL.Query().Get("before_id"))

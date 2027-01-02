@@ -501,3 +501,9 @@
 .workspace .message-content :is(strong, b) { font-weight:600; }
 .workspace .message-content :is(img,video,iframe,svg) { max-width:100%; }
 }
+.workspace .composer > .background-runs { display:flex; flex-wrap:wrap; gap:8px; max-width:var(--chat-max); width:100%; margin:8px auto 0; padding:0 8px; }
+.workspace .background-run-chip { display:inline-flex; align-items:center; gap:6px; max-width:100%; padding:4px 6px 4px 10px; border:1px solid var(--border); border-radius:999px; color:var(--muted); font:var(--type-meta); }
+.workspace .background-run-label { overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.workspace .background-run-cancel { display:inline-flex; align-items:center; justify-content:center; width:20px; height:20px; padding:0; border:0; border-radius:999px; background:transparent; color:inherit; cursor:pointer; }
+.workspace .background-run-cancel:hover:not(:disabled) { background:var(--surface-muted, var(--border)); }
+.workspace .background-run-cancel:disabled { opacity:.5; cursor:default; }

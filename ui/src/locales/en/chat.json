@@ -1071,5 +1071,10 @@
     "create_chat": "Create chat",
     "chat_name": "Chat name",
     "pick_hint": "Pick 1–8 Bots."
+  },
+  "background": {
+    "working": "{{name}} is working in the background",
+    "cancel": "Cancel background task",
+    "cancel_failed": "Could not cancel the background task."
   }
 }

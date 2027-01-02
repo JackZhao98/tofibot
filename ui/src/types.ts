@@ -413,6 +413,10 @@ export interface RunContextSnapshot {
   totals: { chars: number; tokens: number; on_demand_chars: number; on_demand_tokens: number; dropped_texts: number; by_kind: { kind: string; parts: number; chars: number; tokens: number }[] };
 }
 
+export interface BackgroundRun {
+  id: string; bot_id: string; bot_name: string; kind?: string;
+  status: string; title?: string; created_at: string;
+}
 export interface Run {
   id: string;
   conversation_id: string;

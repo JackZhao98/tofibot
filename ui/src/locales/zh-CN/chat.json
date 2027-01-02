@@ -1043,5 +1043,10 @@
     "create_chat": "创建对话",
     "chat_name": "对话名称",
     "pick_hint": "选择 1–8 位成员。"
+  },
+  "background": {
+    "working": "{{name}} 正在后台工作",
+    "cancel": "取消后台任务",
+    "cancel_failed": "取消后台任务失败。"
   }
 }
