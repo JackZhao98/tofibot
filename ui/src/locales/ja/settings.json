@@ -53,8 +53,8 @@
         "description": "Bot がリマインドする内容を確認"
       },
       "models": {
-        "name": "AI モデル",
-        "description": "プロバイダーと既定のモデル。"
+        "name": "モデルと接続",
+        "description": "プロバイダー、既定のモデル、外部サービス接続。"
       },
       "computer": {
         "name": "デバイス",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "ベータ",
       "dev": "開発中"
-    }
+    },
+    "admin_more": "管理",
+    "admin_less": "管理を閉じる"
   },
   "appearance": {
     "title": "テーマ",

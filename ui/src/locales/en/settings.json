@@ -53,8 +53,8 @@
         "description": "See what Bots would remind you about"
       },
       "models": {
-        "name": "AI Models",
-        "description": "Providers and the default model."
+        "name": "Models & connections",
+        "description": "Providers, the default model, and outside services."
       },
       "computer": {
         "name": "Devices",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "Beta",
       "dev": "In development"
-    }
+    },
+    "admin_more": "Administration",
+    "admin_less": "Hide administration"
   },
   "appearance": {
     "title": "Theme",

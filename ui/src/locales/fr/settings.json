@@ -53,8 +53,8 @@
         "description": "Voir ce dont les Bots vous rappelleraient"
       },
       "models": {
-        "name": "Modèles d'IA",
-        "description": "Fournisseurs et modèle par défaut."
+        "name": "Modèles et connexions",
+        "description": "Fournisseurs, modèle par défaut et services externes."
       },
       "computer": {
         "name": "Appareils",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "Bêta",
       "dev": "En développement"
-    }
+    },
+    "admin_more": "Administration",
+    "admin_less": "Masquer l'administration"
   },
   "appearance": {
     "title": "Thème",

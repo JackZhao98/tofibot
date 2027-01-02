@@ -53,8 +53,8 @@
         "description": "查看 Bot 會提醒你什麼"
       },
       "models": {
-        "name": "AI 模型",
-        "description": "模型服務商與預設模型。"
+        "name": "模型與連線",
+        "description": "模型服務商、預設模型與外部服務連線。"
       },
       "computer": {
         "name": "裝置",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "測試版",
       "dev": "開發中"
-    }
+    },
+    "admin_more": "管理",
+    "admin_less": "收起管理"
   },
   "appearance": {
     "title": "主題",
