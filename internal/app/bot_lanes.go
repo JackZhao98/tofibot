@@ -137,7 +137,7 @@ func (s *Store) queuedRunsForBot(bot string) ([]Run, error) {
 // a parked approval settlement waiting to be picked up.
 func (s *Store) laneBusyInDB(bot, except string) bool {
 	var n int
-	_ = s.db.QueryRow(`SELECT COUNT(*) FROM runs WHERE bot_id=? AND status='running' AND id<>? AND kind<>'triage'
+	_ = s.db.QueryRow(`SELECT COUNT(*) FROM runs WHERE bot_id=? AND status='running' AND id<>? AND kind<>'triage' AND kind<>'subagent'
 		AND NOT EXISTS(SELECT 1 FROM approval_expiry_recoveries e WHERE e.run_id=runs.id AND e.state='claimed')`, bot, except).Scan(&n)
 	return n > 0
 }
@@ -290,7 +290,7 @@ func (s *Server) pickRunnable(conv string) (Run, bool, bool, error) {
 		if !configured && !s.store.hasApprovalExpiry(r.ID) {
 			continue
 		}
-		if r.Kind == runKindTriage {
+		if r.Kind == runKindTriage || r.Kind == runKindSubagent {
 			return r, true, waiting, nil
 		}
 		if s.store.runOrderBlocked(r) {
@@ -321,7 +321,7 @@ func (s *Server) launchRun(q *conversationQueue, r Run) bool {
 	if !s.markInflight(r.ID, true) {
 		return false
 	}
-	if r.Kind != runKindTriage && !s.acquireLane(r) {
+	if r.Kind != runKindTriage && r.Kind != runKindSubagent && !s.acquireLane(r) {
 		s.markInflight(r.ID, false)
 		return false
 	}
@@ -329,7 +329,7 @@ func (s *Server) launchRun(q *conversationQueue, r Run) bool {
 	go func() {
 		defer q.running.Done()
 		defer func() {
-			if r.Kind != runKindTriage {
+			if r.Kind != runKindTriage && r.Kind != runKindSubagent {
 				s.releaseLane(r)
 			}
 			s.markInflight(r.ID, false)
@@ -353,6 +353,9 @@ func (s *Server) sortRunsByLaneRank(runs []Run) {
 // not start before the members addressed ahead of it have finished (a member's
 // note is input for the next one). Everything else runs side by side.
 func (s *Store) runOrderBlocked(r Run) bool {
+	if r.Kind == runKindSubagent {
+		return false
+	}
 	if r.ParentRunID != "" {
 		var n int
 		_ = s.db.QueryRow(`SELECT COUNT(*) FROM runs WHERE id=? AND status IN ('running','queued')`, r.ParentRunID).Scan(&n)

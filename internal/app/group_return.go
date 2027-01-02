@@ -74,7 +74,7 @@ func runReturnTargetTx(tx *sql.Tx, done Run) (Run, bool, error) {
 			return Run{}, false, err
 		}
 		caller, ok, err := load(assignment.ParentRunID)
-		if err != nil || !ok || caller.BotID == "" || caller.BotID == assignment.BotID {
+		if err != nil || !ok || caller.BotID == "" || (caller.BotID == assignment.BotID && assignment.Kind != runKindSubagent) {
 			return Run{}, false, err
 		}
 		if caller.ConversationID == assignment.ConversationID {
@@ -93,7 +93,7 @@ func runReturnTargetTx(tx *sql.Tx, done Run) (Run, bool, error) {
 				return Run{}, false, nil
 			}
 			switch assignment.Kind {
-			case "", runKindMessage, runKindTeam:
+			case "", runKindMessage, runKindTeam, runKindSubagent:
 			default:
 				return Run{}, false, nil
 			}
