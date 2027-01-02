@@ -463,7 +463,9 @@ export interface MemoryInput { title: string; description: string; content: stri
 export type ContentPatch = Partial<MemoryInput> & { expected?: Partial<MemoryInput> };
 /** How far a memory reaches: this Bot only, every Bot, or the group it was written in. */
 export type MemoryScope = "bot" | "shared" | "group";
-export type MemoryPatch = ContentPatch & { scope?: "bot" | "shared" };
+/** Secretary disclosure tier: share freely, conclusion only, or never disclose. Absent reads as private. */
+export type MemoryDisclosure = "public" | "negotiable" | "private";
+export type MemoryPatch = ContentPatch & { scope?: "bot" | "shared"; disclosure?: MemoryDisclosure };
 /** PATCH /api/schedules/{id}: content fields plus optional timing, with the timing it was opened against. */
 export type SchedulePatchInput = ContentPatch & {
   kind?: ScheduleKind; run_at?: string; interval_seconds?: number; daily_time?: string; weekdays?: Weekday[]; timezone?: string;
@@ -481,6 +483,8 @@ export interface Memory {
   created_at: string;
   updated_at: string;
   scope: MemoryScope;
+  /** Disclosure tier for talking to other people; absent on older servers means private. */
+  disclosure?: MemoryDisclosure;
   /** The turn that caused a Bot's save; absent for what the person typed. */
   source_message_id?: string;
   source_run_id?: string;

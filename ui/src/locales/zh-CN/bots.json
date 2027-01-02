@@ -75,6 +75,14 @@
     "source": {
       "link": "来自一段对话",
       "gone": "来源对话已不可用"
+    },
+    "disclosure": {
+      "label": "披露分级",
+      "public": "可公开",
+      "negotiable": "仅结论",
+      "private": "私密",
+      "change": "修改披露分级",
+      "error": "无法修改披露分级"
     }
   },
   "apiError": {

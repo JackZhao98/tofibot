@@ -75,6 +75,14 @@
     "source": {
       "link": "대화에서",
       "gone": "원본 대화를 사용할 수 없습니다"
+    },
+    "disclosure": {
+      "label": "공개 등급",
+      "public": "공개 가능",
+      "negotiable": "결론만",
+      "private": "비공개",
+      "change": "공개 등급 변경",
+      "error": "공개 등급을 변경하지 못했습니다"
     }
   },
   "apiError": {

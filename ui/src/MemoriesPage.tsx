@@ -15,7 +15,7 @@ import { contentEditPatch } from "./contentEditPatch";
 import { memoryDisplay } from "./displayMetadata";
 import { takeMemoryFocus } from "./memoryFocus";
 import { useTranslation } from "./i18n";
-import type { Memory, MemoryEntry, MemoryInput, MemoryScope } from "./types";
+import type { Memory, MemoryDisclosure, MemoryEntry, MemoryInput, MemoryScope } from "./types";
 import "./memory-metadata.css";
 import "./memories-page.css";
 
@@ -54,6 +54,8 @@ export function MemoriesPage({ onOpenMessage, onChanged }: { onOpenMessage: (con
   useEffect(load, [load]);
   useEffect(() => { if (items && arrived) arrivedRef.current?.scrollIntoView({ block: "center" }); }, [items, arrived]);
   const scopeLabel = (scope: MemoryScope) => t(`memory.scope.${scope}`);
+  const disclosureOf = (item: MemoryEntry): MemoryDisclosure => item.disclosure === "public" || item.disclosure === "negotiable" ? item.disclosure : "private";
+  const disclosureLabel = (tier: MemoryDisclosure) => t(`memory.disclosure.${tier}`);
   const needle = query.trim().toLocaleLowerCase();
   const visible = useMemo(() => (items ?? []).filter(item => (filter === "all" || item.scope === filter) && (!needle || [item.title, item.description, item.content, item.bot_name].some(value => value?.toLocaleLowerCase().includes(needle)))), [items, filter, needle]);
   const groups = useMemo(() => sections(visible, t("memory.scope.shared"), t("memory.page.unnamed")), [visible, t]);
@@ -90,7 +92,7 @@ export function MemoriesPage({ onOpenMessage, onChanged }: { onOpenMessage: (con
                   <Field label={t("memory.field.content")}><TextArea aria-label={t("memory.edit.content_aria")} required rows={4} value={edit.content} disabled={isBusy} onChange={event => setEdit({ ...edit, content: event.target.value })} /></Field>
                   <div className="card-actions"><Button type="submit" variant="primary" size="sm" disabled={!edit.content.trim() || isBusy}>{t("memory.save")}</Button><Button variant="ghost" size="sm" disabled={isBusy} onClick={() => setEditing(null)}>{t("memory.cancel")}</Button></div>
                 </form> : <>
-                  <div className="memories-card-head"><strong className="memory-title">{display.title}</strong><Tag>{scopeLabel(item.scope)}</Tag></div>
+                  <div className="memories-card-head"><strong className="memory-title">{display.title}</strong><Tag>{scopeLabel(item.scope)}</Tag><Tag>{disclosureLabel(disclosureOf(item))}</Tag></div>
                   <p className="memory-description">{display.description}</p>
                   <p className="memories-meta">
                     {item.origin === "user" ? t("memory.origin.user") : t("memory.origin.bot", { bot: item.bot_name || t("memory.page.unnamed") })}
@@ -102,6 +104,7 @@ export function MemoriesPage({ onOpenMessage, onChanged }: { onOpenMessage: (con
                   <Disclosure title={t("memory.view_full")}><div className="memory-details"><p>{item.content}</p></div></Disclosure>
                   {rowError?.id === item.id && <Banner tone="error">{rowError.text}</Banner>}
                   <div className="memory-footer"><span className="memories-scope-pick">
+                    <Select size="sm" aria-label={t("memory.disclosure.change")} value={disclosureOf(item)} disabled={isBusy} onValueChange={value => { if (value !== disclosureOf(item)) void run(item.id, async () => { replace(await api.updateMemory(item.id, { disclosure: value as MemoryDisclosure })); onChanged?.(); }, t("memory.disclosure.error")); }} options={(["public", "negotiable", "private"] as MemoryDisclosure[]).map(tier => ({ value: tier, label: disclosureLabel(tier) }))} />
                     {item.scope !== "group" && <Select size="sm" aria-label={t("memory.page.change_scope")} value={item.scope} disabled={isBusy} onValueChange={value => { if (value !== item.scope) void run(item.id, async () => { replace(await api.updateMemory(item.id, { scope: value as "bot" | "shared" })); onChanged?.(); }, t("memory.page.scope_error")); }} options={[{ value: "bot", label: scopeLabel("bot") }, { value: "shared", label: scopeLabel("shared") }]} />}
                   </span><span>
                     <Button variant="ghost" size="sm" disabled={isBusy} onClick={() => { const initial = { title: item.title || "", description: item.description || "", content: item.content }; setEditing(item.id); setBaseline(initial); setEdit(initial); setRowError(null); }}>{t("memory.edit_action")}</Button>

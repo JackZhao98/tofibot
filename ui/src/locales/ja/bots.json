@@ -75,6 +75,14 @@
     "source": {
       "link": "会話から",
       "gone": "元の会話は利用できません"
+    },
+    "disclosure": {
+      "label": "開示レベル",
+      "public": "公開可",
+      "negotiable": "結論のみ",
+      "private": "非公開",
+      "change": "開示レベルを変更",
+      "error": "開示レベルを変更できませんでした"
     }
   },
   "apiError": {

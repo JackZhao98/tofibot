@@ -76,6 +76,14 @@
     "source": {
       "link": "From a conversation",
       "gone": "Source conversation no longer available"
+    },
+    "disclosure": {
+      "label": "Disclosure",
+      "public": "Public",
+      "negotiable": "Conclusion only",
+      "private": "Private",
+      "change": "Change disclosure",
+      "error": "Couldn't change the disclosure"
     }
   },
   "apiError": {
