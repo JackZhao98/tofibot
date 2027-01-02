@@ -305,9 +305,10 @@ func TestGuestStructuredRefusalIsDefiniteNotExecuted(t *testing.T) {
 	}
 }
 
-// Reading settings of a hibernated computer: admission starts the manager
-// asynchronously, so the first dial fails; the read waits and is sent once.
-func TestAdmittedResourcesReadWaitsForWakingManager(t *testing.T) {
+// Writing settings of a hibernated computer: admission starts the manager
+// asynchronously, so the first dial fails; the write waits and is sent once.
+// (Reads never admit; see TestInfoAndResourcesNeverAdmit.)
+func TestAdmittedResourcesWriteWaitsForWakingManager(t *testing.T) {
 	ensures, dials, probes, reads := 0, 0, 0, 0
 	client, err := New(Config{Ensure: func(context.Context) error { ensures++; return nil }, Client: &http.Client{Transport: actionReadinessTransport(func(r *http.Request) (*http.Response, error) {
 		if ensures != 1 {
@@ -333,7 +334,7 @@ func TestAdmittedResourcesReadWaitsForWakingManager(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	got, err := client.Resources(context.Background())
+	got, err := client.ConfigureResources(context.Background(), ResourceAllocation{VCPUs: 2, MemoryMiB: 3486, DiskGiB: 8})
 	if err != nil || ensures != 1 || probes != 3 || reads != 1 || got.Current.VCPUs != 2 {
 		t.Fatalf("got=%+v err=%v ensures=%d probes=%d reads=%d", got, err, ensures, probes, reads)
 	}
