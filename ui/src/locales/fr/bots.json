@@ -77,6 +77,14 @@
     "source": {
       "link": "Depuis une conversation",
       "gone": "Conversation d’origine indisponible"
+    },
+    "disclosure": {
+      "label": "Diffusion",
+      "public": "Public",
+      "negotiable": "Conclusion seule",
+      "private": "Privé",
+      "change": "Changer la diffusion",
+      "error": "Impossible de changer la diffusion"
     }
   },
   "apiError": {

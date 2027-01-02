@@ -16,7 +16,8 @@ import { useDebugMode } from "./debugMode";
 import { memoryDisplay } from "./displayMetadata";
 import { ApiError } from "./api";
 import { contentEditPatch } from "./contentEditPatch";
-import type { ContentPatch, Memory, MemoryInput } from "./types";
+import type { Memory, MemoryDisclosure, MemoryInput, MemoryPatch } from "./types";
+import { Select } from "./Select";
 import { useTranslation } from "./i18n";
 import "./memory-metadata.css";
 
@@ -32,7 +33,7 @@ export function MemoryPanel({ memories, scope = "bot", onDirty, onSource, onClos
   onClose?: () => void;
   onOpenAll?: () => void;
   onCreate: (input: MemoryInput) => Promise<void>;
-  onUpdate: (id: string, input: ContentPatch) => Promise<void>;
+  onUpdate: (id: string, input: MemoryPatch) => Promise<void>;
   onDelete: (id: string) => Promise<void>;
 }) {
   const inSettings = !onClose;
@@ -104,7 +105,7 @@ export function MemoryPanel({ memories, scope = "bot", onDirty, onSource, onClos
         {error && <Banner tone="error">{error}</Banner>}
         <div className="card-actions"><Button type="submit" variant="primary" size="sm" disabled={!edit.content.trim() || busy}>{t("memory.save")}</Button><Button variant="ghost" size="sm" disabled={busy} onClick={() => { setEditing(null); setError(""); }}>{t("memory.cancel")}</Button></div>
       </form> : <>
-        <div className="memory-card-head"><strong className="memory-title">{display.title}</strong>{memory.scope === "shared" && <Tag>{t("memory.scope.shared")}</Tag>}</div><p className="memory-description">{display.description}</p>
+        <div className="memory-card-head"><strong className="memory-title">{display.title}</strong>{memory.scope === "shared" && <Tag>{t("memory.scope.shared")}</Tag>}<Tag>{t(`memory.disclosure.${memory.disclosure === "public" || memory.disclosure === "negotiable" ? memory.disclosure : "private"}`)}</Tag></div><p className="memory-description">{display.description}</p>
         <Disclosure title={t("memory.view_full")}><div className="memory-details">
           <p>{memory.content}</p>
           {memory.source_message_id && onSource && <Button variant="link" size="sm" onClick={() => onSource(memory.source_message_id!)}>{t("memory.source.link")}</Button>}
@@ -115,6 +116,7 @@ export function MemoryPanel({ memories, scope = "bot", onDirty, onSource, onClos
           {inSettings && <span className="bs-memory-meta">{t("memory.revision", { revision: memory.revision })} · {formatRelativeTime(memory.updated_at)}</span>}
           {debug && !inSettings && <Tag>{t("memory.revision", { revision: memory.revision })}</Tag>}
           <span>
+            <Select size="sm" aria-label={t("memory.disclosure.change")} value={memory.disclosure === "public" || memory.disclosure === "negotiable" ? memory.disclosure : "private"} disabled={busy || !!editing} onValueChange={value => { const tier = value as MemoryDisclosure; if (tier !== (memory.disclosure ?? "private")) void save(() => onUpdate(memory.id, { disclosure: tier }), () => {}); }} options={(["public", "negotiable", "private"] as MemoryDisclosure[]).map(tier => ({ value: tier, label: t(`memory.disclosure.${tier}`) }))} />
             <Button variant="ghost" size="sm" disabled={busy || !!editing} onClick={() => beginEdit(memory)}>{t("memory.edit_action")}</Button>
             <ConfirmAction label={t("memory.delete")} question={t("memory.delete_question")} disabled={busy} onConfirm={() => save(() => onDelete(memory.id), () => {
               setHistory(items => { const next = { ...items }; delete next[memory.id]; return next; });

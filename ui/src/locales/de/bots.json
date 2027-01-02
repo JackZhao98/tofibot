@@ -76,6 +76,14 @@
     "source": {
       "link": "Aus einer Unterhaltung",
       "gone": "Ursprüngliche Unterhaltung nicht mehr verfügbar"
+    },
+    "disclosure": {
+      "label": "Weitergabe",
+      "public": "Öffentlich",
+      "negotiable": "Nur Fazit",
+      "private": "Privat",
+      "change": "Weitergabe ändern",
+      "error": "Weitergabe konnte nicht geändert werden"
     }
   },
   "apiError": {
