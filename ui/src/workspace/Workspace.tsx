@@ -1209,7 +1209,12 @@ export function Workspace() {
     // The Settings shell answers with preventDefault (it asks about unsaved edits first); the frame shown while its code loads has no listener, so that one closes here.
     if (window.dispatchEvent(new Event("tofi-settings-close", { cancelable: true }))) closeCoverPanel();
   } });
-  const computerStateLabel = !computerOn ? t("header.computer_off") : activeDesktopOwner ? t("header.computer_driving", { name: botById.get(activeDesktopOwner.bot_id)?.name ?? "Bot" }) : t("header.computer_on");
+  // One four-tier vocabulary everywhere: running / sleeping (hibernated,
+  // logins kept) / stopped (cold start) / starting.
+  const computerTier = computerInfo?.state === "ready" || (!computerInfo && desktopReady) ? "running"
+    : computerInfo?.state === "hibernated" || computerInfo?.state === "hibernating" ? "sleeping"
+    : computerInfo?.state === "starting" || computerInfo?.state === "resuming" ? "starting" : "stopped";
+  const computerStateLabel = computerTier === "running" && activeDesktopOwner ? t("header.computer_driving", { name: botById.get(activeDesktopOwner.bot_id)?.name ?? "Bot" }) : t(`header.computer_${computerTier}`);
   const sortedConversations = useMemo(() => [...pinnedOf(conversations), ...listOrder(conversations)], [conversations]);
   const filteredConversations = sortedConversations.filter((conversation) => !conversation.archived);
   const visibleSidebarConversations = filteredConversations.filter((conversation) => !conversation.archived);

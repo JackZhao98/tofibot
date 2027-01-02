@@ -85,15 +85,15 @@
     "power_hint": "Masquer",
     "power": {
       "label": "Alimentation de l'ordinateur du Bot",
-      "off_hint": "Éteindre",
-      "on_hint": "Allumer",
+      "off_hint": "Veille",
+      "on_hint": "Réveiller",
       "held": "En cours d’utilisation",
       "busy": "Un Bot l’utilise",
       "not_ready": "L'ordinateur peut être éteint une fois démarré.",
       "failed": "Impossible d'éteindre l'ordinateur. Réessayez.",
-      "turn_on": "Allumer",
-      "turning_off": "Extinction…",
-      "turning_on": "Démarrage…"
+      "turn_on": "Réveiller",
+      "turning_off": "Mise en veille…",
+      "turning_on": "Réveil…"
     },
     "control": {
       "release": "Rendre le contrôle",
@@ -128,8 +128,8 @@
       "resuming_phase": "Réveil · {{phase}}",
       "waking_computer": "Réveil de l’ordinateur Bot…",
       "starting_desktop": "Démarrage du bureau…",
-      "off": "Éteint",
-      "hibernating": "Extinction…",
+      "off": "En veille",
+      "hibernating": "Mise en veille…",
       "no_desktop": "Le Bot travaille dans le navigateur, sans bureau",
       "retry": "Réessayer"
     },

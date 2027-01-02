@@ -84,15 +84,15 @@
     "power_hint": "Ausblenden",
     "power": {
       "label": "Stromschalter des Bot-Computers",
-      "off_hint": "Ausschalten",
-      "on_hint": "Einschalten",
+      "off_hint": "Ruhezustand",
+      "on_hint": "Aufwecken",
       "held": "In Benutzung",
       "busy": "Ein Bot nutzt ihn",
       "not_ready": "Der Computer lässt sich ausschalten, sobald er gestartet ist.",
       "failed": "Der Computer ließ sich nicht ausschalten. Bitte erneut versuchen.",
-      "turn_on": "Einschalten",
-      "turning_off": "Wird ausgeschaltet…",
-      "turning_on": "Wird eingeschaltet…"
+      "turn_on": "Aufwecken",
+      "turning_off": "Geht in Ruhezustand…",
+      "turning_on": "Wacht auf…"
     },
     "control": {
       "release": "Steuerung zurückgeben",
@@ -127,8 +127,8 @@
       "resuming_phase": "Wird geweckt · {{phase}}",
       "waking_computer": "Bot-Computer wird geweckt …",
       "starting_desktop": "Desktop wird gestartet …",
-      "off": "Aus",
-      "hibernating": "Wird ausgeschaltet…",
+      "off": "Ruhezustand",
+      "hibernating": "Geht in Ruhezustand…",
       "no_desktop": "Der Bot arbeitet im Browser, ohne Desktop",
       "retry": "Erneut versuchen"
     },

@@ -84,15 +84,15 @@
     "power_hint": "Hide",
     "power": {
       "label": "Bot computer power",
-      "off_hint": "Turn off",
-      "on_hint": "Turn on",
+      "off_hint": "Sleep",
+      "on_hint": "Wake",
       "held": "In use",
       "busy": "A Bot is using it",
       "not_ready": "The computer can be turned off once it has started.",
       "failed": "Could not turn the computer off. Try again.",
-      "turn_on": "Turn on",
-      "turning_off": "Turning off…",
-      "turning_on": "Turning on…"
+      "turn_on": "Wake",
+      "turning_off": "Going to sleep…",
+      "turning_on": "Waking…"
     },
     "control": {
       "release": "Hand back control",
@@ -127,8 +127,8 @@
       "resuming_phase": "Waking · {{phase}}",
       "waking_computer": "Waking the Bot computer…",
       "starting_desktop": "Starting the desktop…",
-      "off": "Off",
-      "hibernating": "Turning off…",
+      "off": "Sleeping",
+      "hibernating": "Going to sleep…",
       "no_desktop": "The Bot is working in the browser without a desktop",
       "retry": "Retry"
     },

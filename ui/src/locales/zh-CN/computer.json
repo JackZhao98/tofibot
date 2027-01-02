@@ -83,15 +83,15 @@
     "power_hint": "收起",
     "power": {
       "label": "Bot 电脑电源",
-      "off_hint": "关机",
-      "on_hint": "开机",
+      "off_hint": "休眠",
+      "on_hint": "唤醒",
       "held": "使用中",
       "busy": "Bot 正在使用",
       "not_ready": "电脑启动完成后才能关机。",
       "failed": "关机没成功，请再试一次。",
-      "turn_on": "开机",
-      "turning_off": "正在关机…",
-      "turning_on": "正在开机…"
+      "turn_on": "唤醒",
+      "turning_off": "正在休眠…",
+      "turning_on": "正在唤醒…"
     },
     "control": {
       "release": "交还控制",
@@ -126,8 +126,8 @@
       "resuming_phase": "正在唤醒 · {{phase}}",
       "waking_computer": "正在唤醒 Bot 电脑…",
       "starting_desktop": "正在启动桌面…",
-      "off": "已关机",
-      "hibernating": "正在关机…",
+      "off": "休眠中",
+      "hibernating": "正在休眠…",
       "no_desktop": "Bot 正在用浏览器工作，没有使用桌面",
       "retry": "重试"
     },
