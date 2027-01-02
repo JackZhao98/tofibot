@@ -1,4 +1,6 @@
 {
+  "stop_task": "Stop task",
+  "stop_task_named": "Stop {{name}}'s task",
   "assistant": {
     "pair": "Pair a local CLI assistant",
     "run": "Run this command from the TOFI repository in a macOS or Linux terminal.",

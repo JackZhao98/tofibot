@@ -180,6 +180,10 @@ export async function browserStaticChecks() {
     const s=source();
     assert.equal(model.isBrowserSource(s),true);
     assert.equal(model.isBrowserSource({...s,url:'https://synthetic.test/'}),false,'source metadata cannot carry page content');
+    assert.equal(model.isBrowserSource({...s,host:'synthetic.test'}),true,'hostname only may ride along');
+    assert.equal(model.isBrowserSource({...s,host:null}),true);
+    assert.equal(model.isBrowserSource({...s,host:'https://synthetic.test/page'}),false,'host is never a URL');
+    assert.equal(model.isBrowserSource({...s,host:'user@synthetic.test'}),false);
     assert.equal(model.isBrowserSource({...s,connection_epoch:'invalid'}),false);
     assert.equal(model.validSourceKey('mac:https://synthetic.test'),false);
     assert.equal(model.validSourceKey('mac:'+ 'x'.repeat(160)),false);

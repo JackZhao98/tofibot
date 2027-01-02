@@ -1,0 +1,17 @@
+@layer legacy {
+  /* The stop entry inside a computer surface: quiet until hovered, in the
+     chin's own colour there and the muted ink in the inline session line. */
+  .stop-task {
+    display: inline-flex; align-items: center; gap: 5px; flex: none;
+    min-height: 28px; padding: 3px 9px; border: 1px solid currentColor;
+    border-radius: 999px; background: transparent; color: inherit;
+    font: 600 12px/1.2 var(--font-body); cursor: pointer; white-space: nowrap;
+  }
+  .stop-task:hover:not(:disabled) { background: color-mix(in srgb, currentColor 14%, transparent); }
+  .stop-task:disabled { opacity: .45; cursor: default; }
+  .stop-task:focus-visible { outline: var(--focus-width, 2px) solid var(--focus); outline-offset: 2px; }
+  .stop-task-error { color: var(--danger-text); font-size: 12px; }
+  @media (pointer: coarse) {
+    .stop-task { min-height: 36px; }
+  }
+}

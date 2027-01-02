@@ -192,7 +192,7 @@ export function ChatPane({ sessions, computerAuto, phoneSheet, coverOpen, covere
     byTrigger.set(anchor, list);
   }
   const showSessions = (id: string) => byTrigger.get(id)?.map(session =>
-    <Suspense key={session.key} fallback={null}><SessionWindow session={session} auto={computerAuto} inlineDesktop={phoneSheet} blocked={blocked} name={active?.kind === "group" ? botById.get(session.run.bot_id)?.name : undefined} /></Suspense>);
+    <Suspense key={session.key} fallback={null}><SessionWindow session={session} auto={computerAuto} inlineDesktop={phoneSheet} blocked={blocked} name={active?.kind === "group" ? botById.get(session.run.bot_id)?.name : undefined} onStopped={stopped => setRuns(current => mergeRunUpdates(current, [stopped]))} onStopError={setError} /></Suspense>);
   const hasMark = conversationItems.length > 0;
   // The memory marker of a run draws once, under the run's last reply.
   const lastReplyOfRun = new Map<string, string>();

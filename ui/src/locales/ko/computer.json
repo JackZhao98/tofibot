@@ -1,4 +1,6 @@
 {
+  "stop_task": "작업 중지",
+  "stop_task_named": "{{name}}의 작업 중지",
   "assistant": {
     "pair": "로컬 CLI 도우미 페어링",
     "run": "macOS 또는 Linux 터미널에서 TOFI 저장소의 루트로 이동한 후 이 명령을 실행하세요.",

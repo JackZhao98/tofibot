@@ -10,6 +10,7 @@ import (
 	"fmt"
 	"image/jpeg"
 	"net/http"
+	"net/url"
 	"strings"
 	"sync"
 	"time"
@@ -58,19 +59,23 @@ type browserActivity struct {
 	Conversation string `json:"conversation_id"`
 }
 type browserSource struct {
-	Computer   string           `json:"computer_id"`
-	Kind       string           `json:"kind"`
-	Label      string           `json:"label_key"`
-	Supported  bool             `json:"supported"`
-	Enabled    bool             `json:"enabled"`
-	Share      bool             `json:"share_frames"`
-	State      string           `json:"state"`
-	Code       *string          `json:"code"`
-	Connection *string          `json:"connection_epoch"`
-	Session    *string          `json:"session_epoch"`
-	Target     *string          `json:"target_id"`
-	Viewport   int64            `json:"viewport_epoch"`
-	Activity   *browserActivity `json:"activity"`
+	Computer   string  `json:"computer_id"`
+	Kind       string  `json:"kind"`
+	Label      string  `json:"label_key"`
+	Supported  bool    `json:"supported"`
+	Enabled    bool    `json:"enabled"`
+	Share      bool    `json:"share_frames"`
+	State      string  `json:"state"`
+	Code       *string `json:"code"`
+	Connection *string `json:"connection_epoch"`
+	Session    *string `json:"session_epoch"`
+	Target     *string `json:"target_id"`
+	Viewport   int64   `json:"viewport_epoch"`
+	// Hostname of the current page only, never the URL. Set only while the
+	// Bot holds the browser (working/idle): a person's own browsing during
+	// takeover is not reported.
+	Host     *string          `json:"host"`
+	Activity *browserActivity `json:"activity"`
 }
 type browserTarget struct {
 	Target string `json:"target_id"`
@@ -265,6 +270,15 @@ func (s *Server) source(id string) browserSource {
 	if h.activity != nil {
 		a := *h.activity
 		out.Activity = &a
+	}
+	if (out.State == "working" || out.State == "idle") && out.Enabled && h.state != nil && h.state.Target != nil {
+		if target, ok := h.targets[*h.state.Target]; ok {
+			if u, e := url.Parse(target.URL); e == nil && (u.Scheme == "http" || u.Scheme == "https") {
+				if host := u.Hostname(); host != "" && len(host) <= 253 {
+					out.Host = &host
+				}
+			}
+		}
 	}
 	if code != "" {
 		out.Code = &code

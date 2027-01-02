@@ -87,11 +87,25 @@ func TestPersonalBrowserSourcesAreMetadataOnly(t *testing.T) {
 		t.Fatalf("sources %d %s", w.Code, w.Body.String())
 	}
 	body := w.Body.String()
-	for _, secret := range []string{"Synthetic", "synthetic.invalid", m.token, "jpeg", "title", "url"} {
+	// The current page's hostname is the one site fact the panel shows; the
+	// URL, its path and the title stay out.
+	for _, secret := range []string{"Synthetic", "https://", "/page", m.token, "jpeg", "title", "url"} {
 		if strings.Contains(body, secret) {
 			t.Fatalf("source leaked %s", secret)
 		}
 	}
+	if source := s.source(m.id); source.Host == nil || *source.Host != "synthetic.invalid" {
+		t.Fatalf("idle source host %+v", source.Host)
+	}
+	h.mu.Lock()
+	h.state.Phase = "human"
+	h.mu.Unlock()
+	if source := s.source(m.id); source.Host != nil {
+		t.Fatalf("takeover browsing host reported %s", *source.Host)
+	}
+	h.mu.Lock()
+	h.state.Phase = "idle"
+	h.mu.Unlock()
 	h.mu.Lock()
 	h.state = nil
 	h.mu.Unlock()

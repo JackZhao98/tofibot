@@ -1,4 +1,6 @@
 {
+  "stop_task": "タスクを停止",
+  "stop_task_named": "{{name}} のタスクを停止",
   "assistant": {
     "pair": "ローカル CLI アシスタントをペアリング",
     "run": "macOS または Linux のターミナルで TOFI リポジトリのルートに移動し、次のコマンドを実行します。",

@@ -6,6 +6,8 @@ import { Button } from "../ds/Button/Button";
 import { useTranslation } from "../i18n";
 import { TofiIcon } from "../icons";
 import { formatRunDuration } from "./RunActivity";
+import { StopTaskButton } from "../StopTaskButton";
+import type { Run } from "../types";
 import type { ComputerSession as Session } from "./computerSessions";
 import "./computer-session.css";
 
@@ -60,7 +62,7 @@ function PreviewFrame({ runId, mode, large, onHost }: { runId: string; mode: Ses
   </div>;
 }
 
-export default function ComputerSession({ session, auto, blocked, inlineDesktop, name }: { session: Session; auto: boolean; inlineDesktop: boolean; blocked: boolean; name?: string }) {
+export default function ComputerSession({ session, auto, blocked, inlineDesktop, name, onStopped, onStopError }: { session: Session; auto: boolean; inlineDesktop: boolean; blocked: boolean; name?: string; onStopped?: (run: Run) => void; onStopError?: (message: string) => void }) {
   const { t } = useTranslation("computer");
   const look = useContext(ComputerLookContext);
   const { mode, run, elapsed, running, end, live } = session;
@@ -90,6 +92,7 @@ export default function ComputerSession({ session, auto, blocked, inlineDesktop,
           ? <IconButton size="sm" icon="chevron-down" aria-expanded label={t("session.fold")} onClick={() => setManual(false)} />
           : <Button size="sm" variant="ghost" aria-expanded={false} onClick={() => setManual(true)}>{t("session.show")}</Button>)}
         {!inline && look && <Button size="sm" variant="ghost" onClick={() => look.open({ kind: "bot_computer", bot_id: run.bot_id })}>{t("desktop.look")}</Button>}
+        <StopTaskButton runId={run.id} name={name} onStopped={onStopped} onError={onStopError} />
       </div>}
     </div>
     {expanded && <PreviewFrame runId={run.id} mode={mode} large={large} onHost={setHost} />}
