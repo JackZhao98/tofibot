@@ -167,7 +167,7 @@ func New(cfg Config) (*Provider, error) {
 		cfg.GuestPort = 8331
 	}
 	if cfg.IdleTimeout <= 0 {
-		cfg.IdleTimeout = 15 * time.Minute
+		cfg.IdleTimeout = computer.E2BIdleTimeout
 	}
 	if cfg.HTTP == nil {
 		cfg.HTTP = defaultHTTP()
@@ -338,10 +338,10 @@ func (p *Provider) idleTimeout() time.Duration {
 // SetIdleTimeout changes how long the sandbox may sit idle before E2B pauses it
 // (the person's "turn off when idle" setting). A running sandbox gets the new
 // timeout now; a paused or new one gets it when it resumes or is created.
-// d <= 0 restores the 15 minute default.
+// d <= 0 restores the default (computer.E2BIdleTimeout).
 func (p *Provider) SetIdleTimeout(ctx context.Context, d time.Duration) error {
 	if d <= 0 {
-		d = 15 * time.Minute
+		d = computer.E2BIdleTimeout
 	}
 	p.ensureMu.Lock()
 	defer p.ensureMu.Unlock()

@@ -83,15 +83,15 @@
     "power_hint": "隠す",
     "power": {
       "label": "Bot コンピューターの電源",
-      "off_hint": "電源オフ",
-      "on_hint": "オンにする",
+      "off_hint": "スリープ",
+      "on_hint": "起こす",
       "held": "使用中",
       "busy": "Bot が使用中",
       "not_ready": "起動が終わってからオフにできます。",
       "failed": "オフにできませんでした。もう一度お試しください。",
-      "turn_on": "オンにする",
-      "turning_off": "オフにしています…",
-      "turning_on": "起動しています…"
+      "turn_on": "起こす",
+      "turning_off": "スリープ中…",
+      "turning_on": "起こしています…"
     },
     "control": {
       "release": "操作を返す",
@@ -126,8 +126,8 @@
       "resuming_phase": "復帰中 · {{phase}}",
       "waking_computer": "Bot コンピューターを起動しています…",
       "starting_desktop": "デスクトップを起動しています…",
-      "off": "電源オフ",
-      "hibernating": "オフにしています…",
+      "off": "スリープ中",
+      "hibernating": "スリープ中…",
       "no_desktop": "Bot はデスクトップを使わず、ブラウザで作業しています",
       "retry": "再試行"
     },
