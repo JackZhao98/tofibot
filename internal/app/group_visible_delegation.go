@@ -135,6 +135,18 @@ func (s *Store) addGroupDelegations(conv, sender string, targets []string, paren
 	}
 	runs := make([]Run, 0, len(infos))
 	for _, tg := range infos {
+		// Message bus: a member already working in this conversation takes
+		// the message as pinned inbox input to its running turn, the same
+		// ingress a person message uses, instead of a parallel run.
+		if steerRun, serr := steerTargetTx(tx, conv, tg.id); serr != nil {
+			return Message{}, nil, serr
+		} else if steerRun != "" && steerRun != parent {
+			if _, serr = addBotSteerRowTx(tx, conv, tg.id, steerRun, m, brief); serr != nil {
+				return Message{}, nil, serr
+			}
+			runs = append(runs, Run{ID: steerRun, ConversationID: conv, BotID: tg.id, Status: "running", ParentRunID: parent, Model: tg.model, Kind: runKindGroupTask, OriginConversationID: origin.String, TriggerMessageID: m.ID, CreatedAt: t, UpdatedAt: t})
+			continue
+		}
 		var queueSeq int64
 		if err = tx.QueryRow(`SELECT COALESCE(MAX(queue_seq),0)+1 FROM runs WHERE conversation_id=?`, conv).Scan(&queueSeq); err != nil {
 			return Message{}, nil, err
