@@ -46,7 +46,6 @@ import { lazy } from "react";
 import { Notice } from "../ds/Notice/Notice";
 import { Button } from "../ds/Button/Button";
 import { Divider } from "../ds/Divider/Divider";
-import { Ground } from "../ds/Ground/Ground";
 import { ProgressiveBlur } from "../ds/ProgressiveBlur/ProgressiveBlur";
 import { JumpButton } from "../ds/JumpButton/JumpButton";
 import { dateTimeFormat } from "../timezone";
@@ -212,7 +211,7 @@ export function ChatPane({ sessions, computerAuto, phoneSheet, coverOpen, covere
   return (
     <main className={`chat-pane ${!mobileList ? "mobile-chat" : ""}`} inert={modalPanelOpen || desktopExpanded || coveredByPage || undefined}>
           {!active ? routeUnavailable ? <div className="conversation-empty" role="alert"><EmptyCat look={CATS.nori} pose="curious" size={72} name="route-unavailable" /><h2>{t("route.unavailable_title")}</h2><p>{t("route.unavailable_body")}</p><Button onClick={() => setMobileList(true)}>{t("route.back_to_list")}</Button></div> : onboardingState === "sheet" ? null : <Suspense fallback={null}><FirstRunHero onCreate={() => void createNewBot()} busy={newBotBusy} error={newBotError} /></Suspense> : <>
-            <Ground />
+            {/* Chat ground is plain (P0-3 de-layer): the dot grid survives only in the empty state. */}
             <ProgressiveBlur edge="top" above height={active.kind === "dm" ? "calc(max(8px, env(safe-area-inset-top)) + 30px)" : "calc(var(--chat-header-height, 64px) + 30px)"} />
             {header(atTop)}
             {takeover && <Suspense fallback={null}><TakeoverSlot key={takeover.question_id} item={takeover} prompt={ready && computerAuto && questions.arrival === takeover.question_id && !chatHidden} scrollRef={viewport.scrollRef} botName={id => botById.get(id)?.name ?? "Bot"} onChanged={questions.refresh} /></Suspense>}
