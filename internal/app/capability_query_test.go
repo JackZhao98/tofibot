@@ -16,7 +16,7 @@ func TestCapabilityQueryFindsScheduleTools(t *testing.T) {
 	b, _ := s.store.CreateBot("A", "", "m")
 	c, _ := s.store.GetConversation(b.DMConversationID)
 	run := Run{ID: "r", ConversationID: c.ID, BotID: b.ID, Status: "running"}
-	tools := deferOnDemandTools(append(s.tools(c, run), s.sayTool(c, run)))
+	tools := deferOnDemandTools(append(s.tools(c, run), s.messageTool(c, run)))
 	out, err := capabilityTool(tools).Execute(context.Background(), []byte(`{"query":"schedule list cancel pause automation"}`))
 	if err != nil {
 		t.Fatal(err)

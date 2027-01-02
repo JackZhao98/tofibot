@@ -152,9 +152,9 @@ func (cfg *AgentConfig) progressReminder() string {
 	return progressReportReminder(cfg.MaxToolCallsBetweenReports)
 }
 
-// sayAnswerText returns the text of a response whose only call is
+// messageAnswerText returns the text of a response whose only call is
 // send_message(purpose=answer), or "".
-func sayAnswerText(calls []provider.ToolCall) string {
+func messageAnswerText(calls []provider.ToolCall) string {
 	if len(calls) != 1 || !isSendMessageTool(calls[0].Name) {
 		return ""
 	}
@@ -329,7 +329,7 @@ type AgentConfig struct {
 	// error aborts the run before the next tool dispatches or model call.
 	OnCheckpoint        func(kind string, c *Continuation) error
 	ResolveToolIdentity func(name, arguments string) tooloutcome.Identity
-	// StructuredOutput switches the run to the say protocol: plain assistant
+	// StructuredOutput switches the run to the Message protocol: plain assistant
 	// text is private, so it no longer satisfies the progress cadence, and the
 	// send_message tool does. OnToolCallDelta receives every streamed tool-call fragment
 	// (id and name on a call's first fragment, then argument text) so a caller
@@ -998,7 +998,7 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				if content := strings.TrimSpace(stripThinkTags(msg.Content)); content != "" {
 					cfg.OnAssistantTurn(assistantTurnIndex, content)
 					if !cfg.StructuredOutput {
-						// Only a say call is a visible update under the say protocol.
+						// Only a say call is a visible update under the Message protocol.
 						toolCallsSinceReport = 0
 						reportRequired = false
 					}
@@ -1847,10 +1847,10 @@ func RunAgentLoop(cfg AgentConfig, ctx *models.ExecutionContext) (returned *Agen
 				// Force termination to honor the cap.
 				ctx.Log("[Agent] Model ignored wrap-up directive — forcing termination")
 				finalContent := stripThinkTags(resp.Content)
-				budgetUnanswered = !(finalContent == "" && cfg.StructuredOutput && sayAnswerText(resp.ToolCalls) != "")
+				budgetUnanswered = !(finalContent == "" && cfg.StructuredOutput && messageAnswerText(resp.ToolCalls) != "")
 				if finalContent == "" && cfg.StructuredOutput {
 					// The wrap-up was answered with the send_message tool: its text is the answer.
-					finalContent = sayAnswerText(resp.ToolCalls)
+					finalContent = messageAnswerText(resp.ToolCalls)
 				}
 				if finalContent == "" {
 					finalContent = fmt.Sprintf("[Run stopped — %s. Partial results only; no final answer produced.]", reason)

@@ -11,7 +11,7 @@ import (
 func TestPendingAnswerIsAcceptedWhileTheRunHoldsAnOpenWait(t *testing.T) {
 	args := `{"purpose":"answer","outcome":"pending","text":"I will look again when the timer ends."}`
 	s, c, r, _ := outcomeFixture(t, "")
-	if code := outcomeErrCode(sayOutcome(s, c, r, "w0", args)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "w0", args)); code != "answer_pending_work" {
 		t.Fatalf("without a wait: %q", code)
 	}
 	s, c, r, _ = outcomeFixture(t, "")
@@ -19,7 +19,7 @@ func TestPendingAnswerIsAcceptedWhileTheRunHoldsAnOpenWait(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	if err := sayOutcome(s, c, r, "w1", args); err != nil {
+	if err := messageOutcome(s, c, r, "w1", args); err != nil {
 		t.Fatalf("with an open wait: %v", err)
 	}
 	// A wait that ended does not count.
@@ -28,7 +28,7 @@ func TestPendingAnswerIsAcceptedWhileTheRunHoldsAnOpenWait(t *testing.T) {
 	if _, err := s.store.cancelWait(r.BotID, w.ID); err != nil {
 		t.Fatal(err)
 	}
-	if code := outcomeErrCode(sayOutcome(s, c, r, "w2", args)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "w2", args)); code != "answer_pending_work" {
 		t.Fatalf("after the wait ended: %q", code)
 	}
 	// A delegation holds the wait for its result, so "delegated" with no wake is honest too.
@@ -38,7 +38,7 @@ func TestPendingAnswerIsAcceptedWhileTheRunHoldsAnOpenWait(t *testing.T) {
 		t.Fatal(err)
 	}
 	delegated := `{"purpose":"answer","outcome":"delegated","text":"The check is with my colleague."}`
-	if err := sayOutcome(s, c, r, "w3", delegated); err != nil {
+	if err := messageOutcome(s, c, r, "w3", delegated); err != nil {
 		t.Fatalf("delegated: %v", err)
 	}
 }
@@ -46,7 +46,7 @@ func TestPendingAnswerIsAcceptedWhileTheRunHoldsAnOpenWait(t *testing.T) {
 // An answer that says "done" while checklist items are open goes back once, and
 // the send-back is the same one the pending check uses.
 func TestChecklistReconciliationSendsBackOnceSharedWithPending(t *testing.T) {
-	setup := func(t *testing.T) (*Server, Conversation, Run, *sayRunState, string) {
+	setup := func(t *testing.T) (*Server, Conversation, Run, *messageRunState, string) {
 		s, c, r, st := outcomeFixture(t, "")
 		giver, _ := s.store.CreateBot("giver", "", "m")
 		id := newID()
@@ -64,16 +64,16 @@ func TestChecklistReconciliationSendsBackOnceSharedWithPending(t *testing.T) {
 	done := `{"purpose":"answer","outcome":"done","text":"Everything is reviewed."}`
 
 	s, c, r, st, id := setup(t)
-	if code := outcomeErrCode(sayOutcome(s, c, r, "c1", done)); code != "answer_checklist_open" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "c1", done)); code != "answer_checklist_open" {
 		t.Fatalf("first done answer: %q", code)
 	}
-	if _, ok := s.store.sayAnswer(r.ID); ok {
+	if _, ok := s.store.messageAnswer(r.ID); ok {
 		t.Fatal("a refused answer was recorded")
 	}
 	if !st.pendingCheck.Load() {
 		t.Fatal("the send-back did not use the run's one slot")
 	}
-	if err := sayOutcome(s, c, r, "c2", done); err != nil {
+	if err := messageOutcome(s, c, r, "c2", done); err != nil {
 		t.Fatalf("the same answer sent again must pass: %v", err)
 	}
 
@@ -85,26 +85,26 @@ func TestChecklistReconciliationSendsBackOnceSharedWithPending(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if err := sayOutcome(s, c, r, "c3", done); err != nil {
+	if err := messageOutcome(s, c, r, "c3", done); err != nil {
 		t.Fatalf("items closed: %v", err)
 	}
 
 	// One slot per run: a pending send-back first leaves none for the checklist.
 	s, c, r, _, _ = setup(t)
-	if code := outcomeErrCode(sayOutcome(s, c, r, "c4", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "c4", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_pending_work" {
 		t.Fatalf("pending: %q", code)
 	}
-	if err := sayOutcome(s, c, r, "c5", done); err != nil {
+	if err := messageOutcome(s, c, r, "c5", done); err != nil {
 		t.Fatalf("done after the slot was spent: %v", err)
 	}
 
 	// An answer submitted with task_id binds to that task and is checked against its list.
 	s, c, r, _, id = setup(t)
 	withTask := `{"purpose":"answer","outcome":"done","text":"Everything is reviewed.","task_id":"` + id + `"}`
-	if code := outcomeErrCode(sayOutcome(s, c, r, "c6", withTask)); code != "answer_checklist_open" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "c6", withTask)); code != "answer_checklist_open" {
 		t.Fatalf("task_id answer: %q", code)
 	}
-	if err := sayOutcome(s, c, r, "c7", withTask); err != nil {
+	if err := messageOutcome(s, c, r, "c7", withTask); err != nil {
 		t.Fatal(err)
 	}
 	var submit string
@@ -118,16 +118,16 @@ func TestChecklistReconciliationSendsBackOnceSharedWithPending(t *testing.T) {
 	if _, err := s.store.db.Exec(`UPDATE work_items SET bot_id=? WHERE id=?`, other.ID, id); err != nil {
 		t.Fatal(err)
 	}
-	if code := outcomeErrCode(sayOutcome(s, c, r, "c8", `{"purpose":"answer","outcome":"blocked","text":"x","task_id":"`+id+`"}`)); code != "task_not_held" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "c8", `{"purpose":"answer","outcome":"blocked","text":"x","task_id":"`+id+`"}`)); code != "task_not_held" {
 		t.Fatalf("foreign task: %q", code)
 	}
 	_ = strings.TrimSpace
 }
 
 // The say tool offers task_id only to a Bot that holds a task.
-func TestSayOffersTaskIDOnlyToABotThatHoldsATask(t *testing.T) {
+func TestMessageOffersTaskIDOnlyToABotThatHoldsATask(t *testing.T) {
 	s, c, r, _ := outcomeFixture(t, "")
-	tool := s.sayTool(c, r)
+	tool := s.messageTool(c, r)
 	if _, ok := tool.Parameters["properties"].(map[string]any)["task_id"]; ok {
 		t.Fatalf("a Bot with no task sees task_id")
 	}
@@ -137,7 +137,7 @@ func TestSayOffersTaskIDOnlyToABotThatHoldsATask(t *testing.T) {
 		id, c.ID, r.BotID, "task", "Review", "", "todo", nil, now(), now(), "", "bot", giver.ID, id); err != nil {
 		t.Fatal(err)
 	}
-	tool = s.sayTool(c, r)
+	tool = s.messageTool(c, r)
 	if _, ok := tool.Parameters["properties"].(map[string]any)["task_id"]; !ok || tool.Strict {
 		t.Fatal("a Bot that holds a task does not see task_id")
 	}

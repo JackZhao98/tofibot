@@ -114,7 +114,7 @@ func TestCoAddressedNoteMayCarryAWholeDraftButAPlainNoteStaysShort(t *testing.T)
 	if !strings.Contains(e.seen[f.meta.ID], strings.TrimSpace(long)) {
 		t.Fatal("a long note from a co-addressed member was refused")
 	}
-	if !strings.Contains(sayToolDescription, "never on a request for details it already assumed") {
+	if !strings.Contains(messageToolDescription, "never on a request for details it already assumed") {
 		t.Fatal("say description lost the end-on-the-result principle")
 	}
 }
@@ -223,7 +223,7 @@ func TestAssumptionPrincipleSitsAtEachPointOfDecision(t *testing.T) {
 		t.Fatal("ask_user_question missing")
 	}
 	for _, want := range []string{"defaults to state in a line", "an invitation to supply them is such a request"} {
-		if !strings.Contains(sayToolDescription, want) {
+		if !strings.Contains(messageToolDescription, want) {
 			t.Fatalf("say description lacks %q", want)
 		}
 	}
@@ -288,7 +288,7 @@ func TestRouteAndConfirmationPrinciplesArePresentAndExampleFree(t *testing.T) {
 	if !strings.Contains(toolEvidencePolicy, "the person did not ask for") {
 		t.Fatal("evidence policy still confirms actions the person asked for")
 	}
-	for name, text := range map[string]string{"taskCompletionGuidance": taskCompletionGuidance, "researchGuide": builtinSkillBody(t, "web-research"), "send_message": sayToolDescription, "evidence": toolEvidencePolicy} {
+	for name, text := range map[string]string{"taskCompletionGuidance": taskCompletionGuidance, "researchGuide": builtinSkillBody(t, "web-research"), "send_message": messageToolDescription, "evidence": toolEvidencePolicy} {
 		for _, bad := range []string{"e.g.", "for example", "such as", "Reuters", "401", "403", "\"", "「"} {
 			if name == "researchGuide" && (bad == "\"" || bad == "such as") {
 				continue // pre-existing wording outside this change
@@ -298,7 +298,7 @@ func TestRouteAndConfirmationPrinciplesArePresentAndExampleFree(t *testing.T) {
 			}
 		}
 	}
-	if !strings.Contains(sayToolDescription, "An instructed action needs no further confirmation; say that work is done only once it is done") {
+	if !strings.Contains(messageToolDescription, "An instructed action needs no further confirmation; say that work is done only once it is done") {
 		t.Fatal("say lacks the confirmation and announce-after-work principle")
 	}
 }

@@ -39,7 +39,7 @@ func (g *modeGrader) ChatStream(ctx context.Context, req *provider.ChatRequest, 
 func runQuietGrading(t *testing.T, quiet bool) (*Server, Run, *modeGrader, *fakeModel) {
 	t.Helper()
 	g := &modeGrader{}
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietSayCall("q1", "Both items show Currently Unavailable; checked two pages, no restock.", quiet)}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietMessageCall("q1", "Both items show Currently Unavailable; checked two pages, no restock.", quiet)}})
 	retainDeltaEvents(t)
 	f := newDedupeFixture(t, model.engine(t))
 	f.server.answerGraderProvider = g
@@ -55,7 +55,7 @@ func TestQuietRecordIsGradedAsAPrivateRecord(t *testing.T) {
 	if run.Status != "done" || modelCalls(model) != 1 {
 		t.Fatalf("run=%+v model=%d", run, modelCalls(model))
 	}
-	rec, ok := s.store.sayAnswer(run.ID)
+	rec, ok := s.store.messageAnswer(run.ID)
 	if !ok || !rec.Quiet {
 		t.Fatalf("record = %+v ok=%v", rec, ok)
 	}
@@ -78,7 +78,7 @@ func TestPostedReplyCarriesPostedModeToTheGrader(t *testing.T) {
 	}
 }
 
-func TestSayTextVisible(t *testing.T) {
+func TestMessageTextVisible(t *testing.T) {
 	for text, want := range map[string]bool{
 		"":                       false,
 		" \t\n":                  false,
@@ -91,15 +91,15 @@ func TestSayTextVisible(t *testing.T) {
 		"\u200b ok \x00":         true,
 		"好":                      true,
 	} {
-		if got := sayTextVisible(text); got != want {
-			t.Errorf("sayTextVisible(%q) = %v, want %v", text, got, want)
+		if got := messageTextVisible(text); got != want {
+			t.Errorf("messageTextVisible(%q) = %v, want %v", text, got, want)
 		}
 	}
 }
 
 // Empty and invisible text is refused for every purpose with the stable code,
 // as a validation outcome whose next action is repair.
-func TestSayRefusesInvisibleTextForAnswerMessageAndNote(t *testing.T) {
+func TestMessageRefusesInvisibleTextForAnswerMessageAndNote(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{Content: "plain"}, nil
 	}))
@@ -113,7 +113,7 @@ func TestSayRefusesInvisibleTextForAnswerMessageAndNote(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	live.structured = true
-	tool := s.sayTool(c, live)
+	tool := s.messageTool(c, live)
 	for _, purpose := range []string{"answer", "message", "note"} {
 		for _, text := range []string{"", "  \n\t", "\u200b", "\u200b\u200c\u200d\u2060\ufeff", "\x00", " \u200b\x00 "} {
 			args, _ := json.Marshal(map[string]string{"purpose": purpose, "outcome": "done", "text": text})
@@ -124,14 +124,14 @@ func TestSayRefusesInvisibleTextForAnswerMessageAndNote(t *testing.T) {
 			}
 		}
 	}
-	if _, recorded := s.store.sayAnswer(live.ID); recorded {
+	if _, recorded := s.store.messageAnswer(live.ID); recorded {
 		t.Fatal("an invisible answer was recorded")
 	}
 	// NUL is stripped from text that is otherwise visible.
 	if _, err := tool.Execute(runtime.WithToolCallID(context.Background(), "nul-1"), json.RawMessage(`{"purpose":"answer","outcome":"done","text":"hel\u0000lo"}`)); err != nil {
 		t.Fatal(err)
 	}
-	if rec, ok := s.store.sayAnswer(live.ID); !ok || rec.Text != "hello" {
+	if rec, ok := s.store.messageAnswer(live.ID); !ok || rec.Text != "hello" {
 		t.Fatalf("record = %+v ok=%v", rec, ok)
 	}
 }
@@ -142,16 +142,16 @@ func TestSayRefusesInvisibleTextForAnswerMessageAndNote(t *testing.T) {
 func TestInvisibleDraftAfterTheRoundCapIsRefusedAndTheRunFails(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap}}
 	model := newFakeModel(t,
-		fakeStep{calls: []fakeCall{quietSayCall("c1", "First draft that hands the work back.", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("c2", "\u200b", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("c3", "\u0000", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("c4", " ", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("c5", "\u200d", true)}})
+		fakeStep{calls: []fakeCall{quietMessageCall("c1", "First draft that hands the work back.", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("c2", "\u200b", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("c3", "\u0000", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("c4", " ", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("c5", "\u200d", true)}})
 	s, run := gateRunWith(t, model.engine(t), g, `{"answer_gate":1}`)
 	if g.calls.Load() != 1 {
 		t.Fatalf("graded %d times, want the single round", g.calls.Load())
 	}
-	if rec, ok := s.store.sayAnswer(run.ID); ok {
+	if rec, ok := s.store.messageAnswer(run.ID); ok {
 		t.Fatalf("a blank conclusion was recorded: %q", rec.Text)
 	}
 	if run.Status != "failed" || !strings.HasPrefix(run.Error, "say_text_empty:") {
@@ -167,9 +167,9 @@ func TestInvisibleDraftAfterTheRoundCapIsRefusedAndTheRunFails(t *testing.T) {
 func TestValidDraftAfterTheRoundCapStillShips(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap}}
 	model := newFakeModel(t,
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "First.")}},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c2", "\u200b")}},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c3", "Second, with content.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "First.")}},
+		fakeStep{calls: []fakeCall{messageAnswerCall("c2", "\u200b")}},
+		fakeStep{calls: []fakeCall{messageAnswerCall("c3", "Second, with content.")}})
 	s, run := gateRunWith(t, model.engine(t), g, `{"answer_gate":1}`)
 	if run.Status != "done" || g.calls.Load() != 1 {
 		t.Fatalf("run=%+v graded=%d", run, g.calls.Load())

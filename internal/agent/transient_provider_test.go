@@ -64,7 +64,7 @@ func TestWrapUpIgnoredIsStillExhausted(t *testing.T) {
 	}
 }
 
-func TestLongSayAnswerIsNotAbortedAndOverlongSayGetsShorterNote(t *testing.T) {
+func TestLongMessageAnswerIsNotAbortedAndOverlongMessageGetsShorterNote(t *testing.T) {
 	long := strings.Repeat("界", 20000)
 	args := `{"text":"` + long + `"}`
 	stream := func(ctx context.Context, _ *provider.ChatRequest, delta func(provider.StreamDelta)) (*provider.ChatResponse, error) {

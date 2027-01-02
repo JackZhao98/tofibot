@@ -8,7 +8,7 @@ import (
 
 // A continuation stored before the say tool was renamed send_message must
 // validate and resume under the new name.
-func TestStoredSayContinuationResumesAsSendMessage(t *testing.T) {
+func TestStoredMessageContinuationResumesAsSendMessage(t *testing.T) {
 	calls := []provider.ToolCall{
 		{ID: "a", Name: "say", Arguments: `{"purpose":"note","text":"working"}`},
 		{ID: "b", Name: "ask_user_question", Arguments: `{}`},

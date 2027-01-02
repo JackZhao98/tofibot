@@ -264,9 +264,9 @@ func mtimeNS(t *testing.T, p string) int64 {
 // 2026-11-16: two pictures named, seven delivered).
 func TestOutboxSendsOnlyTheNamedFilesWhenTheRunNamesSome(t *testing.T) {
 	s, root, conv, run := outboxFixture(t)
-	old := sayAttachmentRoot
-	sayAttachmentRoot = root
-	t.Cleanup(func() { sayAttachmentRoot = old })
+	old := messageAttachmentRoot
+	messageAttachmentRoot = root
+	t.Cleanup(func() { messageAttachmentRoot = old })
 	markComputerUse(t, s, conv, run)
 	dir := filepath.Join(guestOutboxDir, "candidates")
 	if err := os.MkdirAll(dir, 0o770); err != nil {
@@ -277,7 +277,7 @@ func TestOutboxSendsOnlyTheNamedFilesWhenTheRunNamesSome(t *testing.T) {
 			t.Fatal(err)
 		}
 	}
-	if _, err := sayCall(s, conv, run, "named-1", `{"purpose":"answer","outcome":"done","text":"One picture.","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "a.jpg"))+`}]}`); err != nil {
+	if _, err := messageCall(s, conv, run, "named-1", `{"purpose":"answer","outcome":"done","text":"One picture.","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "a.jpg"))+`}]}`); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.stageOutbox(context.Background(), run, conv); got.Staged != 0 {
@@ -307,9 +307,9 @@ func TestOutboxSendsOnlyTheNamedFilesWhenTheRunNamesSome(t *testing.T) {
 // names none.
 func TestOutboxBacklogWaitsForARunThatNamesNoFiles(t *testing.T) {
 	s, root, conv, run := outboxFixture(t)
-	old := sayAttachmentRoot
-	sayAttachmentRoot = root
-	t.Cleanup(func() { sayAttachmentRoot = old })
+	old := messageAttachmentRoot
+	messageAttachmentRoot = root
+	t.Cleanup(func() { messageAttachmentRoot = old })
 	markComputerUse(t, s, conv, run)
 	backlog := filepath.Join(guestOutboxDir, "report.pdf")
 	if err := os.WriteFile(backlog, []byte("synthetic report"), 0o660); err != nil {
@@ -323,7 +323,7 @@ func TestOutboxBacklogWaitsForARunThatNamesNoFiles(t *testing.T) {
 	if err := os.WriteFile(named, []byte("synthetic named"), 0o660); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sayCall(s, conv, run, "named-2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"path":`+jsonQuote(named)+`}]}`); err != nil {
+	if _, err := messageCall(s, conv, run, "named-2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"path":`+jsonQuote(named)+`}]}`); err != nil {
 		t.Fatal(err)
 	}
 	if got := s.stageOutbox(context.Background(), run, conv); got.Staged != 0 || got.Deferred != 1 || got.Handled != 0 {

@@ -455,7 +455,7 @@ func TestHiddenTaskBecomesVisibleOnEachSignOfALongTask(t *testing.T) {
 			if err != nil {
 				t.Fatal(err)
 			}
-			if err = taskFinishedOneTx(tx, run, task, Message{ID: "m-" + newID(), Content: "Working on it."}, sayOutcomePending); err != nil {
+			if err = taskFinishedOneTx(tx, run, task, Message{ID: "m-" + newID(), Content: "Working on it."}, messageOutcomePending); err != nil {
 				t.Fatal(err)
 			}
 			if err = tx.Commit(); err != nil {
@@ -495,7 +495,7 @@ func TestHiddenTaskBecomesVisibleOnEachSignOfALongTask(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if err = taskFinishedOneTx(tx, run, task, Message{ID: "m-" + newID(), Content: "It needs your sign-in first."}, sayOutcomeBlocked); err != nil {
+		if err = taskFinishedOneTx(tx, run, task, Message{ID: "m-" + newID(), Content: "It needs your sign-in first."}, messageOutcomeBlocked); err != nil {
 			t.Fatal(err)
 		}
 		if err = tx.Commit(); err != nil {

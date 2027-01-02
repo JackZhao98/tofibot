@@ -109,8 +109,8 @@ func TestWakeRequestIsAHandedOverLineNotChatText(t *testing.T) {
 	}
 }
 
-func TestSayDescriptionAndGroupGuidanceKeepRequestsInWake(t *testing.T) {
-	for _, text := range []string{sayToolDescription, groupDispositionGuidanceStructured} {
+func TestMessageDescriptionAndGroupGuidanceKeepRequestsInWake(t *testing.T) {
+	for _, text := range []string{messageToolDescription, groupDispositionGuidanceStructured} {
 		if !strings.Contains(text, "wake") || !strings.Contains(text, "person") {
 			t.Fatalf("missing the speak-to-the-person / wake principle: %q", text)
 		}

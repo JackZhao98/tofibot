@@ -468,8 +468,8 @@ func (s *Store) promoteCoAddressedFallback(r Run) {
 		if s.db.QueryRow(`SELECT final_origin FROM runs WHERE id=?`, roots[i].ID).Scan(&origin) != nil || origin != finalOriginNone {
 			continue
 		}
-		if beat, ok := s.lastSayBeat(roots[i].ID); ok {
-			if _, err := s.promoteSayBeat(beat); err == nil {
+		if beat, ok := s.lastMessageBeat(roots[i].ID); ok {
+			if _, err := s.promoteMessageBeat(beat); err == nil {
 				s.noteFinalOrigin(roots[i].ID, finalOriginPromoted)
 			}
 			return

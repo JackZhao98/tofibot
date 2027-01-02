@@ -119,7 +119,7 @@ func gateChatRun(t *testing.T, engine runtime.Engine, g *gradeProvider) (*Server
 	return s, waitRunTerminal(t, s, run.ID)
 }
 
-func sayAnswerCall(id, text string) fakeCall {
+func messageAnswerCall(id, text string) fakeCall {
 	args, _ := json.Marshal(map[string]string{"purpose": "answer", "outcome": "done", "text": text})
 	return fakeCall{id, "send_message", string(args)}
 }
@@ -137,8 +137,8 @@ func revisionRequests(m *fakeModel) int {
 func TestGapDraftIsReplacedAndNeverShown(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap, gradePass}}
 	model := newFakeModel(t,
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "First draft that hands the work back.")}},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c2", "Second draft that does the work.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "First draft that hands the work back.")}},
+		fakeStep{calls: []fakeCall{messageAnswerCall("c2", "Second draft that does the work.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 2 || modelCalls(model) != 2 || revisionRequests(model) != 1 {
 		t.Fatalf("run=%+v grader=%d model=%d revisions=%d", run, g.calls.Load(), modelCalls(model), revisionRequests(model))
@@ -154,7 +154,7 @@ func TestGapDraftIsReplacedAndNeverShown(t *testing.T) {
 
 func TestPassingDraftShipsAfterOneGrading(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradePass}}
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{sayAnswerCall("c1", "A fine answer.")}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{messageAnswerCall("c1", "A fine answer.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 1 || modelCalls(model) != 1 {
 		t.Fatalf("run=%+v grader=%d model=%d", run, g.calls.Load(), modelCalls(model))
@@ -172,9 +172,9 @@ func TestLatestDraftShipsAfterTheRoundCap(t *testing.T) {
 	}{{"", 2, "Third."}, {`{"answer_gate":1}`, 1, "Second."}} {
 		g := &gradeProvider{replies: []string{gradeGap}}
 		model := newFakeModel(t,
-			fakeStep{calls: []fakeCall{sayAnswerCall("c1", "First.")}},
-			fakeStep{calls: []fakeCall{sayAnswerCall("c2", "Second.")}},
-			fakeStep{calls: []fakeCall{sayAnswerCall("c3", "Third.")}})
+			fakeStep{calls: []fakeCall{messageAnswerCall("c1", "First.")}},
+			fakeStep{calls: []fakeCall{messageAnswerCall("c2", "Second.")}},
+			fakeStep{calls: []fakeCall{messageAnswerCall("c3", "Third.")}})
 		s, run := gateRunWith(t, model.engine(t), g, tc.setting)
 		if run.Status != "done" || g.calls.Load() != tc.graded {
 			t.Fatalf("%q: run=%+v graded=%d, want %d", tc.setting, run, g.calls.Load(), tc.graded)
@@ -193,7 +193,7 @@ func TestGraderFailureShipsTheDraft(t *testing.T) {
 		"missing item": {replies: []string{`{"criteria":[{"id":"C1","result":"gap","note":"x"}]}`}},
 		"unknown id":   {replies: []string{strings.Replace(gradeGap, `"C3"`, `"C9"`, 1)}},
 	} {
-		model := newFakeModel(t, fakeStep{calls: []fakeCall{sayAnswerCall("c1", "Draft that ships.")}})
+		model := newFakeModel(t, fakeStep{calls: []fakeCall{messageAnswerCall("c1", "Draft that ships.")}})
 		s, run := gateRunWith(t, model.engine(t), g, "")
 		if run.Status != "done" || modelCalls(model) != 1 {
 			t.Fatalf("%s: run=%+v model=%d", name, run, modelCalls(model))
@@ -212,7 +212,7 @@ func TestGraderTimeoutShipsTheDraft(t *testing.T) {
 	answerGraderTimeout = 150 * time.Millisecond
 	defer func() { answerGraderTimeout = old }()
 	g := &gradeProvider{block: true}
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{sayAnswerCall("c1", "Ships after the timeout.")}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{messageAnswerCall("c1", "Ships after the timeout.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	g.mu.Lock()
 	budget, end := g.blockBudget, g.blockEnd
@@ -227,7 +227,7 @@ func TestGraderTimeoutShipsTheDraft(t *testing.T) {
 
 func TestSettingZeroTurnsTheGateOff(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap}}
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{sayAnswerCall("c1", "No review.")}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{messageAnswerCall("c1", "No review.")}})
 	_, run := gateRunWith(t, model.engine(t), g, `{"answer_gate":0}`)
 	if run.Status != "done" || g.calls.Load() != 0 || modelCalls(model) != 1 {
 		t.Fatalf("run=%+v grader=%d model=%d", run, g.calls.Load(), modelCalls(model))
@@ -240,7 +240,7 @@ func TestGraderSeesOnlyWhatTheRecipientSees(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradePass}}
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"t1", "search_history", `{"query":"synthetic project"}`}}},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "The delivered synthetic reply.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "The delivered synthetic reply.")}})
 	_, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 1 {
 		t.Fatalf("run=%+v grader=%d", run, g.calls.Load())
@@ -404,7 +404,7 @@ func TestRevisionMessageCarriesTitlesAndNotesOnly(t *testing.T) {
 
 func TestGraderIsMeteredOncePerGrading(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradePass}}
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{sayAnswerCall("c1", "Metered.")}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{messageAnswerCall("c1", "Metered.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	var n, in int
 	if err := s.store.db.QueryRow(`SELECT COUNT(*),COALESCE(SUM(input_tokens),0) FROM usage_calls WHERE run_id=? AND kind=?`, run.ID, usageKindReview).Scan(&n, &in); err != nil {

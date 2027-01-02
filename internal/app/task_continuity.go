@@ -244,14 +244,14 @@ func captureEarlyStopTx(tx *sql.Tx, runID, outcome string) error {
 		return nil
 	}
 	switch outcome {
-	case sayOutcomePending:
+	case messageOutcomePending:
 		var waits int
 		if err := tx.QueryRow(`SELECT COUNT(*) FROM waits WHERE run_id=? AND status='pending'`, runID).Scan(&waits); err != nil || waits > 0 {
 			return err
 		}
 		_, err := holdTaskForRunTx(tx, runID, interruptEarlyStop, "todo")
 		return err
-	case sayOutcomeBlocked:
+	case messageOutcomeBlocked:
 		_, err := holdTaskForRunTx(tx, runID, interruptEarlyStop, "blocked")
 		return err
 	}
@@ -606,7 +606,7 @@ func (s *Store) decoratePausedRuns(runs []Run) {
 // judge the text; the answer's own flag (say covers_original) is the statement.
 // A run that holds a pending wait is woken by it later and is left alone.
 func steeredAnswerLeavesOriginalTx(tx *sql.Tx, runID, outcome string) (bool, error) {
-	if outcome != "" && outcome != sayOutcomeDone {
+	if outcome != "" && outcome != messageOutcomeDone {
 		return false, nil
 	}
 	var kind string

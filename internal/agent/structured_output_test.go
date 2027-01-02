@@ -57,7 +57,7 @@ func TestPlainTextDoesNotSatisfyTheUpdateCadenceWhenStructured(t *testing.T) {
 	}
 }
 
-func TestSayCallSatisfiesTheUpdateCadence(t *testing.T) {
+func TestMessageCallSatisfiesTheUpdateCadence(t *testing.T) {
 	p := cadenceFixture{structured: true, notes: []string{"lookup", "send_message", "lookup", "send_message", "lookup"}}.run(t)
 	if sawReminder(p, "send_message(note)") {
 		t.Fatal("a say call every other step still triggered the reminder")

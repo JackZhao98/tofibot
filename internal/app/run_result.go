@@ -21,11 +21,11 @@ const (
 	maxResultFactValue    = 120
 	maxResultFollowUpText = 160
 
-	sayFactsDescription     = "With purpose answer, when this run's tool work found what the person asked for: up to three findings that carry a figure or a named result, each a short label and its value, taken from this run's results. They show as a card with the reply. Leave it out of conversation, acknowledgements and replies of a line or two."
-	sayFollowUpsDescription = "With purpose answer, when the answer finishes a task: one to three next steps that follow from what this run found or left open, each written in the person's voice as the message they would type to you, so they can send it as it stands. Each is specific to this result and is work you can do. They show as buttons under the reply. Leave it out of conversation, acknowledgements, and when no step you can name would help."
+	messageFactsDescription     = "With purpose answer, when this run's tool work found what the person asked for: up to three findings that carry a figure or a named result, each a short label and its value, taken from this run's results. They show as a card with the reply. Leave it out of conversation, acknowledgements and replies of a line or two."
+	messageFollowUpsDescription = "With purpose answer, when the answer finishes a task: one to three next steps that follow from what this run found or left open, each written in the person's voice as the message they would type to you, so they can send it as it stands. Each is specific to this result and is work you can do. They show as buttons under the reply. Leave it out of conversation, acknowledgements, and when no step you can name would help."
 
-	// sayResultFieldsLine names the optional answer fields at the point of decision.
-	sayResultFieldsLine = " When a task is finished, next steps go in follow_ups, not in the reply; figures or named results found go in facts. Conversation carries neither."
+	// messageResultFieldsLine names the optional answer fields at the point of decision.
+	messageResultFieldsLine = " When a task is finished, next steps go in follow_ups, not in the reply; figures or named results found go in facts. Conversation carries neither."
 )
 
 // ResultFact is one labelled key fact of a finished run.
@@ -56,12 +56,12 @@ func migrateRunResult(db *sql.DB) error {
 	return nil
 }
 
-func sayResultSchema() (facts, followUps map[string]any) {
-	facts = map[string]any{"type": "array", "description": sayFactsDescription, "items": objectSchema(map[string]any{
+func messageResultSchema() (facts, followUps map[string]any) {
+	facts = map[string]any{"type": "array", "description": messageFactsDescription, "items": objectSchema(map[string]any{
 		"label": map[string]any{"type": "string"},
 		"value": map[string]any{"type": "string"},
 	}, []string{"label", "value"})}
-	followUps = map[string]any{"type": "array", "description": sayFollowUpsDescription, "items": map[string]any{"type": "string"}}
+	followUps = map[string]any{"type": "array", "description": messageFollowUpsDescription, "items": map[string]any{"type": "string"}}
 	return facts, followUps
 }
 

@@ -741,7 +741,7 @@ type scheduledReplyEngine struct{}
 func (scheduledReplyEngine) Run(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 	for _, tool := range req.Tools {
 		if tool.Name == "send_message" {
-			// The say protocol: the answer is the reply and the receipt.
+			// The Message protocol: the answer is the reply and the receipt.
 			_, err := callTool(ctx, req, "send_message", "scheduled-reply", map[string]any{"purpose": "answer", "outcome": "done", "text": "daily synthetic note", "sources": []string{"synthetic source"}})
 			return runtime.Result{}, err
 		}

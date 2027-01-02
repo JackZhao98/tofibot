@@ -13,7 +13,7 @@ import (
 )
 
 // A say call's argument JSON, cut so the text arrives in several fragments.
-func sayFragments() (whole string, fragments []string, text string) {
+func messageFragments() (whole string, fragments []string, text string) {
 	text = "First the finding, then the \"quoted\" detail,\nand a last line."
 	b, _ := json.Marshal(map[string]string{"purpose": "answer", "text": text})
 	whole = string(b)
@@ -25,14 +25,14 @@ func sayFragments() (whole string, fragments []string, text string) {
 	return whole, append(fragments, string(runes)), text
 }
 
-// sayDecoding follows provider tool-call deltas the way the host does: a call
+// messageDecoding follows provider tool-call deltas the way the host does: a call
 // starts at its ID and name, its argument fragments feed one decoder.
-type sayDecoding struct {
+type messageDecoding struct {
 	dec    map[int]*saystream.Decoder
 	pieces []string
 }
 
-func (s *sayDecoding) onDelta(d StreamDelta) {
+func (s *messageDecoding) onDelta(d StreamDelta) {
 	for _, c := range d.ToolCalls {
 		if s.dec == nil {
 			s.dec = map[int]*saystream.Decoder{}
@@ -52,7 +52,7 @@ func (s *sayDecoding) onDelta(d StreamDelta) {
 	}
 }
 
-func (s *sayDecoding) assertProgressive(t *testing.T, provider, text string) {
+func (s *messageDecoding) assertProgressive(t *testing.T, provider, text string) {
 	t.Helper()
 	if got := strings.Join(s.pieces, ""); got != text {
 		t.Fatalf("%s: streamed text = %q, want %q", provider, got, text)
@@ -62,8 +62,8 @@ func (s *sayDecoding) assertProgressive(t *testing.T, provider, text string) {
 	}
 }
 
-func TestAnthropicStreamsSayTextProgressively(t *testing.T) {
-	whole, fragments, text := sayFragments()
+func TestAnthropicStreamsMessageTextProgressively(t *testing.T) {
+	whole, fragments, text := messageFragments()
 	events := []string{evStart,
 		`{"type":"content_block_start","index":0,"content_block":{"type":"text","text":""}}`,
 		`{"type":"content_block_delta","index":0,"delta":{"type":"text_delta","text":"Let me answer."}}`,
@@ -74,7 +74,7 @@ func TestAnthropicStreamsSayTextProgressively(t *testing.T) {
 	}
 	events = append(events, `{"type":"content_block_stop","index":1}`, evDelta("tool_use"), evStop)
 	p, _ := anthropicServer(t, streamBody(events...))
-	var got sayDecoding
+	var got messageDecoding
 	resp, err := p.ChatStream(context.Background(), &ChatRequest{Model: "claude-haiku-5-5", Messages: []Message{{Role: "user", Content: "go"}}}, got.onDelta)
 	if err != nil {
 		t.Fatal(err)
@@ -85,7 +85,7 @@ func TestAnthropicStreamsSayTextProgressively(t *testing.T) {
 	got.assertProgressive(t, "anthropic", text)
 }
 
-func responsesSayEvents(t *testing.T, whole string, fragments []string, withDeltas bool) []sseEvent {
+func responsesMessageEvents(t *testing.T, whole string, fragments []string, withDeltas bool) []sseEvent {
 	t.Helper()
 	call := map[string]any{"type": "function_call", "id": "fc_say", "call_id": "call_say", "name": "say"}
 	events := []sseEvent{{"response.output_item.added", map[string]any{"output_index": 0, "item": call}}}
@@ -101,10 +101,10 @@ func responsesSayEvents(t *testing.T, whole string, fragments []string, withDelt
 		completedSSE)
 }
 
-func TestOpenAIResponsesStreamsSayTextProgressively(t *testing.T) {
-	whole, fragments, text := sayFragments()
-	var got sayDecoding
-	resp, err := (&openaiResponses{}).parseStream(strings.NewReader(sseStream(responsesSayEvents(t, whole, fragments, true), true)), got.onDelta)
+func TestOpenAIResponsesStreamsMessageTextProgressively(t *testing.T) {
+	whole, fragments, text := messageFragments()
+	var got messageDecoding
+	resp, err := (&openaiResponses{}).parseStream(strings.NewReader(sseStream(responsesMessageEvents(t, whole, fragments, true), true)), got.onDelta)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -115,16 +115,16 @@ func TestOpenAIResponsesStreamsSayTextProgressively(t *testing.T) {
 }
 
 // The Codex backend is the same Responses client behind a different base URL.
-func TestCodexStreamsSayTextProgressively(t *testing.T) {
-	whole, fragments, text := sayFragments()
+func TestCodexStreamsMessageTextProgressively(t *testing.T) {
+	whole, fragments, text := messageFragments()
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		_, _ = io.Copy(io.Discard, r.Body)
 		w.Header().Set("Content-Type", "text/event-stream")
-		_, _ = io.WriteString(w, sseStream(responsesSayEvents(t, whole, fragments, true), true))
+		_, _ = io.WriteString(w, sseStream(responsesMessageEvents(t, whole, fragments, true), true))
 	}))
 	defer server.Close()
 	codex := &openAICodex{responses: &openaiResponses{apiKey: "token", baseURL: server.URL, noStore: true}}
-	var got sayDecoding
+	var got messageDecoding
 	resp, err := codex.ChatStream(context.Background(), &ChatRequest{Model: "codex-gpt-5.6-luna", Messages: []Message{{Role: "user", Content: "go"}}}, got.onDelta)
 	if err != nil {
 		t.Fatal(err)
@@ -137,10 +137,10 @@ func TestCodexStreamsSayTextProgressively(t *testing.T) {
 
 // A backend that sends the arguments only in its done event shows the text at
 // once, still complete: correct, just not progressive.
-func TestResponsesSayWithoutArgumentDeltasStillDecodes(t *testing.T) {
-	whole, fragments, text := sayFragments()
-	var got sayDecoding
-	if _, err := (&openaiResponses{}).parseStream(strings.NewReader(sseStream(responsesSayEvents(t, whole, fragments, false), true)), got.onDelta); err != nil {
+func TestResponsesMessageWithoutArgumentDeltasStillDecodes(t *testing.T) {
+	whole, fragments, text := messageFragments()
+	var got messageDecoding
+	if _, err := (&openaiResponses{}).parseStream(strings.NewReader(sseStream(responsesMessageEvents(t, whole, fragments, false), true)), got.onDelta); err != nil {
 		t.Fatal(err)
 	}
 	if strings.Join(got.pieces, "") != text || len(got.pieces) != 1 {
@@ -148,8 +148,8 @@ func TestResponsesSayWithoutArgumentDeltasStillDecodes(t *testing.T) {
 	}
 }
 
-func TestChatCompletionsStreamsSayTextProgressively(t *testing.T) {
-	whole, fragments, text := sayFragments()
+func TestChatCompletionsStreamsMessageTextProgressively(t *testing.T) {
+	whole, fragments, text := messageFragments()
 	var body strings.Builder
 	chunk := func(tc map[string]any) {
 		raw, _ := json.Marshal(map[string]any{"choices": []any{map[string]any{"index": 0, "delta": map[string]any{"tool_calls": []any{tc}}}}})
@@ -160,7 +160,7 @@ func TestChatCompletionsStreamsSayTextProgressively(t *testing.T) {
 		chunk(map[string]any{"index": 0, "function": map[string]any{"arguments": f}})
 	}
 	body.WriteString("data: [DONE]\n\n")
-	var got sayDecoding
+	var got messageDecoding
 	resp, err := (&openaiChatCompletions{}).parseStream(strings.NewReader(body.String()), got.onDelta)
 	if err != nil {
 		t.Fatal(err)
@@ -173,13 +173,13 @@ func TestChatCompletionsStreamsSayTextProgressively(t *testing.T) {
 
 // Gemini returns a function call whole, so there is nothing to stream
 // incrementally: the text arrives in one piece, complete.
-func TestGeminiSayArrivesWholeNotIncrementally(t *testing.T) {
-	_, _, text := sayFragments()
+func TestGeminiMessageArrivesWholeNotIncrementally(t *testing.T) {
+	_, _, text := messageFragments()
 	args, _ := json.Marshal(map[string]any{"purpose": "answer", "text": text})
 	var fc map[string]any
 	_ = json.Unmarshal(args, &fc)
 	raw, _ := json.Marshal(map[string]any{"candidates": []any{map[string]any{"content": map[string]any{"parts": []any{map[string]any{"functionCall": map[string]any{"name": "say", "args": fc}}}}}}})
-	var got sayDecoding
+	var got messageDecoding
 	resp, err := (&geminiProvider{}).parseStream(strings.NewReader("data: "+string(raw)+"\n\n"), got.onDelta)
 	if err != nil {
 		t.Fatal(err)
@@ -195,9 +195,9 @@ func TestGeminiSayArrivesWholeNotIncrementally(t *testing.T) {
 // Strict mode is requested for the say tool and for nothing else; Anthropic
 // keeps tool_choice on auto.
 func TestStrictToolSchemaIsPerTool(t *testing.T) {
-	sayParams := map[string]any{"type": "object", "properties": map[string]any{"purpose": map[string]any{"type": "string"}, "text": map[string]any{"type": "string"}}, "required": []string{"purpose", "text"}, "additionalProperties": false}
+	messageParams := map[string]any{"type": "object", "properties": map[string]any{"purpose": map[string]any{"type": "string"}, "text": map[string]any{"type": "string"}}, "required": []string{"purpose", "text"}, "additionalProperties": false}
 	tools := []Tool{
-		{Name: "say", Description: "d", Parameters: sayParams, Strict: true},
+		{Name: "say", Description: "d", Parameters: messageParams, Strict: true},
 		{Name: "lookup", Description: "d", Parameters: map[string]any{"type": "object"}},
 	}
 	msgs := []Message{{Role: "user", Content: "hi"}}

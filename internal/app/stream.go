@@ -218,7 +218,7 @@ func (s *Store) PublishDemotedDraft(runID string, turnIndex int, content string)
 }
 
 // PublishDemotedDraftStructured is PublishDemotedDraft for a run that follows
-// the say protocol: only literal tags are stripped and no repeat fold applies.
+// the Message protocol: only literal tags are stripped and no repeat fold applies.
 func (s *Store) PublishDemotedDraftStructured(runID string, turnIndex int, content string) (Message, bool, error) {
 	if turnIndex < 1 || turnIndex > maxAssistantTurns {
 		return Message{}, false, errors.New("assistant turn index out of range")

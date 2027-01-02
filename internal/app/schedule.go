@@ -898,7 +898,7 @@ func (s *Store) occurrenceAnswer(rootID string, family []scheduleFamilyRun) (sch
 		}
 	}
 	for _, id := range ids {
-		if rec, ok := s.sayAnswer(id); ok {
+		if rec, ok := s.messageAnswer(id); ok {
 			return scheduleOccurrenceResult{Text: trimRunes(rec.Text, maxOccurrenceResultRunes), Sources: rec.Sources, Quiet: rec.Quiet}, true
 		}
 	}

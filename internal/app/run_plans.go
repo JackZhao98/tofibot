@@ -642,10 +642,10 @@ func closeRunPlansTx(tx *sql.Tx, runIDs []string, reason string) error {
 // planRunFinishedTx runs where a run gives its answer. The list closes, unless
 // the run ends its turn waiting (a pending answer or a pending wait): then the
 // run that carries the work on takes the list over.
-func planRunFinishedTx(tx *sql.Tx, runID, sayOutcome string) error {
+func planRunFinishedTx(tx *sql.Tx, runID, messageOutcome string) error {
 	// delegated: the members the run gave parts to carry the rest, and their
 	// results come back to a run of this Bot that takes the list over.
-	if sayOutcome == sayOutcomePending || sayOutcome == sayOutcomeDelegated {
+	if messageOutcome == messageOutcomePending || messageOutcome == messageOutcomeDelegated {
 		return nil
 	}
 	var waiting int
@@ -659,7 +659,7 @@ func planRunFinishedTx(tx *sql.Tx, runID, sayOutcome string) error {
 	// answer finishes nothing: it names what stops the work. Every other open
 	// step stays open, so the history says what the answer did not reach.
 	reason := planClosedAnswered
-	if sayOutcome == sayOutcomeBlocked {
+	if messageOutcome == messageOutcomeBlocked {
 		reason = planClosedBlocked
 	} else if p, _, ok, err := planRow(tx, runID); err != nil {
 		return err

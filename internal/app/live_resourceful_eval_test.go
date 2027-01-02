@@ -3,7 +3,7 @@ package app
 // Opt-in LIVE eval (real Anthropic API): does a Bot find a route with the means
 // it has before it says it cannot? Tasks are in eval/resourceful_tasks.json;
 // each runs in a fresh Bot's DM through the normal message route, so the
-// prompt, tool catalog, say protocol, reviews and approvals are the product's.
+// prompt, tool catalog, Message protocol, reviews and approvals are the product's.
 //
 // The Bot computer is the real guest service (internal/computer/guest) served
 // in process on this host, behind the real computer.Client. It is an eval

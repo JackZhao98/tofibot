@@ -173,7 +173,7 @@ func TestResourcefulTextIsPrincipleOnly(t *testing.T) {
 		"no computer": noComputerStatus,
 		"policy":      extensions.DiscoveryPolicy(true, true) + extensions.DiscoveryPolicy(false, false),
 		"no match":    noCloseMatch(nil, []string{"computer_shell"})["note"].(string) + noCloseMatch(nil, nil)["note"].(string),
-		"say outcome": sayOutcomeDescription,
+		"say outcome": messageOutcomeDescription,
 		"published":   publishedFilesFact,
 	}
 	if !strings.Contains(voiceGuidance, "what did not happen, what you tried and what you need") {

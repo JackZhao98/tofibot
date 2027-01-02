@@ -45,12 +45,12 @@ func TestEveryFinalReviewHoldsTheReplyToTheRecordAndNamesWhereResultsLive(t *tes
 	}
 }
 
-func TestSayContractStatesExtentCountsAndWhereThingsLive(t *testing.T) {
+func TestMessageContractStatesExtentCountsAndWhereThingsLive(t *testing.T) {
 	for _, want := range []string{
 		"reports the work at the extent and counts the tool results show",
 		"names where anything you leave for the person to rely on lives",
 	} {
-		if !strings.Contains(sayToolDescription, want) {
+		if !strings.Contains(messageToolDescription, want) {
 			t.Errorf("say description lost %q", want)
 		}
 	}
@@ -79,8 +79,8 @@ func TestPublishFileResultNamesTheSourceAndEverythingAttachedToTheReply(t *testi
 	if !tool.Deferred || !strings.Contains(tool.Description, "send_message attachments") {
 		t.Errorf("publish_file must be a deferred alias naming send_message attachments: %+v", tool)
 	}
-	if !strings.Contains(sayAttachmentsDescription, "keep only deliverables") {
-		t.Errorf("the attachments description lost the deliverables-only principle: %s", sayAttachmentsDescription)
+	if !strings.Contains(messageAttachmentsDescription, "keep only deliverables") {
+		t.Errorf("the attachments description lost the deliverables-only principle: %s", messageAttachmentsDescription)
 	}
 	var last struct {
 		SourcePath string   `json:"source_path"`
@@ -145,8 +145,8 @@ func TestChatCompletionReviewAsksForJudgingTheProductAsItsRecipientMeetsIt(t *te
 	}
 }
 
-func TestSayAndScheduleToolsNameWhereSavedStateLives(t *testing.T) {
-	if !strings.Contains(sayToolDescription, "including state a later run reads") {
+func TestMessageAndScheduleToolsNameWhereSavedStateLives(t *testing.T) {
+	if !strings.Contains(messageToolDescription, "including state a later run reads") {
 		t.Error("say description lost the saved-state location")
 	}
 	s, _, _ := newGuestInputServer(t)

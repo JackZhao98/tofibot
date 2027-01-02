@@ -4,7 +4,7 @@ import "testing"
 
 // Stored rows from before the say tool was renamed keep counting wherever
 // send_message counts.
-func TestLegacySayToolNameStillCounts(t *testing.T) {
+func TestLegacyMessageToolNameStillCounts(t *testing.T) {
 	for _, name := range []string{"send_message", "say"} {
 		if !isSendMessageTool(name) {
 			t.Errorf("%q not read as send_message", name)

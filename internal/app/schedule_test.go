@@ -16,7 +16,7 @@ type scheduleTestEngine struct{}
 func (scheduleTestEngine) Run(ctx context.Context, req Request) (Result, error) {
 	for _, tool := range req.Tools {
 		if tool.Name == "send_message" {
-			// The say protocol: the answer is the receipt.
+			// The Message protocol: the answer is the receipt.
 			args, _ := json.Marshal(map[string]any{"purpose": "answer", "outcome": "done", "text": "scheduled result", "sources": []string{"synthetic source"}})
 			if _, err := tool.Execute(runtime.WithToolCallID(ctx, "schedule-test-say"), args); err != nil {
 				return Result{}, err
@@ -58,7 +58,7 @@ func scheduleTestStoreAt(t *testing.T, dir string) (*Store, Bot, Conversation) {
 		t.Fatal(err)
 	}
 	// These fixtures drive the receipt protocol (complete_scheduled_task, a
-	// text final). The say protocol's scheduled runs are covered by
+	// text final). The Message protocol's scheduled runs are covered by
 	// phase3_test.go (receipt, occurrence, review, resume after a recorded
 	// answer) and by TestScheduledMCPApprovalRestartHTTPDeliveryWithSay.
 	if err := s.putUserStructuredOutput(false); err != nil {

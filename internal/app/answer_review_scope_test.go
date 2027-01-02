@@ -8,7 +8,7 @@ import (
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
-func wireReview(st *sayRunState, w *toolWorkRecord) *int {
+func wireReview(st *messageRunState, w *toolWorkRecord) *int {
 	spent := new(int)
 	st.review = func() bool { *spent++; return *spent == 1 }
 	st.reviewSkip = w.reviewSkippable
@@ -21,7 +21,7 @@ func TestReviewSkippedWhenEveryCallSucceededAndDraftClaimsNoExtent(t *testing.T)
 	var w toolWorkRecord
 	w.note(runtime.ToolEvent{Name: "computer_files", Status: "completed"})
 	spent := wireReview(st, &w)
-	if err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`); err != nil {
+	if err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`); err != nil {
 		t.Fatalf("answer = %v", err)
 	}
 	if *spent != 0 {
@@ -34,7 +34,7 @@ func TestReviewRunsWhenACallFailedAndNamesIt(t *testing.T) {
 	var w toolWorkRecord
 	w.note(runtime.ToolEvent{Name: "computer_files", Status: "failed"})
 	wireReview(st, &w)
-	err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`)
+	err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`)
 	if outcomeErrCode(err) != "answer_review" {
 		t.Fatalf("code = %q", outcomeErrCode(err))
 	}
@@ -49,7 +49,7 @@ func TestReviewRunsForFiguresAndQuotesTheSentence(t *testing.T) {
 	var w toolWorkRecord
 	w.note(runtime.ToolEvent{Name: "computer_files", Status: "completed"})
 	wireReview(st, &w)
-	err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note. I checked 42 files."}`)
+	err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note. I checked 42 files."}`)
 	o, _ := tooloutcome.FromError(err)
 	if o.Code != "answer_review" || !strings.Contains(o.Message, "I checked 42 files") || strings.Contains(o.Message, "Saved the note") {
 		t.Fatalf("outcome = %+v", o)
@@ -69,7 +69,7 @@ func TestPrepareEmailThenSentClaimIsReviewed(t *testing.T) {
 	var w toolWorkRecord
 	w.note(runtime.ToolEvent{Name: "prepare_email", Status: "completed"})
 	spent := wireReview(st, &w)
-	err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Sent it."}`)
+	err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Sent it."}`)
 	if outcomeErrCode(err) != "answer_review" || *spent != 1 {
 		t.Fatalf("code = %q spent = %d", outcomeErrCode(err), *spent)
 	}
@@ -80,7 +80,7 @@ func TestScheduledRunIsNeverSkipped(t *testing.T) {
 	var w toolWorkRecord
 	w.note(runtime.ToolEvent{Name: "computer_files", Status: "completed"})
 	wireReview(st, &w)
-	err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`)
+	err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"done","text":"Saved the note."}`)
 	if outcomeErrCode(err) != "answer_review" {
 		t.Fatalf("code = %q", outcomeErrCode(err))
 	}

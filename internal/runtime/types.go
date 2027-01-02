@@ -98,7 +98,7 @@ type Request struct {
 	// Hooks are optional, run-scoped policy and observation callbacks.
 	Hooks                  *Hooks
 	ApprovalExpiryRecovery bool
-	// StructuredOutput runs the say protocol: plain assistant text is private
+	// StructuredOutput runs the Message protocol: plain assistant text is private
 	// and only the send_message tool shows the person anything.
 	StructuredOutput bool
 	// ForceToolUse requires a tool call on every ordinary model request of a

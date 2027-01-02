@@ -36,8 +36,8 @@ func TestAnswerCarriesTheRunResultToTheMessage(t *testing.T) {
 	if _, err = s.SetRunStatus(runs[0].ID, "running", ""); err != nil {
 		t.Fatal(err)
 	}
-	extras := sayAnswerExtras{Outcome: "done", Facts: []ResultFact{{"Rows", "42"}}, FollowUps: []string{"Chart it"}}
-	if err = s.recordSayAnswerWith(runs[0].ID, "call-1", "the answer", extras); err != nil {
+	extras := messageAnswerExtras{Outcome: "done", Facts: []ResultFact{{"Rows", "42"}}, FollowUps: []string{"Chart it"}}
+	if err = s.recordMessageAnswerWith(runs[0].ID, "call-1", "the answer", extras); err != nil {
 		t.Fatal(err)
 	}
 	m, finished, err := s.FinishRun(runs[0].ID, bot.DMConversationID, bot.ID, "the answer")
@@ -67,7 +67,7 @@ func TestAnswerWithoutFactsOrFollowUpsHasNoResult(t *testing.T) {
 	bot, _ := s.CreateBot("Plain Bot", "", "model")
 	_, runs, _, _ := s.AddUserRuns(bot.DMConversationID, "go", "client-1", []runSpec{{BotID: bot.ID}})
 	_, _ = s.SetRunStatus(runs[0].ID, "running", "")
-	if err := s.recordSayAnswerWith(runs[0].ID, "call-1", "plain", sayAnswerExtras{Outcome: "done"}); err != nil {
+	if err := s.recordMessageAnswerWith(runs[0].ID, "call-1", "plain", messageAnswerExtras{Outcome: "done"}); err != nil {
 		t.Fatal(err)
 	}
 	m, _, err := s.FinishRun(runs[0].ID, bot.DMConversationID, bot.ID, "plain")
@@ -171,7 +171,7 @@ func TestResultFieldsAreNamedInTheRequestNoteWithoutExamples(t *testing.T) {
 	if note := pm[len(pm)-2].Content; !strings.Contains(note, "follow_ups") || !strings.Contains(note, "facts") {
 		t.Fatalf("the request note must name the fields: %q", note)
 	}
-	for _, text := range []string{sayFactsDescription, sayFollowUpsDescription, sayResultFieldsLine} {
+	for _, text := range []string{messageFactsDescription, messageFollowUpsDescription, messageResultFieldsLine} {
 		low := strings.ToLower(text)
 		for _, banned := range []string{"e.g.", "for example", "such as", "\"", "「"} {
 			if strings.Contains(low, banned) {

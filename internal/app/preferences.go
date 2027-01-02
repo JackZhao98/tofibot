@@ -196,7 +196,7 @@ func (s *Store) structuredOutputOn() bool {
 	return on != 0
 }
 
-// putUserStructuredOutput stores whether the say protocol governs what a Bot
+// putUserStructuredOutput stores whether the Message protocol governs what a Bot
 // shows. Runs already in flight keep the mode they started with.
 func (s *Store) putUserStructuredOutput(on bool) error {
 	tx, err := s.db.Begin()
@@ -288,7 +288,7 @@ func (s *Server) preferences(w http.ResponseWriter, r *http.Request) {
 			InitializeOnly bool    `json:"initialize_only"`
 			Language       *string `json:"language"`
 			ShowActivity   *bool   `json:"show_activity"`
-			// StructuredOutput switches the say protocol for new runs.
+			// StructuredOutput switches the Message protocol for new runs.
 			StructuredOutput  *bool   `json:"structured_output"`
 			NotifyChats       *bool   `json:"notify_chats"`
 			NotifyTasks       *bool   `json:"notify_tasks"`

@@ -36,7 +36,7 @@ End each group turn with respond: reply (post; wake lists Bots to start, each wi
 `
 
 // groupDispositionGuidanceStructured is the group prompt of a run that
-// follows the say protocol: send_message(answer) posts, and its wake list starts other
+// follows the Message protocol: send_message(answer) posts, and its wake list starts other
 // Bots. respond keeps only the choices that post nothing.
 const groupDispositionGuidanceStructured = `[group response]
 Post to the group with send_message(answer), which speaks to the person; a request to a Bot goes only in wake. Otherwise end the turn with respond: silent (not for you), concluded (a Bot's closing: post nothing), or follow_up (waiting on a Bot: set wait_for). Reply to the latest message only: a greeting or small talk gets a short reply, and a finished topic stays closed.
@@ -176,7 +176,7 @@ func (s *Server) groupRespondTools(c Conversation, r Run) []runtime.Tool {
 		if len(in.Wake) > 3 {
 			return "", errors.New("wake at most 3 Bots")
 		}
-		if _, said := s.store.sayAnswer(r.ID); said {
+		if _, said := s.store.messageAnswer(r.ID); said {
 			return "", errors.New("you already delivered your answer with send_message; your turn is complete, write nothing more")
 		}
 		if _, again := s.dispositions.Load(r.ID); again {
@@ -243,7 +243,7 @@ func (s *Server) registerWait(c Conversation, r Run, waitFor string) error {
 // registered to wait for wakes that waiter once.
 func (s *Server) applyDisposition(c Conversation, r Run, msg Message) {
 	v, _ := s.dispositions.LoadAndDelete(r.ID)
-	if rec, said := s.store.sayAnswer(r.ID); said && r.structured && len(rec.Wake) > 0 {
+	if rec, said := s.store.messageAnswer(r.ID); said && r.structured && len(rec.Wake) > 0 {
 		// The wake list was recorded with the answer, so it survives a restart
 		// between recording and publishing.
 		v = groupChoice{disposition: dispReply, wakes: rec.Wake}
@@ -283,7 +283,7 @@ func (s *Server) applyDisposition(c Conversation, r Run, msg Message) {
 	s.flushInbox()
 }
 
-// respondStructuredTool is respond for a run that follows the say protocol.
+// respondStructuredTool is respond for a run that follows the Message protocol.
 // Posting, and waking other members, is send_message(answer); respond keeps the three
 // dispositions that post nothing.
 func (s *Server) respondStructuredTool(c Conversation, r Run) runtime.Tool {
@@ -308,7 +308,7 @@ func (s *Server) respondStructuredTool(c Conversation, r Run) runtime.Tool {
 		default:
 			return "", errors.New("disposition must be silent, concluded or follow_up")
 		}
-		if _, said := s.store.sayAnswer(r.ID); said {
+		if _, said := s.store.messageAnswer(r.ID); said {
 			return "", errors.New("you already delivered your answer with send_message; your turn is complete, write nothing more")
 		}
 		if _, again := s.dispositions.Load(r.ID); again {

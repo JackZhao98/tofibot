@@ -137,7 +137,7 @@ func TestFinalOriginNoneWhenGroupBotStaysSilent(t *testing.T) {
 	}
 }
 
-func TestFinalOriginSayForRespondReply(t *testing.T) {
+func TestFinalOriginMessageForRespondReply(t *testing.T) {
 	var f dedupeFixture
 	engine := &mentionEngine{}
 	f = newDedupeFixture(t, engine)

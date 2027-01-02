@@ -74,7 +74,7 @@ func TestLeadingMentionPublishesOneAssignmentAndReturns(t *testing.T) {
 		t.Fatal(err)
 	}
 	defer s.Close()
-	// Heuristic H6 belongs to the plain-text protocol; under the say protocol a
+	// Heuristic H6 belongs to the plain-text protocol; under the Message protocol a
 	// leading mention is only a mention (TestLeadingMentionIsOnlyAMentionWhenStructured).
 	if err := s.store.putUserStructuredOutput(false); err != nil {
 		t.Fatal(err)

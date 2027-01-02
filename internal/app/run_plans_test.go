@@ -269,7 +269,7 @@ func TestPlanClosesWithTheAnswerAndStopAll(t *testing.T) {
 	// The answer is the work of the step in progress, whatever the outcome
 	// (2026-11-16); the steps it never reached stay open. A blocked answer
 	// finishes nothing and closes the list as blocked.
-	for outcome, want := range map[string]string{sayOutcomeDone: planDone + "/" + planPending + "/" + planClosedAnswered, "": planDone + "/" + planPending + "/" + planClosedAnswered, sayOutcomeBlocked: planInProgress + "/" + planPending + "/" + planClosedBlocked} {
+	for outcome, want := range map[string]string{messageOutcomeDone: planDone + "/" + planPending + "/" + planClosedAnswered, "": planDone + "/" + planPending + "/" + planClosedAnswered, messageOutcomeBlocked: planInProgress + "/" + planPending + "/" + planClosedBlocked} {
 		run := f.running(f.g.ID, f.c)
 		if _, err := f.plan(f.g, run, map[string]any{"steps": []planStep{{"text": "Search", "status": "in_progress"}, {"text": "Write", "status": "pending"}}}); err != nil {
 			t.Fatal(err)
@@ -468,7 +468,7 @@ func TestPlanLineageAfterReview(t *testing.T) {
 		t.Fatal(err)
 	}
 	tx, _ := f.s.db.Begin()
-	if err := planRunFinishedTx(tx, lead.ID, sayOutcomeDelegated); err != nil {
+	if err := planRunFinishedTx(tx, lead.ID, messageOutcomeDelegated); err != nil {
 		t.Fatal(err)
 	}
 	tx.Commit()

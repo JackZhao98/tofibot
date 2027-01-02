@@ -27,7 +27,7 @@ func TestScheduledMCPApprovalRestartHTTPDelivery(t *testing.T) {
 	scheduledMCPApprovalRestartHTTPDelivery(t, false)
 }
 
-// The same acceptance under the say protocol: the scheduled answer, with its
+// The same acceptance under the Message protocol: the scheduled answer, with its
 // sources, is the receipt and the delivered message.
 func TestScheduledMCPApprovalRestartHTTPDeliveryWithSay(t *testing.T) {
 	scheduledMCPApprovalRestartHTTPDelivery(t, true)
@@ -342,7 +342,7 @@ func assertScheduledApprovalReplay(t *testing.T, server *Server, conversationID 
 
 // Shared by automated HTTP acceptance and the opt-in rendered-browser fixture.
 func newScheduledApprovalModel(t *testing.T, outcome string, remoteCalls *atomic.Int32, structured ...bool) *httptest.Server {
-	sayProtocol := len(structured) > 0 && structured[0]
+	messageProtocol := len(structured) > 0 && structured[0]
 	return httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		var input struct {
 			Stream bool `json:"stream"`
@@ -397,12 +397,12 @@ func newScheduledApprovalModel(t *testing.T, outcome string, remoteCalls *atomic
 				if !strings.Contains(seen["execute-after"], "synthetic write executed") {
 					t.Errorf("receipt without remote evidence: %q", seen["execute-after"])
 				}
-				if sayProtocol {
+				if messageProtocol {
 					call("receipt", "send_message", `{"purpose":"answer","outcome":"done","text":"Synthetic scheduled write delivered.","sources":["fixture"]}`)
 				} else {
 					call("receipt", "complete_scheduled_task", `{"content":"Synthetic scheduled write delivered."}`)
 				}
-			case sayProtocol && outcome == "approve" && seen["receipt-again"] == "" && !strings.Contains(seen["receipt"], "Delivered"):
+			case messageProtocol && outcome == "approve" && seen["receipt-again"] == "" && !strings.Contains(seen["receipt"], "Delivered"):
 				// The answer's one-time review refused it; send it again.
 				call("receipt-again", "send_message", `{"purpose":"answer","outcome":"done","text":"Synthetic scheduled write delivered.","sources":["fixture"]}`)
 			default:

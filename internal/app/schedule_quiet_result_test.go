@@ -13,7 +13,7 @@ import (
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
-func quietSayCall(id, text string, quiet bool) fakeCall {
+func quietMessageCall(id, text string, quiet bool) fakeCall {
 	args, _ := json.Marshal(map[string]any{"purpose": "answer", "outcome": "done", "text": text, "sources": []string{"synthetic source"}, "quiet": quiet})
 	return fakeCall{id, "send_message", string(args)}
 }
@@ -58,7 +58,7 @@ func visibleAnswers(t *testing.T, s *Store, convID string) []Message {
 // A scheduled answer with quiet completes the run: receipt, status done, the
 // conclusion recorded, and no chat message.
 func TestQuietScheduledAnswerCompletesWithoutAChatMessage(t *testing.T) {
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietSayCall("q1", "Nothing was restocked; checked two pages.", true)}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietMessageCall("q1", "Nothing was restocked; checked two pages.", true)}})
 	f := newDedupeFixture(t, model.engine(t))
 	run := scheduledInDM(t, f, "notify only if an item is restocked")
 	if run.Status != "done" {
@@ -88,7 +88,7 @@ func TestQuietScheduledAnswerCompletesWithoutAChatMessage(t *testing.T) {
 // Without quiet a scheduled answer posts, as before, and the occurrence still
 // carries the recorded result.
 func TestDefaultScheduledAnswerIsStillPosted(t *testing.T) {
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietSayCall("q1", "Restocked: the synthetic item.", false)}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietMessageCall("q1", "Restocked: the synthetic item.", false)}})
 	f := newDedupeFixture(t, model.engine(t))
 	run := scheduledInDM(t, f, "report the restock status")
 	if run.Status != "done" {
@@ -109,7 +109,7 @@ func TestDefaultScheduledAnswerIsStillPosted(t *testing.T) {
 
 // The occurrence API serves the same fields to the conversation's reader.
 func TestOccurrenceAPIReturnsTheQuietResult(t *testing.T) {
-	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietSayCall("q1", "Nothing changed.", true)}})
+	model := newFakeModel(t, fakeStep{calls: []fakeCall{quietMessageCall("q1", "Nothing changed.", true)}})
 	f := newDedupeFixture(t, model.engine(t))
 	run := scheduledInDM(t, f, "notify only on change")
 	got := readOccurrences(t, f.server, run.ConversationID, run.ID)
@@ -138,7 +138,7 @@ func TestQuietIsRefusedOutsideScheduledRuns(t *testing.T) {
 		t.Fatal(ok, err)
 	}
 	live.structured = true
-	tool := s.sayTool(c, live)
+	tool := s.messageTool(c, live)
 	if _, offered := tool.Parameters["properties"].(map[string]any)["quiet"]; offered {
 		t.Fatal("a chat turn is offered quiet")
 	}
@@ -147,7 +147,7 @@ func TestQuietIsRefusedOutsideScheduledRuns(t *testing.T) {
 	if !ok || outcome.Code != "quiet_not_available" {
 		t.Fatalf("err = %v", err)
 	}
-	if _, recorded := s.store.sayAnswer(live.ID); recorded {
+	if _, recorded := s.store.messageAnswer(live.ID); recorded {
 		t.Fatal("a refused quiet answer was recorded")
 	}
 	// The same turn can still answer normally.
@@ -155,7 +155,7 @@ func TestQuietIsRefusedOutsideScheduledRuns(t *testing.T) {
 		t.Fatal(err)
 	}
 	sched := live
-	if props := s.sayTool(c, Run{Kind: runKindSchedule, structured: true}).Parameters["properties"].(map[string]any); props["quiet"] == nil {
+	if props := s.messageTool(c, Run{Kind: runKindSchedule, structured: true}).Parameters["properties"].(map[string]any); props["quiet"] == nil {
 		t.Fatalf("a scheduled run is not offered quiet: %v", props)
 	}
 	_ = sched
@@ -166,13 +166,13 @@ func TestQuietIsRefusedOutsideScheduledRuns(t *testing.T) {
 func TestQuietAnswerIsStillGradedByTheAnswerGate(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap, gradePass}}
 	model := newFakeModel(t,
-		fakeStep{calls: []fakeCall{quietSayCall("c1", "First draft that hands the work back.", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("c2", "Second draft with the finding.", true)}})
+		fakeStep{calls: []fakeCall{quietMessageCall("c1", "First draft that hands the work back.", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("c2", "Second draft with the finding.", true)}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 2 || modelCalls(model) != 2 {
 		t.Fatalf("run=%+v grader=%d model=%d", run, g.calls.Load(), modelCalls(model))
 	}
-	rec, ok := s.store.sayAnswer(run.ID)
+	rec, ok := s.store.messageAnswer(run.ID)
 	if !ok || !rec.Quiet || rec.Text != "Second draft with the finding." {
 		t.Fatalf("record = %+v ok=%v", rec, ok)
 	}
@@ -193,8 +193,8 @@ func contextContents(msgs []runtime.Message) string {
 // result that is still in the history window is not repeated.
 func TestLaterTurnContextCarriesQuietAndSkipsPostedResultsInTheWindow(t *testing.T) {
 	model := newFakeModel(t,
-		fakeStep{calls: []fakeCall{quietSayCall("q1", "Quiet conclusion: nothing restocked.", true)}},
-		fakeStep{calls: []fakeCall{quietSayCall("q2", "Posted conclusion: the item is back.", false)}})
+		fakeStep{calls: []fakeCall{quietMessageCall("q1", "Quiet conclusion: nothing restocked.", true)}},
+		fakeStep{calls: []fakeCall{quietMessageCall("q2", "Posted conclusion: the item is back.", false)}})
 	f := newDedupeFixture(t, model.engine(t))
 	scheduledInDM(t, f, "notify only if an item is restocked")
 	posted := scheduledInDM(t, f, "report the restock status")
@@ -241,7 +241,7 @@ func TestScheduleResultsBlockIsAbsentWithoutSchedulesAndBounded(t *testing.T) {
 			if _, ok, err := st.claimRun(context.Background(), runs[0].ID); err != nil || !ok {
 				t.Fatal(ok, err)
 			}
-			if err := st.recordSayAnswerWith(runs[0].ID, fmt.Sprintf("%s-%d-%d", id, n, i), text, sayAnswerExtras{Quiet: true}); err != nil {
+			if err := st.recordMessageAnswerWith(runs[0].ID, fmt.Sprintf("%s-%d-%d", id, n, i), text, messageAnswerExtras{Quiet: true}); err != nil {
 				t.Fatal(err)
 			}
 			if _, err := st.SetRunStatus(runs[0].ID, "done", ""); err != nil {

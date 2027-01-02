@@ -24,10 +24,10 @@ const (
 	finalOriginPromoted = "promoted"
 	finalOriginNone     = "none"
 	finalOriginQuiet    = "quiet"
-	// finalOriginSayTextRecovered: the model wrote the send_message(answer) arguments as
+	// finalOriginMessageTextRecovered: the model wrote the send_message(answer) arguments as
 	// plain text and the host ran them as that call (or, when no repair was
 	// left, published the inner text).
-	finalOriginSayTextRecovered = "say_text_recovered"
+	finalOriginMessageTextRecovered = "say_text_recovered"
 
 	heuristicRepeat         = "heuristic:repeat"          // H3 repeated reply
 	heuristicNarrationFold  = "heuristic:narration_fold"  // H2 step narration

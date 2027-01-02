@@ -130,7 +130,7 @@ func TestOnboardingHandoversEndpoint(t *testing.T) {
 	}
 }
 
-func TestOnboardingHandoversSayWhetherTheModelWasEvaluated(t *testing.T) {
+func TestOnboardingHandoversMessageWhetherTheModelWasEvaluated(t *testing.T) {
 	for _, tc := range []struct {
 		model     string
 		evaluated bool

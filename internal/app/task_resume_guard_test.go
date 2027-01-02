@@ -9,7 +9,7 @@ import (
 // Only the resume run works a paused task: every other run reads the list as information.
 func TestTheUnfinishedListTellsOtherRunsNotToActOnIt(t *testing.T) {
 	s, b, c, run := continuityStore(t)
-	endWithOutcome(t, s, run, c, sayOutcomeBlocked, "X did not open the crop view.")
+	endWithOutcome(t, s, run, c, messageOutcomeBlocked, "X did not open the crop view.")
 	block := s.unfinishedTasksContext(c.ID, b.ID)
 	for _, want := range []string{"information", "resumes automatically", "unless the person explicitly asks"} {
 		if !strings.Contains(block, want) {

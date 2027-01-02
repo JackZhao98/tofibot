@@ -72,7 +72,7 @@ func TestRespondRefusesReplyUnderTheFlag(t *testing.T) {
 	}
 }
 
-func TestGroupSayAnswerWakesMembersAndKeepsTheListInTheRecord(t *testing.T) {
+func TestGroupMessageAnswerWakesMembersAndKeepsTheListInTheRecord(t *testing.T) {
 	var f dedupeFixture
 	engine := &mentionEngine{}
 	f = newDedupeFixture(t, engine)
@@ -84,7 +84,7 @@ func TestGroupSayAnswerWakesMembersAndKeepsTheListInTheRecord(t *testing.T) {
 		}
 		out := reply(ctx, req, "Asked the metaphor Bot.", wakeOf(f.meta.ID, "write the metaphor"))
 		_, inMemory = f.server.dispositions.Load(req.RunID)
-		if rec, ok := f.server.store.sayAnswer(req.RunID); ok {
+		if rec, ok := f.server.store.messageAnswer(req.RunID); ok {
 			recorded = rec.Wake
 		}
 		return out
@@ -104,7 +104,7 @@ func TestGroupSayAnswerWakesMembersAndKeepsTheListInTheRecord(t *testing.T) {
 	}
 }
 
-func TestSayWakeFollowsRespondsRules(t *testing.T) {
+func TestMessageWakeFollowsRespondsRules(t *testing.T) {
 	var f dedupeFixture
 	engine := &mentionEngine{}
 	f = newDedupeFixture(t, engine)
@@ -122,7 +122,7 @@ func TestSayWakeFollowsRespondsRules(t *testing.T) {
 			}
 			errs = append(errs, err.Error())
 		}
-		if _, ok := f.server.store.sayAnswer(req.RunID); ok {
+		if _, ok := f.server.store.messageAnswer(req.RunID); ok {
 			return "a refused wake still recorded an answer"
 		}
 		return reply(ctx, req, "fine", nil)
@@ -135,7 +135,7 @@ func TestSayWakeFollowsRespondsRules(t *testing.T) {
 	}
 }
 
-func TestSayRefusesWakeAndSourcesWhereTheyDoNotApply(t *testing.T) {
+func TestMessageRefusesWakeAndSourcesWhereTheyDoNotApply(t *testing.T) {
 	var gotWake, gotSources error
 	_, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		_, gotWake = callTool(ctx, req, "send_message", "w1", map[string]any{"purpose": "answer", "outcome": "done", "text": "x", "wake": wakeOf("b", "r")})
@@ -191,7 +191,7 @@ func TestLeadingMentionOfATextFinalIsOnlyAMentionWhenStructured(t *testing.T) {
 
 // ---- send_chat_message: say(message) ----
 
-func TestSendChatMessageIsReplacedBySayMessageUnderTheFlag(t *testing.T) {
+func TestSendChatMessageIsReplacedByMessageMessageUnderTheFlag(t *testing.T) {
 	for _, structured := range []bool{true, false} {
 		var has, hasSay bool
 		s, _ := dmRunMode(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
@@ -208,7 +208,7 @@ func TestSendChatMessageIsReplacedBySayMessageUnderTheFlag(t *testing.T) {
 
 // The beats keep send_chat_message's cap and its target: the run's own
 // conversation, three at most.
-func TestSayMessageKeepsTheChatMessageCapAndTarget(t *testing.T) {
+func TestMessageMessageKeepsTheChatMessageCapAndTarget(t *testing.T) {
 	var errs []error
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		for i := 0; i < 4; i++ {
@@ -299,8 +299,8 @@ func TestScheduledBlockerAsPlainTextFailsTheRunUnderTheFlag(t *testing.T) {
 
 // A say(answer) with sources completes the run and the occurrence counts as
 // delivered, exactly as the receipt did.
-func TestScheduledSayAnswerCountsAsDeliveredInTheOccurrence(t *testing.T) {
-	f := newDedupeFixture(t, &scheduledSayEngine{})
+func TestScheduledMessageAnswerCountsAsDeliveredInTheOccurrence(t *testing.T) {
+	f := newDedupeFixture(t, &scheduledMessageEngine{})
 	got := runScheduledOnce(t, f)
 	if got.Status != "done" {
 		t.Fatalf("run = %+v", got)
@@ -317,8 +317,8 @@ func TestScheduledSayAnswerCountsAsDeliveredInTheOccurrence(t *testing.T) {
 }
 
 // A text-only final with no completion record gets the single review, in the
-// say protocol's words, and the run completes through say(answer).
-func TestScheduledFinalReviewAsksForSayAnswerUnderTheFlag(t *testing.T) {
+// Message protocol's words, and the run completes through say(answer).
+func TestScheduledFinalReviewAsksForMessageAnswerUnderTheFlag(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{content: "All checks done."},
 		fakeStep{calls: []fakeCall{{"c1", "send_message", `{"purpose":"answer","outcome":"done","text":"The synthetic report.","sources":["synthetic source"]}`}}})
@@ -412,7 +412,7 @@ func TestBudgetPartialTextKeepsItsHeuristicsWhenNotStructured(t *testing.T) {
 
 // ---- Haiku adherence: a required tool call where it was measured ----
 
-func TestForceSayFollowsTheMeasuredPolicy(t *testing.T) {
+func TestForceMessageFollowsTheMeasuredPolicy(t *testing.T) {
 	dm := Conversation{Kind: "dm", UserVisible: true}
 	group := Conversation{Kind: "group", UserVisible: true}
 	hidden := Conversation{Kind: "dm"}
@@ -434,8 +434,8 @@ func TestForceSayFollowsTheMeasuredPolicy(t *testing.T) {
 		{"haiku scheduled descendant", dm, Run{scheduleTask: &Message{}}, "claude-haiku-5-5", false},
 		{"haiku triage", dm, Run{Kind: runKindTriage}, "claude-haiku-5-5", false},
 	} {
-		if got := forceSayFor(tc.c, tc.r, tc.model); got != tc.want {
-			t.Errorf("%s: forceSayFor = %v, want %v", tc.name, got, tc.want)
+		if got := forceMessageFor(tc.c, tc.r, tc.model); got != tc.want {
+			t.Errorf("%s: forceMessageFor = %v, want %v", tc.name, got, tc.want)
 		}
 	}
 }
@@ -481,7 +481,7 @@ func TestRunRequestsForcedToolUseOnlyForAHaikuDMUnderTheFlag(t *testing.T) {
 // The one-time review refuses the first say(answer); the identical answer
 // re-sent afterwards is accepted (the refusal is retryable, not permanent) and
 // the run ends there with no further model call.
-func TestIdenticalSayAnswerAfterTheReviewRefusalIsRecorded(t *testing.T) {
+func TestIdenticalMessageAnswerAfterTheReviewRefusalIsRecorded(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "create_work_item", `{"kind":"task","title":"Check the numbers"}`}}},
 		fakeStep{calls: []fakeCall{{"c2", "send_message", `{"purpose":"answer","outcome":"done","text":"The complete answer covers 3 items."}`}}},
@@ -505,7 +505,7 @@ func TestIdenticalSayAnswerAfterTheReviewRefusalIsRecorded(t *testing.T) {
 // A scheduled run's say(answer) is its receipt: after tool work it is reviewed
 // once, with the scheduled reminder, and the re-sent answer is recorded and
 // delivered.
-func TestScheduledSayAnswerAfterToolWorkIsReviewedOnce(t *testing.T) {
+func TestScheduledMessageAnswerAfterToolWorkIsReviewedOnce(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "create_work_item", `{"kind":"task","title":"Check the numbers"}`}}},
 		fakeStep{calls: []fakeCall{{"c2", "send_message", `{"purpose":"answer","outcome":"done","text":"The scheduled report lists 3 items.","sources":["synthetic source"]}`}}},
@@ -582,7 +582,7 @@ func TestScheduledRunResumedAfterTheRecordedAnswerDeliversOnceWithoutAModelCall(
 	if _, ok, err := f.server.store.claimRun(context.Background(), run.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := f.server.store.recordSayAnswerWith(run.ID, "crash-call", "The recorded scheduled report.", sayAnswerExtras{Sources: []string{"synthetic source"}}); err != nil {
+	if err := f.server.store.recordMessageAnswerWith(run.ID, "crash-call", "The recorded scheduled report.", messageAnswerExtras{Sources: []string{"synthetic source"}}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.server.store.db.Exec(`UPDATE runs SET status='queued' WHERE id=?`, run.ID); err != nil {
@@ -613,7 +613,7 @@ func TestGroupWakeAfterAResumedAnsweredRunStartsExactlyOneMentionRun(t *testing.
 	if _, ok, err := f.server.store.claimRun(context.Background(), root.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := f.server.store.recordSayAnswerWith(root.ID, "crash-call", "Asked the metaphor Bot.", sayAnswerExtras{Wake: wakeOf2(f.meta.ID, "write the metaphor")}); err != nil {
+	if err := f.server.store.recordMessageAnswerWith(root.ID, "crash-call", "Asked the metaphor Bot.", messageAnswerExtras{Wake: wakeOf2(f.meta.ID, "write the metaphor")}); err != nil {
 		t.Fatal(err)
 	}
 	if _, err := f.server.store.db.Exec(`UPDATE runs SET status='queued' WHERE id=?`, root.ID); err != nil {
@@ -685,11 +685,11 @@ func TestAnswerAfterPostingAndHandingOffIsRefused(t *testing.T) {
 // description), and a group reply answers the latest message only. Flag-off
 // prompts keep their old wording.
 func TestGroupPromptsStateTheLatestMessagePrinciple(t *testing.T) {
-	if !strings.Contains(sayToolDescription, "delegated") {
+	if !strings.Contains(messageToolDescription, "delegated") {
 		t.Fatal("the say description does not say what follows delegation")
 	}
 	for _, banned := range []string{"for example", "e.g.", "such as", "instead of", " not "} {
-		if strings.Contains(strings.ToLower(sayToolDescription), banned) {
+		if strings.Contains(strings.ToLower(messageToolDescription), banned) {
 			t.Fatalf("the say description carries %q", banned)
 		}
 	}
@@ -748,14 +748,14 @@ func TestLatestMessageLineIsBesideTheRequestOfAnUnaddressedGroupMessage(t *testi
 	}
 }
 
-func TestForceSayOperatorSwitch(t *testing.T) {
+func TestForceMessageOperatorSwitch(t *testing.T) {
 	dm := Conversation{Kind: "dm", UserVisible: true}
 	t.Setenv("TOFI_FORCE_SAY", "false")
-	if forceSayFor(dm, Run{}, "claude-haiku-5-5") {
+	if forceMessageFor(dm, Run{}, "claude-haiku-5-5") {
 		t.Fatal("TOFI_FORCE_SAY=false must turn the forcing off")
 	}
 	t.Setenv("TOFI_FORCE_SAY", "")
-	if !forceSayFor(dm, Run{}, "claude-haiku-5-5") {
+	if !forceMessageFor(dm, Run{}, "claude-haiku-5-5") {
 		t.Fatal("forcing is on by default")
 	}
 }
