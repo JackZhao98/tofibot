@@ -132,6 +132,8 @@ export interface Conversation {
   bot_ids: string[];
   last_user_message_at?: string;
   working_bot_ids?: string[];
+  /** One-line status of each Bot working in (or, for a DM, on behalf of) this conversation, newest run first. */
+  working_status?: { bot_id: string; run_id: string; kind: "progress" | "tool" | "queued" | "thinking"; text?: string; tool?: string }[];
   updated_at: string;
   last_message?: {
     id: string;

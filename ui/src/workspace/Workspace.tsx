@@ -2387,10 +2387,17 @@ export function Workspace() {
     const task = conversation.task_state;
     const unread = conversation.unread_count ?? 0;
     const indicator = rowIndicator(task, unread, motion === "working");
+    // A Bot working in the background says what it is doing on its row: the
+    // run's latest progress note, else its current tool, else a plain
+    // queued/thinking word. It replaces the last-message preview while live.
+    const working = conversation.working_status?.[0];
+    const workingLine = !working ? "" : working.kind === "progress" ? working.text ?? ""
+      : working.kind === "tool" && working.tool ? toolActionLabel({ name: working.tool, arguments: "" })
+      : working.kind === "queued" ? t("live.waiting_start") : t("live.thinking");
     const dnd = draggable || pinned;
     const zone = pinned ? "dock" : inKnownProject(conversation) ? "folder" : "list";
     const draw = () => <SidebarRow as="button" data-sidebar-flip={conversation.id} data-dnd-id={dnd ? conversation.id : undefined} data-dnd-zone={dnd ? zone : undefined} aria-keyshortcuts={dnd ? "Alt+ArrowUp Alt+ArrowDown" : undefined} data-hint={sidebarFolded ? conversation.name : undefined}
-      aria-label={[conversation.name, task ? taskStateLabel(task) : "", indicator === "working" && !task ? t("sidebar.working") : "", conversation.unread_count ? t("sidebar.unread", { count: conversation.unread_count }) : ""].filter(Boolean).join(t("sidebar.label_separator"))}
+      aria-label={[conversation.name, task ? taskStateLabel(task) : "", indicator === "working" && !task ? workingLine || t("sidebar.working") : "", conversation.unread_count ? t("sidebar.unread", { count: conversation.unread_count }) : ""].filter(Boolean).join(t("sidebar.label_separator"))}
       className={pinned ? "contact-row pin-tile" : "contact-row conversation-row"} compact={sidebarFolded} active={activeId === conversation.id} unread={unread > 0} data-unread={unread > 0 ? "" : undefined}
       onClick={() => rowCalls.current.focus(conversation.id)}
       onPointerEnter={event => { if (event.pointerType === "mouse") { window.clearTimeout(prefetchTimer.current); prefetchTimer.current = window.setTimeout(() => prefetchConversation(conversation.id), 80); } }}
@@ -2399,11 +2406,11 @@ export function Workspace() {
       onContextMenu={(event) => { event.preventDefault(); rowCalls.current.menu(conversation.id, event.clientX, event.clientY); }}
       avatar={<RowLead name={conversation.name} botId={botId} group={conversation.kind === "group"} working={indicator === "working"} />}
       label={<><span className="contact-name">{conversation.name}</span>{bot?.is_primary && <PrimaryBadge />}</>}
-      meta={preview}
+      meta={workingLine || preview}
       {...rowStatus(indicator, unread)} />;
     // A row is drawn again only when something it shows changed (`sig` lists all of it): a drop, a refresh or a message elsewhere
     // does not render sixty rows. Its handlers read the live conversation through `rowCalls`, so the drawn closure may be older.
-    return <MemoRow key={conversation.id} sig={JSON.stringify([conversation.id, conversation.name, conversation.kind, preview, botId, bot?.is_primary, indicator, unread, conversation.unread_count, task ? taskStateLabel(task) : "", activeId === conversation.id, sidebarFolded, dnd, zone, i18n.language])} draw={draw} />;
+    return <MemoRow key={conversation.id} sig={JSON.stringify([conversation.id, conversation.name, conversation.kind, preview, workingLine, botId, bot?.is_primary, indicator, unread, conversation.unread_count, task ? taskStateLabel(task) : "", activeId === conversation.id, sidebarFolded, dnd, zone, i18n.language])} draw={draw} />;
   }
 
   function pinTile(conversation: Conversation) { return conversationRow(conversation, true, true); }
