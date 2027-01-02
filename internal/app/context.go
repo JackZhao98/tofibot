@@ -738,6 +738,12 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 			used += len([]rune(unfinished))
 		}
 	}
+	if r.Kind != runKindTriage {
+		if commitments := s.store.commitmentsContext(bot.ID); commitments != "" && used+len([]rune(commitments)) <= maxHistoryRunes {
+			pm = append(pm, runtime.Message{Role: "user", Content: commitments})
+			used += len([]rune(commitments))
+		}
+	}
 	// What the Bot waits on, the task it holds and the events stored for it.
 	updates, updateIDs := s.store.taskUpdatesBlock(bot.ID, c.ID, r.ID)
 	for i, block := range []string{s.store.waitingOnContext(bot.ID), s.store.taskRecordContext(r.ID), updates} {
