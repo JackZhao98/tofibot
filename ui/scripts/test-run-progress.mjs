@@ -4,7 +4,7 @@ import { openUiModules } from "./ui-modules.mjs";
 const modules = await openUiModules();
 
 try {
-  const { foldCompletedProgress } = await modules.load("/src/runProgress.ts");
+  const { foldCompletedProgress, latestProgressByRun, progressStatusText } = await modules.load("/src/runProgress.ts");
   const run = { id: "run", conversation_id: "c", bot_id: "bot", status: "done", created_at: "2026-10-01T00:00:00Z", updated_at: "2026-10-01T00:00:00Z" };
   const msg = (seq, kind, content) => ({ id: `m${seq}`, conversation_id: "c", seq, role: "assistant", ...(kind ? { kind } : {}), run_id: "run", content, created_at: "2026-10-01T00:00:00Z" });
   const ids = (list) => list.map(m => m.id);
@@ -36,6 +36,8 @@ try {
   assert.deepEqual(ids(withFinal.visible), ["m2"]);
   assert.deepEqual(ids(withFinal.progressByFinalId.get("m2")), ["m1"], "activity still reaches it");
   console.log("run progress checks: PASS (answer visible, <progress> folded, legacy folded, incident shape)");
+assert.equal(progressStatusText("Checking RunActivity.tsx now. More detail follows."), "Checking RunActivity.tsx now.");
+  assert.deepEqual(latestProgressByRun([msg(1, "progress", "Starting the audit."), msg(2, "progress", "Finishing the audit.")]).run.text, "Finishing the audit.");
 } finally {
   await modules.close();
 }

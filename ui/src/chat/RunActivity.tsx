@@ -12,7 +12,8 @@ import { TofiIcon as Icon } from "../icons";
 import { createContext, Suspense, useContext, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { BotAvatar, type AvatarMotion } from "../BotAvatar";
 import { activeBotRuns } from "../botActivity";
-import { activeToolForRun, isComputerAction, orderToolActivities, toolActionLabel, toolAttemptIssues } from "../toolTimeline";
+import { activeToolForRun, isComputerAction, orderToolActivities, toolAttemptIssues, toolStatusLabel } from "../toolTimeline";
+import { progressStatusText, type ProgressNote } from "../runProgress";
 import { buildRetryFamilies, isTerminalRun } from "../runFamily";
 import type { Bot, Message, Run, StreamDraft, ToolActivity, ToolActivityRunSummary } from "../types";
 import { MOTION, EASE } from "../motion";
@@ -65,14 +66,17 @@ export function LiveRunStatus({ run, botName, showName }: { run: Run; botName: s
   return <CompactLiveLine label={`${label}${run.finishing_reason === "approval_expired" ? "" : ` · ${formatRunDuration(seconds * 1000, false)}`}`} botId={run.bot_id} botName={botName} at={run.created_at} showName={showName} ariaLabel={t("live.status_label", { name: botName })} />;
 }
 /** A working run outside a task block while Activity is hidden: its current step as one line, no step list. */
-function LiveToolLine({ runId, items, now, botName, senderId }: { runId: string; items: ToolActivity[]; now: number; botName: string; senderId?: string }) {
+function LiveToolLine({ runId, items, notes = [], now, botName, senderId }: { runId: string; items: ToolActivity[]; notes?: Message[]; now: number; botName: string; senderId?: string }) {
   const { t } = useTranslation("chat");
   const finishing = useContext(ExpiryFinishingContext).has(runId);
   const runStart = useContext(RunStartContext).get(runId);
   const { reveal } = useContext(ActivityViewContext);
   const current = activeToolForRun(items, runId) ?? items.find(item => item.status === "queued");
   const seconds = runStart !== undefined ? Math.max(0, Math.floor((now - runStart) / 1000)) : undefined;
-  const label = finishing ? t("live.finishing") : `${current ? toolActionLabel(current) : t("live.thinking")}${seconds === undefined ? "" : ` · ${formatRunDuration(seconds * 1000, false)}`}`;
+  const note = notes.at(-1);
+  const noteText = note ? progressStatusText(note.content) : "";
+  const noteFresh = Boolean(noteText && note && (!current || Date.parse(note.created_at) >= Date.parse(current.started_at)));
+  const label = finishing ? t("live.finishing") : `${noteFresh ? noteText : current ? toolStatusLabel(current) : t("live.thinking")}${seconds === undefined ? "" : ` · ${formatRunDuration(seconds * 1000, false)}`}`;
   return <CompactLiveLine label={label} botId={senderId ?? items[0]?.bot_id ?? ""} botName={botName} at={new Date(runStart ?? now).toISOString()} showName={Boolean(senderId)} ariaLabel={t("live.status_label", { name: botName })} onOpen={() => reveal(runId)} />;
 }
 /** Short run durations keep their tenths; longer runs read as minutes and hours. */
@@ -112,7 +116,7 @@ function LiveLabel({ run, label, name, onOpenRun }: { run: Run; label: string; n
   return <button type="button" className="working-label working-live" aria-expanded="false" onClick={() => onOpenRun(run.id)}><LiveMark /><span className="working-live-text">{text}</span></button>;
 }
 export type RunSignal = { thinking?: string; retryUntil?: number };
-export function WorkingMembers({ isGroup, companionBotId, companionMotion, workingBotIds, runs, drafts, botById, toolActivities, signals = {}, connected, liveStatus, onOpenRun }: { liveStatus?: (run: Run) => string; onOpenRun?: (runId: string) => void; isGroup: boolean; companionBotId?: string; companionMotion?: AvatarMotion; workingBotIds: string[]; drafts: StreamDraft[]; runs: Run[]; botById: Map<string, Bot>; toolActivities: ToolActivity[]; signals?: Record<string, RunSignal>; connected: boolean }) {
+export function WorkingMembers({ isGroup, companionBotId, companionMotion, workingBotIds, runs, drafts, botById, toolActivities, signals = {}, progressNotes = {}, connected, liveStatus, onOpenRun }: { progressNotes?: Record<string, ProgressNote>; liveStatus?: (run: Run) => string; onOpenRun?: (runId: string) => void; isGroup: boolean; companionBotId?: string; companionMotion?: AvatarMotion; workingBotIds: string[]; drafts: StreamDraft[]; runs: Run[]; botById: Map<string, Bot>; toolActivities: ToolActivity[]; signals?: Record<string, RunSignal>; connected: boolean }) {
   const { t } = useTranslation("chat");
   const [now, setNow] = useState(() => Date.now());
   const rowRef = useRef<HTMLDivElement | null>(null);
@@ -167,7 +171,9 @@ export function WorkingMembers({ isGroup, companionBotId, companionMotion, worki
     if (liveStatus && retryIn <= 0) return `${liveStatus(run)} · ${formatRunDuration(runSeconds * 1000, false)}`;
     const thinking = retryIn > 0 ? t("working.busy_retry_in", { count: retryIn }) : signal?.thinking ? t("live.thinking_about", { headline: signal.thinking }) : t("live.thinking");
     const seconds = Number.isFinite(runSeconds) ? runSeconds : 0;
-    return currentTool ? `${toolActionLabel(currentTool)} · ${seconds}s` : writing ? `${t("working.composing")} · ${seconds}s` : `${thinking} · ${seconds}s`;
+    const note = progressNotes[run.id];
+    const noteFresh = Boolean(note && (!currentTool || Date.parse(note.at) >= Date.parse(currentTool.started_at)));
+    return noteFresh && note ? `${note.text} · ${seconds}s` : currentTool ? `${toolStatusLabel(currentTool)} · ${seconds}s` : writing ? `${t("working.composing")} · ${seconds}s` : `${thinking} · ${seconds}s`;
   };
   if (isGroup) {
     const groupRuns = visible.filter(run => ["running", "waiting", "queued"].includes(run.status)).sort((a, b) => {
@@ -245,7 +251,7 @@ export function ToolActivityList({ activities, progress = [], summaries = [], su
   }).sort((a, b) => compareQuestionTime(a.notes[0]?.created_at ?? a.items[0]?.started_at ?? a.summary?.started_at ?? "", b.notes[0]?.created_at ?? b.items[0]?.started_at ?? b.summary?.started_at ?? "") || a.runId.localeCompare(b.runId));
   const shown = grouped.filter(group => view.show || view.revealed.has(group.runId) || activeRunIds.has(group.runId));
   if (!shown.length) return null;
-  return <div className="work-details" aria-label={t("tools.details")}>{shown.map(({ runId, items, notes, summary, summaryError, summaryLoading: loadingSummary }) => !view.show && !view.revealed.has(runId) ? <LiveToolLine key={runId} runId={runId} items={items} now={now} botName={botById.get(items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "")?.name ?? "Bot"} senderId={group ? items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "" : undefined} /> : <ToolActivityRun key={runId} runId={runId} items={items} notes={notes} summary={summary} summaryError={summaryError} summaryLoading={loadingSummary} detail={details[runId]} onLoadDetails={onLoadDetails} onRetrySummary={onRetrySummary} live={activeRunIds.has(runId)} now={now} timezone={timezone} botName={botById.get(items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "")?.name ?? "Bot"} senderId={group ? items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "" : undefined} />)}</div>;
+  return <div className="work-details" aria-label={t("tools.details")}>{shown.map(({ runId, items, notes, summary, summaryError, summaryLoading: loadingSummary }) => !view.show && !view.revealed.has(runId) ? <LiveToolLine key={runId} runId={runId} items={items} notes={notes} now={now} botName={botById.get(items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "")?.name ?? "Bot"} senderId={group ? items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "" : undefined} /> : <ToolActivityRun key={runId} runId={runId} items={items} notes={notes} summary={summary} summaryError={summaryError} summaryLoading={loadingSummary} detail={details[runId]} onLoadDetails={onLoadDetails} onRetrySummary={onRetrySummary} live={activeRunIds.has(runId)} now={now} timezone={timezone} botName={botById.get(items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "")?.name ?? "Bot"} senderId={group ? items[0]?.bot_id ?? notes[0]?.sender_bot_id ?? summary?.bot_id ?? "" : undefined} />)}</div>;
 }
 type ToolRunProps = { senderId?: string; runId: string; items: ToolActivity[]; notes: Message[]; summary?: ToolActivityRunSummary; summaryError?: string; summaryLoading?: boolean; detail?: ToolDetailState; onLoadDetails?: (runId: string, offset: number) => Promise<void>; onRetrySummary?: (runId: string) => void; live: boolean; now: number; timezone: string; botName: string };
 function toolSummaryIssues(summary?: ToolActivityRunSummary): string {

@@ -34,3 +34,23 @@ export function foldCompletedProgress(messages: Message[], runs: Run[]) {
   });
   return { visible, progressByFinalId };
 }
+
+export type ProgressNote = { text: string; at: string };
+
+/** One status-line sentence from a progress note: first line, first sentence, capped. */
+export function progressStatusText(content: string): string {
+  const line = content.replace(/[*_`#]/g, "").split("\n").map(part => part.trim()).find(Boolean) ?? "";
+  const sentence = line.split(/(?<=[.!?\u3002\uff01\uff1f])\s+/)[0]?.trim() ?? "";
+  return sentence.length > 90 ? `${sentence.slice(0, 90).trimEnd()}…` : sentence;
+}
+
+/** The newest progress note per run, for the working status line. */
+export function latestProgressByRun(messages: Message[]): Record<string, ProgressNote> {
+  const latest: Record<string, ProgressNote> = {};
+  for (const message of [...messages].sort((a, b) => a.seq - b.seq)) {
+    if (message.role !== "assistant" || message.kind !== "progress" || !message.run_id) continue;
+    const text = progressStatusText(message.content);
+    if (text) latest[message.run_id] = { text, at: message.created_at };
+  }
+  return latest;
+}

@@ -264,7 +264,15 @@ export function toolStepDetail(activity: Pick<ToolActivity, "name" | "arguments"
     }
   } catch { /* Fall back to the allowlisted preview. */ }
   const preview = toolArgumentPreview(activity);
-  return preview && !/^[a-z]+\.[a-z_]+$/i.test(preview) ? preview : undefined;
+  return preview && !/^[a-z]+\.[a-z_]+$/.test(preview) ? preview : undefined;
+}
+
+/** The status-line label for a running tool: the action plus the object it touches
+ * ("Checking documents · RunActivity.tsx"), when the allowlisted detail names one. */
+export function toolStatusLabel(activity: Pick<ToolActivity, "name" | "arguments">, locale?: Language): string {
+  const action = toolActionLabel(activity, locale);
+  const detail = toolStepDetail(activity);
+  return detail ? `${action} · ${detail}` : action;
 }
 
 export function buildToolRunAnchors<T extends { run_id: string }>(messages: Message[], values: T[], runs: Run[] = []): ToolRunAnchors<T> {

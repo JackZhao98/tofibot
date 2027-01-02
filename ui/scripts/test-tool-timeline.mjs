@@ -5,7 +5,7 @@ import { openUiModules } from "./ui-modules.mjs";
 const ui = await openUiModules({ language: "zh-CN" });
 
 try {
-  const { activeToolForRun, buildToolRunAnchors, buildToolSummaryAnchors, buildToolTimeline, elapsedToolSeconds, orderToolActivities, toolActionLabel, toolArgumentPreview, toolAttemptIssues, toolDisplayLabel, toolDisplayState, toolStepDetail, toolStepTitle } = await ui.load("/src/toolTimeline.ts");
+  const { activeToolForRun, buildToolRunAnchors, buildToolSummaryAnchors, buildToolTimeline, elapsedToolSeconds, orderToolActivities, toolActionLabel, toolArgumentPreview, toolAttemptIssues, toolDisplayLabel, toolDisplayState, toolStepDetail, toolStatusLabel, toolStepTitle } = await ui.load("/src/toolTimeline.ts");
   const { mergeMessageTimeline, precedingBlockBotIds, previousRenderedIndex } = await ui.load("/src/messageTimeline.ts");
   const { taskPhaseVisible } = await ui.load("/src/taskIssuePresentation.ts");
   const { foldCompletedProgress } = await ui.load("/src/runProgress.ts");
@@ -37,6 +37,8 @@ try {
   assert(toolActionLabel({ name: "computer_action", arguments: '{"action":"browser.navigate"}' }) === "正在浏览网页", "browser action must identify browsing");
   assert(toolActionLabel({ name: "computer_action", arguments: '{"action":"desktop.click"}' }) === "正在操作 Bot 电脑", "desktop action must identify computer use");
   assert(toolActionLabel({ name: "tofi_read", arguments: "{}" }) === "正在检查文档", "read tool must identify document work");
+  assert(toolStatusLabel({ name: "tofi_read", arguments: '{"path":"ui/src/chat/RunActivity.tsx"}' }) === "正在检查文档 · RunActivity.tsx", "status label names the file object");
+  assert(toolStatusLabel({ name: "tofi_shell", arguments: "{}" }) === "正在运行命令", "status label without an object stays plain");
   assert(toolActionLabel({ name: "tofi_shell", arguments: "{}" }) === "正在运行命令", "shell action must identify command work");
   assert(toolActionLabel({ name: "computer_action", arguments: "broken" }) === "正在操作 Bot 电脑", "malformed action must not guess specifics");
   assert(toolActionLabel({ name: "search_mcp_tools", arguments: "{}" }) === "正在查找可用工具", "tool discovery is not web browsing");

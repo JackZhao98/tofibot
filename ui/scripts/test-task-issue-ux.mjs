@@ -239,7 +239,9 @@ try {
   assert(uhtml.includes(locale==="en"?"Result needs checking":"结果待核实"),`${locale}: the step row carries the status`);
  }
  const App=await server.ssrLoadModule("/src/thinkingHeadline.ts");
- assert.equal(App.thinkingHeadline("I role for myself too—something like a planner for later"),"","plain prose is never sliced into a status");
+ assert.equal(App.thinkingHeadline("I role for myself too—something like a planner for later"),"","mid-sentence prose is never sliced into a status");
+ assert.equal(App.thinkingHeadline("First I check the file. Now checking RunActivity.tsx for the label."),"Now checking RunActivity.tsx for the label","last complete sentence is the headline");
+ assert.equal(App.thinkingHeadline("正在检查状态行。"),"正在检查状态行","CJK sentence headline");
  assert.equal(App.thinkingHeadline("**Choosing a name**\nThe user wants"),"Choosing a name");
  assert.equal(App.thinkingHeadline("**Working out which of the available tools fits best here**"),"Working out which of the available tools fits best here");
  console.log("PASS 9: recovered definite failure has no card, profile step is named, uncertain action leaves only a row status, thinking status is never a mid-sentence slice");
