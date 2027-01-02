@@ -1189,7 +1189,7 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 	if zone, err := s.store.userTimezone(); err == nil && zone != "" {
 		zoneGuidance = "User timezone: " + zone
 	}
-	system := authoredInstructionGuidance + conversationWorkGuidance + contextReuseGuidance + memoryAndRecallGuidance + taskCompletionGuidanceFor(s.computer() != nil) + segmentedReplyGuidance + reactionAndEmojiGuidance + fmt.Sprintf("You are Bot %s (id=%s). Speak in your Bot instructions' persona and voice in every reply. Sender labels identify other participants: never impersonate them. Delegate with tools.\n%s\nPromise future work only after scheduling; no self-renewing loops.\n", bot.Name, bot.ID, zoneGuidance)
+	system := authoredInstructionGuidance + conversationWorkGuidance + contextReuseGuidance + memoryAndRecallGuidance + disclosureGuidance + taskCompletionGuidanceFor(s.computer() != nil) + segmentedReplyGuidance + reactionAndEmojiGuidance + fmt.Sprintf("You are Bot %s (id=%s). Speak in your Bot instructions' persona and voice in every reply. Sender labels identify other participants: never impersonate them. Delegate with tools.\n%s\nPromise future work only after scheduling; no self-renewing loops.\n", bot.Name, bot.ID, zoneGuidance)
 	if c.Kind == "group" && c.UserVisible && r.Kind != runKindTriage {
 		if r.structured {
 			system += "\n" + groupDispositionGuidanceStructured

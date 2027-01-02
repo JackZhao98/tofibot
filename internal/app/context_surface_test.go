@@ -144,7 +144,7 @@ func TestMemoryContextIsNewestFirstWithAliases(t *testing.T) {
 	run := contextSurfaceRun(t, s, conv, bot, "hello")
 	messages, _ := s.buildContextParts(conv, run, bot)
 	block := memoryBlock(messages)
-	newest, oldest := strings.Index(block, "[m:"+ids[2][:8]+"] newest"), strings.Index(block, "[m:"+ids[0][:8]+"] oldest")
+	newest, oldest := strings.Index(block, "[m:"+ids[2][:8]+" disclosure=private] newest"), strings.Index(block, "[m:"+ids[0][:8]+" disclosure=private] oldest")
 	if newest < 0 || oldest < 0 || newest > oldest {
 		t.Fatalf("memory block not newest-first with aliases: %q", block)
 	}
