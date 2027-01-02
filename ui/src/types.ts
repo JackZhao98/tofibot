@@ -496,6 +496,20 @@ export interface MemoryEntry extends Memory {
   source_at?: string;
 }
 
+/** One row of GET /api/commitments: a cross-session promise the Bot carries. */
+export interface Commitment {
+  id: string;
+  bot_id: string;
+  conversation_id?: string;
+  title: string;
+  detail?: string;
+  status: "open" | "done" | "dropped";
+  next_followup_at?: string;
+  created_at: string;
+  updated_at: string;
+  closed_at?: string;
+}
+
 /** GET /api/computer/capabilities, and `computer` in GET /api/config. */
 export interface ComputerCapability {
   /** "none": the server runs without a computer; "kvm": the Firecracker Worker. */
