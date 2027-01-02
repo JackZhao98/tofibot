@@ -1,4 +1,4 @@
-.tb-gen { width:100%; max-width:var(--chat-max,760px); min-width:0; margin-block:var(--space-2); background:var(--surface); border:var(--border-1,1px) solid var(--line); border-radius:var(--radius-sm); overflow:hidden; overflow-wrap:anywhere; }
+.tb-gen { width:100%; max-width:var(--chat-max,760px); min-width:0; margin-block:var(--space-2); background:var(--surface); border:var(--border-1,1px) solid var(--line); border-radius:var(--radius-lg); overflow:hidden; overflow-wrap:anywhere; }
 .tb-gen-title { margin:0; padding:var(--space-3) var(--space-4) 0; font:var(--type-row-title); color:var(--ink); overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
 .tb-gen-block { padding:var(--space-3) var(--space-4) var(--space-4); }
 .tb-gen-block + .tb-gen-block { border-top:var(--border-1,1px) solid var(--line); }

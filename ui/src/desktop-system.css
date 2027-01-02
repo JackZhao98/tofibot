@@ -49,12 +49,9 @@ html[data-desktop="darwin"] .detail-backdrop{top:48px;height:auto}
    the capsule is the resting state and the open card lies over the chat on a scrim. One duration and curve for the morph, the
    chat's track and the header (--m-panel-in, --ease-out); reduced motion is instant. */
 @media (min-width:768px) {
-  /* The chat's dotted ground is the window's: it runs under and around the floating card to the window's left and bottom edges, and
-     stays put while the card morphs (owner 2026-12-15). The chat's own Ground layer is hidden so the two grids cannot drift apart; the
-     card lays its tint over a solid --bg, so the dots do not show through the list. */
-  html[data-desktop="darwin"] .workspace-grid { background-color:var(--bg); background-image:var(--dot-grid),var(--ground-glow); background-size:var(--dot-step) var(--dot-step),auto,auto,auto; background-position:calc(var(--dot-step) / 2) calc(var(--dot-step) / 2),0 0,0 0,0 0; background-repeat:repeat,no-repeat,no-repeat,no-repeat; }
+  /* Plain ground (P0-3 de-layer): no dot grid under the workspace; the glow alone stays. The empty state keeps its dots. */
+  html[data-desktop="darwin"] .workspace-grid { background-color:var(--bg); background-image:var(--ground-glow); background-repeat:no-repeat; }
   html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane { background:transparent; }
-  html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane > .tb-ground { display:none; }
   html[data-desktop="darwin"] .workspace .workspace-grid { --sidebar-width:280px; }
   html[data-desktop="darwin"] .workspace .workspace-grid:is(.sidebar-collapsed,.mac-narrow) { --sidebar-width:0px; }
   html[data-desktop="darwin"] .workspace .workspace-grid > .chat-pane { grid-column:2; grid-row:1; }
