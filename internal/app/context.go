@@ -407,7 +407,11 @@ const groupLatestMessageLine = "Reply to the person's latest message alone and r
 // the system text, where a name the model believes it knows slips past it.
 const lookupNoteLine = "A name or term in the message that you do not recognize, or a named work, product, person or event even if the name seems familiar, is searched before you answer or ask."
 
-const reactionAndEmojiGuidance = "Use a reaction, not a short message, to confirm, agree, acknowledge or take on work; it never changes task state. Emoji sparingly.\n"
+// reactionAndEmojiGuidance gates reactions on social judgment, not keyword
+// matching: a vocabulary list makes the Bot react to everything or nothing.
+// The gate question (would a friend tap this?) decides whether; only then
+// does choice matter, concrete thing first, emotion second.
+const reactionAndEmojiGuidance = "Reactions are social judgment, not keyword matching. Before reacting, ask: would a friend tap a reaction on this message? Jokes, warm moments, small wins, thanks, and good news earn one; plain reports, instructions, and routine updates do not, however emoji-able their words. When the gate passes, prefer the emoji of the concrete thing in the message (a melon joke gets the melon) over a generic emotion emoji. Restraint is the signal: at most one reaction per turn, and skip it if you reacted to either of the last two person messages. A reaction can replace a short confirm/agree/acknowledge message; it never changes task state. Emoji in your own text stay rare.\n"
 
 // Shared by scheduled roots and descendants; occurrence receipts remain run-specific.
 const scheduledResultGuidance = "\nSchedule status: use [schedule states], not old messages.\nOnce you have the assigned result and its sources, call complete_scheduled_task with both (source names/URLs), then give the same concise result as your final answer. If blocked after fallback, explain why without calling complete_scheduled_task."
