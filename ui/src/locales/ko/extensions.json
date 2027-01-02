@@ -472,7 +472,7 @@
     "setup": "설정 필요",
     "paused": "일시중지됨",
     "not_connected": "연결되지 않음",
-    "reauth": "인증이 만료되었습니다"
+    "reauth": "재인증 필요"
   },
   "vm": {
     "cancel": "승인 취소",

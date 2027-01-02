@@ -472,7 +472,7 @@
     "setup": "設定が必要",
     "paused": "一時停止中",
     "not_connected": "未接続",
-    "reauth": "認証の有効期限が切れました"
+    "reauth": "再認可が必要"
   },
   "vm": {
     "cancel": "認可をキャンセル",

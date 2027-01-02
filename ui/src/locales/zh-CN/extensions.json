@@ -472,7 +472,7 @@
     "setup": "需要设置",
     "paused": "已暂停",
     "not_connected": "未连接",
-    "reauth": "授权已失效"
+    "reauth": "需重新授权"
   },
   "vm": {
     "cancel": "取消授权",

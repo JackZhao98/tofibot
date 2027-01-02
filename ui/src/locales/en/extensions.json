@@ -478,7 +478,7 @@
     "setup": "Setup needed",
     "paused": "Paused",
     "not_connected": "Not connected",
-    "reauth": "Authorization expired"
+    "reauth": "Reauthorization needed"
   },
   "vm": {
     "cancel": "Cancel authorization",
