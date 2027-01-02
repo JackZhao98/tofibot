@@ -42,14 +42,6 @@
 .tool-message .tool-activity-list{padding-left:12px}
 .tool-message .tool-activity summary{justify-content:flex-start;flex-wrap:wrap}
 
-/* The composer floats over the scroll surface; only the field is frosted. */
-.workspace .composer{position:absolute;inset:auto 0 0;z-index:var(--z-chrome);padding:10px 24px max(16px,env(safe-area-inset-bottom));background:none;isolation:isolate}
-.workspace .composer .composer-row{min-height:56px;padding:5px 6px;border:1px solid color-mix(in srgb,var(--ink) 9%,transparent);border-radius:var(--radius-xl);background:var(--glass-strong);-webkit-backdrop-filter:var(--glass-blur);backdrop-filter:var(--glass-blur);box-shadow:0 0 0 0 transparent}
-@media(prefers-reduced-transparency:reduce){.workspace .composer .composer-row{background:var(--surface)}}
-.workspace .composer-row:has(:focus-visible){box-shadow:0 0 0 2px var(--surface),0 0 0 4px var(--focus);border-color:var(--focus)}
-.workspace .composer-row>.send-button{width:44px;height:44px;min-width:44px;flex-basis:44px}
-.workspace .composer-row>.dictation-button{width:44px;height:44px;min-width:44px;flex:0 0 44px}
-.workspace .composer-row textarea{min-height:44px;padding:10px 0}
 .related-message-link,.message-notice .related-message-link{max-width:100%;min-height:32px;gap:7px;padding:5px 9px;border:1px solid var(--line);border-radius:var(--radius-md);background:var(--surface);color:var(--ink-soft);font-size:12px;line-height:20px;text-align:left}
 .related-message-link:hover{border-color:var(--line)}
 .related-message-link>span:first-child,.related-message-avatars{flex-shrink:0}
@@ -161,13 +153,6 @@
 /* Give the identity more room without making the whole header feel padded. */
 .message-scroll{padding-inline:clamp(12px,3vw,48px)}
 @keyframes bubble-arrive{0%{transform:scale(.87,.9)}70%{transform:scale(1.007,1.01)}100%{transform:scale(1)}}
-/* Composer uses one 48px vertical rhythm; textarea is block-level to avoid
-   the inline baseline gap that displaced the placeholder relative to buttons. */
-.composer-row{align-items:center;min-height:64px;padding:7px 8px;gap:6px;border-radius:var(--radius-xl)}
-.composer-input-wrap{display:flex;align-items:center;padding:0 6px}
-.composer-row textarea{display:block;min-height:48px;line-height:24px;padding:12px 0;margin:0}
-.composer-row>.send-button{width:48px;height:48px;min-width:48px;flex:0 0 48px;margin:0;align-self:center;display:grid;place-items:center}
-.composer-row>.send-button:disabled{background:var(--hover);color:var(--muted)}
 .dictation-button{display:grid;place-items:center;padding:0;border:0;border-radius:50%;background:transparent;color:var(--ink-soft)}
 .dictation-button:hover{background:var(--hover);color:var(--ink)}
 .dictation-button.is-listening{color:var(--danger-text);background:color-mix(in srgb,var(--danger) 12%,transparent);animation:dictation-pulse 1.4s var(--ease-inout) infinite}
@@ -179,50 +164,13 @@
 }
 .empty-group-composer{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:16px 20px;color:var(--muted);font-size:13px}
 .empty-group-composer button{min-height:38px}
-/* Composer follows the v2 control reference without changing its message flow. */
-.workspace .composer .composer-row {
-  display:grid; grid-template-columns:36px minmax(0,1fr) 36px 40px;
-  grid-template-rows:minmax(48px,auto) 40px; column-gap:4px; row-gap:0;
-  min-height:64px; padding:10px 10px 10px 14px; border:var(--c-composer-border);
-  border-radius:20px; background:var(--glass-strong); box-shadow:var(--c-composer-shadow);
-}
-.workspace .composer .composer-input-wrap {
-  grid-column:1/-1; grid-row:1; width:100%; padding:0 4px;
-}
+/* Composer grid placement (visual definition is the single block below). */
+.workspace .composer .composer-input-wrap { grid-column:1/-1; grid-row:1; width:100%; }
 .workspace .composer-row>.dictation-button { grid-column:3; grid-row:2; }
 .workspace .composer-row>.send-button { grid-column:4; grid-row:2; }
-.workspace .composer .composer-row:has(:focus-visible) {
-  border-color:var(--ink); box-shadow:var(--c-composer-shadow);
-}
-.workspace .composer-row textarea,.workspace .composer-row textarea:focus,
-.workspace .composer-row textarea:hover {
-  min-height:44px; padding:10px 4px; border:0; border-radius:0;
-  background:transparent; box-shadow:none; transform:none; font:15px/1.5 var(--font-body);
-}
-.workspace .composer-row>.dictation-button {
-  width:36px; height:36px; min-width:36px; flex-basis:36px;
-  padding:0; border:0; border-radius:var(--radius-md); background:transparent;
-  box-shadow:none; color:var(--muted);
-}
-.workspace .composer-row>.dictation-button:hover {
-  background:var(--surface-2); box-shadow:none; color:var(--ink);
-}
-.workspace .composer-row>.send-button {
-  width:40px; height:40px; min-width:40px; flex-basis:40px; margin-left:4px;
-  padding:0; border:2px solid var(--line); border-radius:var(--radius-md);
-  background:var(--tomato); color:var(--on-block); box-shadow:var(--shadow-sm);
-}
 .workspace .composer-row>.send-button:not(:disabled):hover {
   background:color-mix(in srgb,var(--tomato) 88%,var(--surface)); color:var(--on-block);
   transform:translate(-1px,-1px); box-shadow:3px 4px 0 var(--on-block);
-}
-.workspace .composer-row>.send-button:disabled {
-  border:1.5px dashed var(--line); background:transparent; color:var(--muted); box-shadow:none;
-}
-@media (prefers-reduced-transparency:reduce) {
-  .workspace .composer .composer-row {
-    background:var(--surface); -webkit-backdrop-filter:none; backdrop-filter:none;
-  }
 }
 .view-only-message.is-user .view-only-message-bubble { color:var(--ink); }
 .workspace,.workspace .chat-pane {
@@ -289,18 +237,20 @@
 .workspace .conversation-empty { background:var(--dot-grid) 0 0/var(--dot-step) var(--dot-step); border:1px solid var(--line); border-radius:16px; min-height:240px; }
 .workspace .conversation-empty h2 { color:var(--ink); font:600 20px/1.3 var(--font-display); }
 /* Composer remains a single semantic form, now the preview's two-level object. */
-.workspace .composer { padding:14px clamp(16px,4vw,32px) max(18px,env(safe-area-inset-bottom)); background:transparent; }
+.workspace .composer { position:absolute; inset:auto 0 0; z-index:var(--z-chrome); isolation:isolate; padding:12px clamp(16px,4vw,32px) max(16px,env(safe-area-inset-bottom)); background:transparent; }
 /* No fade, band or blur around the composer (owner, 2026-11-30); the field keeps its own frosted glass. */
 .workspace .composer .composer-row {
-  position:relative; z-index:3; min-height:104px; grid-template-rows:minmax(52px,auto) 40px;
+  position:relative; z-index:3; display:grid; align-items:center; min-height:104px; grid-template-rows:minmax(52px,auto) 40px;
   grid-template-columns:40px minmax(0,1fr) 40px 42px; column-gap:8px;
-  padding:11px 17px 13px; border:var(--c-composer-border);
+  padding:12px 16px; border:var(--c-composer-border);
   border-radius:20px; background:var(--glass-strong); box-shadow:var(--c-composer-shadow);
   -webkit-backdrop-filter:var(--glass-blur); backdrop-filter:var(--glass-blur);
 }
 .workspace .composer .composer-input-wrap { display:block; padding:0; border:0; border-radius:0; background:transparent; }
+/* Focus is one layer only: the border takes the focus colour; the resting shadow stays. */
+.workspace .composer .composer-row:has(:focus-visible) { border-color:var(--focus); }
 .workspace .composer-row textarea,.workspace .composer-row textarea:hover,.workspace .composer-row textarea:focus {
-  min-height:50px; padding:4px 4px 8px; color:var(--ink); font:15px/1.55 var(--font-body);
+  display:block; min-height:50px; margin:0; padding:4px 4px 8px; color:var(--ink); font:15px/1.55 var(--font-body);
 }
 /* Safari zooms focused inputs below 16px, including iPad; retain pinch zoom. */
 .workspace .composer-row textarea,
