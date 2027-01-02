@@ -175,10 +175,10 @@ func TestProgressAndStatusLineTextIsInTheToolDescriptions(t *testing.T) {
 			t.Fatalf("task_update lacks %q", want)
 		}
 	}
-	if !strings.Contains(sayToolDescription, "task card already shows needs no note") {
+	if !strings.Contains(messageToolDescription, "task card already shows needs no note") {
 		t.Fatal("say lacks the task card sentence")
 	}
-	low := strings.ToLower(taskUpdateToolDescription + sayToolDescription)
+	low := strings.ToLower(taskUpdateToolDescription + messageToolDescription)
 	for _, banned := range []string{"for example", "e.g."} {
 		if strings.Contains(low, banned) {
 			t.Fatalf("descriptions hold %q", banned)

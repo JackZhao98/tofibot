@@ -44,7 +44,7 @@ func SystemPromptSuffix(structured, hasTools bool) string {
 }
 
 // StructuredPromptOverheadRunes is the same suffix for a run that follows the
-// say protocol. It is shorter than SystemPromptOverheadRunes, which therefore
+// Message protocol. It is shorter than SystemPromptOverheadRunes, which therefore
 // remains a valid reservation for both.
 func StructuredPromptOverheadRunes() int {
 	return len([]rune(agent.StructuredReportPrompt(defaultToolCallsBetweenReports)))

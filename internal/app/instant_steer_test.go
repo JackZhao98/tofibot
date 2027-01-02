@@ -66,7 +66,7 @@ func TestInstantSteerCommittedWakeAndDelivery(t *testing.T) {
 
 func TestInstantSteerResetsStructuredOwner(t *testing.T) {
 	p := &holdProbe{}
-	st := newSayStreamer(p.state(func() bool { return false }))
+	st := newMessageStreamer(p.state(func() bool { return false }))
 	feedSay(st, 0)
 	if !st.state.owns("c") {
 		t.Fatal("no initial streamed draft")
@@ -97,7 +97,7 @@ func TestInstantSteerRejectsStaleHints(t *testing.T) {
 		t.Fatalf("a withdrawal left an actionable hint: %v", err)
 	}
 	sendWhileWorking(t, s, c, old, "New question.", "new")
-	if err := s.store.recordSayAnswer(old.ID, "answer", "An existing answer."); err != nil || s.store.steerPending(old.ID) {
+	if err := s.store.recordMessageAnswer(old.ID, "answer", "An existing answer."); err != nil || s.store.steerPending(old.ID) {
 		t.Fatalf("an already published answer was preemptible: %v", err)
 	}
 }

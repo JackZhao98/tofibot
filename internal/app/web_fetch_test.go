@@ -121,17 +121,17 @@ func TestWebFetchEventsLandInTheRunsEvidence(t *testing.T) {
 
 // The point-of-decision principle lives in the say contract as well as the
 // shared guidance, and carries no sample sentences, contrasts or keyword lists.
-func TestSayContractCarriesTheLookupPrinciple(t *testing.T) {
+func TestMessageContractCarriesTheLookupPrinciple(t *testing.T) {
 	for _, want := range []string{
 		"confirmed by a search in this run",
 		"presented as sourced comes from a page you opened in this run",
 		"otherwise the answer says it is from memory",
 	} {
-		if !strings.Contains(sayToolDescription, want) {
+		if !strings.Contains(messageToolDescription, want) {
 			t.Fatalf("say description lost %q", want)
 		}
 	}
-	for name, text := range map[string]string{"send_message": sayToolDescription, "group line": groupLatestMessageLine} {
+	for name, text := range map[string]string{"send_message": messageToolDescription, "group line": groupLatestMessageLine} {
 		lower := strings.ToLower(text)
 		for _, banned := range []string{"for example", "e.g.", "such as", "not just", "rather than"} {
 			if strings.Contains(lower, banned) {

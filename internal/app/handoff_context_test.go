@@ -142,10 +142,10 @@ func TestBuildContextRetryChildRetainsOriginalHandoff(t *testing.T) {
 	}
 }
 
-// Under the say protocol plain text is private and say(answer) ends the turn,
+// Under the Message protocol plain text is private and say(answer) ends the turn,
 // so the handoff block must ask for the acknowledgement as a say message (B2:
 // a delegated Bot acknowledged with its answer and never did the work).
-func TestHandoffAcknowledgementFollowsSayProtocol(t *testing.T) {
+func TestHandoffAcknowledgementFollowsMessageProtocol(t *testing.T) {
 	s, err := OpenStore(t.TempDir())
 	if err != nil {
 		t.Fatal(err)

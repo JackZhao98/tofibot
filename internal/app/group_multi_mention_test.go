@@ -192,7 +192,7 @@ func TestAddressedBotCannotBeHandedOffToOrWokenForTheSameMessage(t *testing.T) {
 
 // The say call that wakes an addressed Bot is refused before anything is
 // recorded; the Bot's next say, without the wake, publishes, and nothing loops.
-func TestSayWakingAnAddressedBotIsRefusedThenThePlainAnswerPublishes(t *testing.T) {
+func TestMessageWakingAnAddressedBotIsRefusedThenThePlainAnswerPublishes(t *testing.T) {
 	var f dedupeFixture
 	var refusals []string
 	engine := &mentionEngine{}

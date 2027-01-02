@@ -376,18 +376,18 @@ func taskCompletionGuidanceFor(computer bool) string {
 
 const segmentedReplyGuidance = "Hide internal IDs/labels. Only for an intentional reply to an earlier message, start with its exact same-chat [message_id=UUID] label. Follow newer user instructions.\n"
 
-// sayPrincipleLine is the one steering line of the say protocol. It trails the
+// messagePrincipleLine is the one steering line of the Message protocol. It trails the
 // history, next to the request it answers, where it is read last.
-const sayPrincipleLine = "Deliver your reply by calling send_message with purpose answer, including when no other tool is needed; never write the reply as plain text."
+const messagePrincipleLine = "Deliver your reply by calling send_message with purpose answer, including when no other tool is needed; never write the reply as plain text."
 
-// sayPrincipleLineScheduled is the line for a scheduled run, whose blocker is
+// messagePrincipleLineScheduled is the line for a scheduled run, whose blocker is
 // reported as plain final text because an answer records success.
-const sayPrincipleLineScheduled = "Deliver the result by calling send_message with purpose answer, with quiet true when the task's own instruction makes reporting conditional and the condition is not met; a run that cannot produce it ends with a plain-text explanation of the blocker instead."
+const messagePrincipleLineScheduled = "Deliver the result by calling send_message with purpose answer, with quiet true when the task's own instruction makes reporting conditional and the condition is not met; a run that cannot produce it ends with a plain-text explanation of the blocker instead."
 
-// sayAcknowledgeLine is the working-in-view rule at the point of decision, for
+// messageAcknowledgeLine is the working-in-view rule at the point of decision, for
 // a run whose person is waiting in a conversation they can see (D50). It sits
 // beside the request, where the first move is chosen.
-const sayAcknowledgeLine = "A person is waiting on this request. When it needs tool work, first acknowledge it in one short line in your own voice with send_message, purpose message, then do the work. Share a finding the person would want as it comes up with send_message, purpose message, and finish with send_message, purpose answer. Say that work is done only once it is done."
+const messageAcknowledgeLine = "A person is waiting on this request. When it needs tool work, first acknowledge it in one short line in your own voice with send_message, purpose message, then do the work. Share a finding the person would want as it comes up with send_message, purpose message, and finish with send_message, purpose answer. Say that work is done only once it is done."
 
 // acknowledgesBeforeWork reports whether the run is one a person waits on in a
 // user-visible conversation: their direct message or an unaddressed group
@@ -881,7 +881,7 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 			}
 			acknowledge := "Briefly acknowledge the assigning member in your own voice before substantial work, using a normal assistant message before tool calls."
 			if r.structured {
-				// Under the say protocol plain text is private and an answer ends the
+				// Under the Message protocol plain text is private and an answer ends the
 				// turn: the acknowledgement is a message or note, the answer the result.
 				acknowledge = "Briefly acknowledge the assigning member in your own voice with send_message, purpose message, before substantial work; send_message with purpose answer delivers the finished contribution and ends your turn."
 				if !c.UserVisible {
@@ -1161,12 +1161,12 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 	}
 	if r.structured {
 		if r.Kind == runKindSchedule || r.scheduleTask != nil {
-			noteText += "\n" + sayPrincipleLineScheduled + sayResultFieldsLine
+			noteText += "\n" + messagePrincipleLineScheduled + messageResultFieldsLine
 		} else {
-			noteText += "\n" + sayPrincipleLine + sayResultFieldsLine
+			noteText += "\n" + messagePrincipleLine + messageResultFieldsLine
 		}
 		if acknowledgesBeforeWork(c, r) {
-			noteText += " " + sayAcknowledgeLine
+			noteText += " " + messageAcknowledgeLine
 		}
 		if r.Kind == runKindGroupChat && c.Kind == "group" && c.UserVisible {
 			noteText += "\n" + groupLatestMessageLine

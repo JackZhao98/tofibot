@@ -17,13 +17,13 @@ import (
 	"github.com/JackZhao98/tofibot/internal/runtime"
 )
 
-func sayTestPNG() []byte {
+func messageTestPNG() []byte {
 	b, _ := base64.StdEncoding.DecodeString(strings.TrimPrefix(tinyPNGURL, "data:image/png;base64,"))
 	return b
 }
 
-func sayCall(s *Server, c Conversation, r Run, callID, args string) (string, error) {
-	return s.sayTool(c, r).Execute(runtime.WithToolCallID(context.Background(), callID), json.RawMessage(args))
+func messageCall(s *Server, c Conversation, r Run, callID, args string) (string, error) {
+	return s.messageTool(c, r).Execute(runtime.WithToolCallID(context.Background(), callID), json.RawMessage(args))
 }
 
 func attachmentCount(t *testing.T, s *Server, conv string) int {
@@ -55,7 +55,7 @@ func pictureServer(t *testing.T, hits *int) string {
 			*hits++
 		}
 		w.Header().Set("Content-Type", "image/png")
-		w.Write(sayTestPNG())
+		w.Write(messageTestPNG())
 	}))
 	t.Cleanup(srv.Close)
 	return strings.Replace(srv.URL, "127.0.0.1", "localhost", 1)
@@ -67,14 +67,14 @@ func TestSendMessageAttachesUploadAndGeneratedImageAndRefusesAnotherConversation
 	if err != nil {
 		t.Fatal(err)
 	}
-	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "picture.png", "image/png", bytes.NewReader(sayTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
+	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "picture.png", "image/png", bytes.NewReader(messageTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
 	if err != nil {
 		t.Fatal(err)
 	}
 	if _, err := s.store.stageRunAttachment(run, c, gen, "image:synthetic"); err != nil {
 		t.Fatal(err)
 	}
-	out, err := sayCall(s, c, run, "a1", `{"purpose":"answer","outcome":"done","text":"Here they are.","attachments":[{"attachment_id":"`+up.ID+`"},{"attachment_id":"`+gen.ID+`"}]}`)
+	out, err := messageCall(s, c, run, "a1", `{"purpose":"answer","outcome":"done","text":"Here they are.","attachments":[{"attachment_id":"`+up.ID+`"},{"attachment_id":"`+gen.ID+`"}]}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -92,7 +92,7 @@ func TestSendMessageAttachesUploadAndGeneratedImageAndRefusesAnotherConversation
 	if err != nil {
 		t.Fatal(err)
 	}
-	_, err = sayCall(s, c, run, "a2", `{"purpose":"message","outcome":"pending","text":"One more.","attachments":[{"attachment_id":"`+foreign.ID+`"}]}`)
+	_, err = messageCall(s, c, run, "a2", `{"purpose":"message","outcome":"pending","text":"One more.","attachments":[{"attachment_id":"`+foreign.ID+`"}]}`)
 	if code := outcomeErrCode(err); code != "attachment_other_conversation" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -100,7 +100,7 @@ func TestSendMessageAttachesUploadAndGeneratedImageAndRefusesAnotherConversation
 
 func TestSendMessageReplacesTheGeneratedImage(t *testing.T) {
 	s, c, run := runningCaptureServer(t)
-	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "raw.png", "image/png", bytes.NewReader(sayTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
+	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "raw.png", "image/png", bytes.NewReader(messageTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -109,7 +109,7 @@ func TestSendMessageReplacesTheGeneratedImage(t *testing.T) {
 	}
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
-	if _, err := sayCall(s, c, run, "r1", `{"purpose":"answer","outcome":"done","text":"Finished.","attachments":[{"url":"`+site+`/final.png","replaces_attachment_id":"`+gen.ID+`"}]}`); err != nil {
+	if _, err := messageCall(s, c, run, "r1", `{"purpose":"answer","outcome":"done","text":"Finished.","attachments":[{"url":"`+site+`/final.png","replaces_attachment_id":"`+gen.ID+`"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	if names := s.store.runAttachmentNames(run.ID); len(names) != 1 || names[0] != "final.png" {
@@ -119,9 +119,9 @@ func TestSendMessageReplacesTheGeneratedImage(t *testing.T) {
 
 func TestSendMessageAttachesABotComputerFile(t *testing.T) {
 	s, root, _ := newGuestInputServer(t)
-	old := sayAttachmentRoot
-	sayAttachmentRoot = root
-	t.Cleanup(func() { sayAttachmentRoot = old })
+	old := messageAttachmentRoot
+	messageAttachmentRoot = root
+	t.Cleanup(func() { messageAttachmentRoot = old })
 	bot, _ := s.store.CreateBot("synthetic", "", "model")
 	conv, _ := s.store.GetConversation(bot.DMConversationID)
 	_, run, _ := sendWithFiles(t, s, conv.ID, bot.ID, "build the export", "sm-1", nil, nil)
@@ -135,13 +135,13 @@ func TestSendMessageAttachesABotComputerFile(t *testing.T) {
 	if err := os.WriteFile(filepath.Join(dir, "export.zip"), []byte("zip bytes"), 0o600); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := sayCall(s, conv, run, "p0", `{"purpose":"answer","outcome":"done","text":"x","attachments":[{"path":"export.zip"}]}`); outcomeErrCode(err) != "attachment_path_invalid" {
+	if _, err := messageCall(s, conv, run, "p0", `{"purpose":"answer","outcome":"done","text":"x","attachments":[{"path":"export.zip"}]}`); outcomeErrCode(err) != "attachment_path_invalid" {
 		t.Fatalf("a relative path: %v", err)
 	}
-	if _, err := sayCall(s, conv, run, "p1", `{"purpose":"answer","outcome":"done","text":"x","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "export.zip"))+`,"computer_id":"a-persons-mac"}]}`); outcomeErrCode(err) != "attachment_source_unavailable" {
+	if _, err := messageCall(s, conv, run, "p1", `{"purpose":"answer","outcome":"done","text":"x","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "export.zip"))+`,"computer_id":"a-persons-mac"}]}`); outcomeErrCode(err) != "attachment_source_unavailable" {
 		t.Fatalf("a person's computer: %v", err)
 	}
-	out, err := sayCall(s, conv, run, "p2", `{"purpose":"answer","outcome":"done","text":"Done.","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "export.zip"))+`,"name":"report.zip"}]}`)
+	out, err := messageCall(s, conv, run, "p2", `{"purpose":"answer","outcome":"done","text":"Done.","attachments":[{"path":`+jsonQuote(filepath.Join(dir, "export.zip"))+`,"name":"report.zip"}]}`)
 	if err != nil || !strings.Contains(out, "report.zip") {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -158,7 +158,7 @@ func TestSendMessageDownloadsAPublicURLAndRefusesAPrivateOne(t *testing.T) {
 	}
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
-	out, err := sayCall(s, conv, run, "u1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/pics/cat.png"}]}`)
+	out, err := messageCall(s, conv, run, "u1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/pics/cat.png"}]}`)
 	if err != nil || !strings.Contains(out, "cat.png") {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -170,7 +170,7 @@ func TestSendMessageDownloadsAPublicURLAndRefusesAPrivateOne(t *testing.T) {
 	s.downloadTransport = nil
 	before := attachmentCount(t, s, conv.ID)
 	for _, u := range []string{strings.Replace(site, "localhost", "127.0.0.1", 1), site, "http://169.254.169.254/latest/"} {
-		_, err = sayCall(s, conv, run, "u2", `{"purpose":"message","outcome":"pending","text":"Again.","attachments":[{"url":"`+u+`/x.png"}]}`)
+		_, err = messageCall(s, conv, run, "u2", `{"purpose":"message","outcome":"pending","text":"Again.","attachments":[{"url":"`+u+`/x.png"}]}`)
 		if code := outcomeErrCode(err); code != "attachment_download_refused" {
 			t.Fatalf("%s: code %q err %v", u, code, err)
 		}
@@ -209,7 +209,7 @@ func TestSendMessageSendsACaptureByItsIDAtFullSize(t *testing.T) {
 		t.Fatalf("snapshot %v %.200s", err, bo)
 	}
 
-	if _, err := sayCall(s, c, run, "c1", `{"purpose":"answer","outcome":"done","text":"Here is the screen.","attachments":[{"attachment_id":"`+res.CaptureID+`"}]}`); err != nil {
+	if _, err := messageCall(s, c, run, "c1", `{"purpose":"answer","outcome":"done","text":"Here is the screen.","attachments":[{"attachment_id":"`+res.CaptureID+`"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	names := s.store.runAttachmentNames(run.ID)
@@ -248,7 +248,7 @@ func TestSendMessageRefusesAWithheldCaptureAndAnotherRunsCapture(t *testing.T) {
 	if json.Unmarshal([]byte(out), &res) != nil || res.CaptureID == "" {
 		t.Fatalf("result %.200s", out)
 	}
-	_, err = sayCall(s, c, run, "w1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"attachment_id":"`+res.CaptureID+`"}]}`)
+	_, err = messageCall(s, c, run, "w1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"attachment_id":"`+res.CaptureID+`"}]}`)
 	if code := outcomeErrCode(err); code != "attachment_withheld" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -261,7 +261,7 @@ func TestSendMessageRefusesAWithheldCaptureAndAnotherRunsCapture(t *testing.T) {
 		}
 		return true
 	})
-	_, err = sayCall(s, c, run, "w2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"attachment_id":"`+foreign+`"}]}`)
+	_, err = messageCall(s, c, run, "w2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"attachment_id":"`+foreign+`"}]}`)
 	if code := outcomeErrCode(err); code != "attachment_not_found" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -278,7 +278,7 @@ func TestSendMessageIsAtomicWhenAnItemFails(t *testing.T) {
 	}
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
-	_, err := sayCall(s, conv, run, "x1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/a.png"},{"attachment_id":"missing"}]}`)
+	_, err := messageCall(s, conv, run, "x1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/a.png"},{"attachment_id":"missing"}]}`)
 	o := outcomeErrCode(err)
 	if o != "attachment_not_found" || !strings.Contains(err.Error(), "attachments[1]") {
 		t.Fatalf("code %q err %v", o, err)
@@ -291,7 +291,7 @@ func TestSendMessageIsAtomicWhenAnItemFails(t *testing.T) {
 	}
 	// Two sources in one item, none in another.
 	for _, bad := range []string{`{"url":"` + site + `/a.png","path":"/x"}`, `{}`} {
-		_, err = sayCall(s, conv, run, "x2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[`+bad+`]}`)
+		_, err = messageCall(s, conv, run, "x2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[`+bad+`]}`)
 		if code := outcomeErrCode(err); code != "attachment_source_invalid" {
 			t.Fatalf("%s: code %q", bad, code)
 		}
@@ -303,7 +303,7 @@ func TestSendMessageGateRefusalDeletesTheCreatedAttachments(t *testing.T) {
 	state.review = func() bool { return true }
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
-	_, err := sayCall(s, c, run, "g1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/a.png"}]}`)
+	_, err := messageCall(s, c, run, "g1", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[{"url":"`+site+`/a.png"}]}`)
 	if code := outcomeErrCode(err); code != "answer_review" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -315,7 +315,7 @@ func TestSendMessageGateRefusalDeletesTheCreatedAttachments(t *testing.T) {
 	}
 	// The pending check refuses too, after the items resolved.
 	state.review = nil
-	_, err = sayCall(s, c, run, "g2", `{"purpose":"answer","outcome":"pending","text":"Soon.","attachments":[{"url":"`+site+`/a.png"}]}`)
+	_, err = messageCall(s, c, run, "g2", `{"purpose":"answer","outcome":"pending","text":"Soon.","attachments":[{"url":"`+site+`/a.png"}]}`)
 	if code := outcomeErrCode(err); code != "answer_pending_work" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -326,7 +326,7 @@ func TestSendMessageGateRefusalDeletesTheCreatedAttachments(t *testing.T) {
 
 func TestSendMessageMessageBindsFilesToTheSegmentNotTheAnswer(t *testing.T) {
 	s, c, run := runningCaptureServer(t)
-	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "kept.png", "image/png", bytes.NewReader(sayTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
+	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "kept.png", "image/png", bytes.NewReader(messageTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -337,7 +337,7 @@ func TestSendMessageMessageBindsFilesToTheSegmentNotTheAnswer(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	out, err := sayCall(s, c, run, "m1", `{"purpose":"message","outcome":"pending","text":"A first look.","attachments":[{"attachment_id":"`+up.ID+`"}]}`)
+	out, err := messageCall(s, c, run, "m1", `{"purpose":"message","outcome":"pending","text":"A first look.","attachments":[{"attachment_id":"`+up.ID+`"}]}`)
 	if err != nil || !strings.Contains(out, "notes.txt") {
 		t.Fatalf("%q %v", out, err)
 	}
@@ -363,7 +363,7 @@ func TestSendMessageNoteRefusesFilesAndTooManyIsRefusedFirst(t *testing.T) {
 	s.downloadTransport = http.DefaultTransport
 	hits := 0
 	site := pictureServer(t, &hits)
-	_, err := sayCall(s, conv, run, "n1", `{"purpose":"note","outcome":"pending","text":"Working.","attachments":[{"url":"`+site+`/a.png"}]}`)
+	_, err := messageCall(s, conv, run, "n1", `{"purpose":"note","outcome":"pending","text":"Working.","attachments":[{"url":"`+site+`/a.png"}]}`)
 	if code := outcomeErrCode(err); code != "attachments_not_for_note" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -371,7 +371,7 @@ func TestSendMessageNoteRefusesFilesAndTooManyIsRefusedFirst(t *testing.T) {
 	for i := 0; i < 9; i++ {
 		items = append(items, `{"url":"`+site+`/a.png"}`)
 	}
-	_, err = sayCall(s, conv, run, "n2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[`+strings.Join(items, ",")+`]}`)
+	_, err = messageCall(s, conv, run, "n2", `{"purpose":"answer","outcome":"done","text":"Here.","attachments":[`+strings.Join(items, ",")+`]}`)
 	if code := outcomeErrCode(err); code != "attachments_too_many" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -398,7 +398,7 @@ func TestSendMessageKeepsTwoFilesWithOneName(t *testing.T) {
 	s, c, run := runningCaptureServer(t)
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
-	if _, err := sayCall(s, c, run, "n1", `{"purpose":"answer","outcome":"done","text":"Two.","attachments":[{"url":"`+site+`/a/photo.png"},{"url":"`+site+`/b/photo.png"}]}`); err != nil {
+	if _, err := messageCall(s, c, run, "n1", `{"purpose":"answer","outcome":"done","text":"Two.","attachments":[{"url":"`+site+`/a/photo.png"},{"url":"`+site+`/b/photo.png"}]}`); err != nil {
 		t.Fatal(err)
 	}
 	if names := s.store.runAttachmentNames(run.ID); len(names) != 2 || names[0] != "photo.png" || names[1] != "photo.png" {
@@ -410,7 +410,7 @@ func TestSendMessageKeepsTwoFilesWithOneName(t *testing.T) {
 // file the call queued, deletes the ones it made and returns a replaced image.
 func TestSendMessageRefusalAfterStagingRestoresTheReply(t *testing.T) {
 	s, c, run := runningCaptureServer(t)
-	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "raw.png", "image/png", bytes.NewReader(sayTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
+	gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, "raw.png", "image/png", bytes.NewReader(messageTestPNG()), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -420,7 +420,7 @@ func TestSendMessageRefusalAfterStagingRestoresTheReply(t *testing.T) {
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
 	before := attachmentCount(t, s, c.ID)
-	if _, err := sayCall(s, c, run, "t1", `{"purpose":"answer","outcome":"done","text":"Finished.","task_id":"task_missing","attachments":[{"url":"`+site+`/final.png","replaces_attachment_id":"`+gen.ID+`"}]}`); err == nil {
+	if _, err := messageCall(s, c, run, "t1", `{"purpose":"answer","outcome":"done","text":"Finished.","task_id":"task_missing","attachments":[{"url":"`+site+`/final.png","replaces_attachment_id":"`+gen.ID+`"}]}`); err == nil {
 		t.Fatal("an answer for a task the Bot does not hold was accepted")
 	}
 	if names := s.store.runAttachmentNames(run.ID); len(names) != 1 || names[0] != "raw.png" {
@@ -436,7 +436,7 @@ func TestSendMessageCountsQueuedFilesOnce(t *testing.T) {
 	s, c, run := runningCaptureServer(t)
 	var items []string
 	for i := 0; i < 5; i++ {
-		gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, fmt.Sprintf("image-%d.png", i), "image/png", bytes.NewReader(append(sayTestPNG(), byte(i))), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
+		gen, err := s.store.addAttachmentOpts(context.Background(), c.ID, fmt.Sprintf("image-%d.png", i), "image/png", bytes.NewReader(append(messageTestPNG(), byte(i))), attachmentOpts{Origin: attachmentOriginGenerated, BotID: run.BotID})
 		if err != nil {
 			t.Fatal(err)
 		}
@@ -445,7 +445,7 @@ func TestSendMessageCountsQueuedFilesOnce(t *testing.T) {
 		}
 		items = append(items, `{"attachment_id":"`+gen.ID+`"}`)
 	}
-	if _, err := sayCall(s, c, run, "q1", `{"purpose":"answer","outcome":"done","text":"Five.","attachments":[`+strings.Join(items, ",")+`]}`); err != nil {
+	if _, err := messageCall(s, c, run, "q1", `{"purpose":"answer","outcome":"done","text":"Five.","attachments":[`+strings.Join(items, ",")+`]}`); err != nil {
 		t.Fatalf("five queued images named again were refused: %v", err)
 	}
 	if names := s.store.runAttachmentNames(run.ID); len(names) != 5 {
@@ -459,11 +459,11 @@ func TestSendMessageReplayedMessageAddsNoCopies(t *testing.T) {
 	s.downloadTransport = http.DefaultTransport
 	site := pictureServer(t, nil)
 	args := `{"purpose":"message","outcome":"pending","text":"A picture.","attachments":[{"url":"` + site + `/cat.png"}]}`
-	if _, err := sayCall(s, c, run, "m1", args); err != nil {
+	if _, err := messageCall(s, c, run, "m1", args); err != nil {
 		t.Fatal(err)
 	}
 	before := attachmentCount(t, s, c.ID)
-	if _, err := sayCall(s, c, run, "m1", args); err != nil {
+	if _, err := messageCall(s, c, run, "m1", args); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
 	if after := attachmentCount(t, s, c.ID); after != before {

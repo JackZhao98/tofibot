@@ -17,7 +17,7 @@ func endWithOutcome(t *testing.T, s *Store, run Run, c Conversation, outcome, te
 
 func TestAnAnswerThatReportsPendingWorkPausesTheTaskAndTheBotResumesIt(t *testing.T) {
 	s, _, c, run := continuityStore(t)
-	endWithOutcome(t, s, run, c, sayOutcomePending, "The image is square; the upload is left.")
+	endWithOutcome(t, s, run, c, messageOutcomePending, "The image is square; the upload is left.")
 	var status, reason string
 	if err := s.db.QueryRow(`SELECT status,interrupt_reason FROM work_items WHERE source='user_request'`).Scan(&status, &reason); err != nil {
 		t.Fatal(err)
@@ -43,7 +43,7 @@ func TestAnAnswerThatReportsPendingWorkPausesTheTaskAndTheBotResumesIt(t *testin
 
 func TestABlockerReportWaitsForThePersonAndContinueResolvesAgainstTheList(t *testing.T) {
 	s, b, c, run := continuityStore(t)
-	endWithOutcome(t, s, run, c, sayOutcomeBlocked, "X did not open the crop view.")
+	endWithOutcome(t, s, run, c, messageOutcomeBlocked, "X did not open the crop view.")
 	var n int
 	if err := s.db.QueryRow(`SELECT COUNT(*) FROM runs WHERE parent_run_id=?`, run.ID).Scan(&n); err != nil || n != 0 {
 		t.Fatalf("a blocked task started a run by itself: %d %v", n, err)

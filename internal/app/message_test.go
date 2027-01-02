@@ -65,7 +65,7 @@ func equalStrings(a, b []string) bool {
 	return true
 }
 
-func TestSayAnswerPublishesOnceEndsTheTurnAndTagsTheOrigin(t *testing.T) {
+func TestMessageAnswerPublishesOnceEndsTheTurnAndTagsTheOrigin(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		if _, err := say(ctx, req, "call-1", "answer", "It is half past four."); err != nil {
 			return runtime.Result{}, err
@@ -85,7 +85,7 @@ func TestSayAnswerPublishesOnceEndsTheTurnAndTagsTheOrigin(t *testing.T) {
 	}
 }
 
-func TestSaySecondAnswerIsRefused(t *testing.T) {
+func TestMessageSecondAnswerIsRefused(t *testing.T) {
 	var second, otherSecond error
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		if _, err := say(ctx, req, "call-1", "answer", "first answer"); err != nil {
@@ -104,7 +104,7 @@ func TestSaySecondAnswerIsRefused(t *testing.T) {
 }
 
 // A progress update is a real message in the chat, not a folded line.
-func TestSayNoteIsPersistedNarration(t *testing.T) {
+func TestMessageNoteIsPersistedNarration(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		if _, err := say(ctx, req, "n1", "note", "Reading the report now."); err != nil {
 			return runtime.Result{}, err
@@ -118,7 +118,7 @@ func TestSayNoteIsPersistedNarration(t *testing.T) {
 	}
 }
 
-func TestSayMessageIsASegmentCappedAtThree(t *testing.T) {
+func TestMessageMessageIsASegmentCappedAtThree(t *testing.T) {
 	var fourth error
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		for i := 1; i <= 3; i++ {
@@ -140,7 +140,7 @@ func TestSayMessageIsASegmentCappedAtThree(t *testing.T) {
 }
 
 // The provider call ID makes a replayed call return the first publication.
-func TestSayPublicationIsIdempotentPerProviderCall(t *testing.T) {
+func TestMessagePublicationIsIdempotentPerProviderCall(t *testing.T) {
 	var replay, conflict, answerReplay error
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		if _, err := say(ctx, req, "n1", "note", "step one done"); err != nil {
@@ -169,12 +169,12 @@ func TestSayPublicationIsIdempotentPerProviderCall(t *testing.T) {
 	}
 }
 
-func TestSayRejectsBadArguments(t *testing.T) {
+func TestMessageRejectsBadArguments(t *testing.T) {
 	var errs []error
 	dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		_, e1 := say(ctx, req, "x1", "nothing", "text")
 		_, e2 := say(ctx, req, "x2", "answer", "   ")
-		_, e3 := say(ctx, req, "x3", "note", strings.Repeat("n", maxSayNoteRunes+1))
+		_, e3 := say(ctx, req, "x3", "note", strings.Repeat("n", maxMessageNoteRunes+1))
 		_, e4 := callTool(ctx, req, "send_message", "x4", map[string]any{"purpose": "answer", "outcome": "done"})
 		errs = []error{e1, e2, e3, e4}
 		_, err := say(ctx, req, "a1", "answer", "fine")
@@ -190,7 +190,7 @@ func TestSayRejectsBadArguments(t *testing.T) {
 // Purpose gates follow the run: a scheduled run answers only after its
 // completion receipt and has no mid-run message; a group turn that respond
 // already ended cannot answer.
-func TestSayPurposeGatesByRunKind(t *testing.T) {
+func TestMessagePurposeGatesByRunKind(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{Content: "plain"}, nil
 	}))
@@ -206,7 +206,7 @@ func TestSayPurposeGatesByRunKind(t *testing.T) {
 	}
 	live.Kind = runKindSchedule
 	live.structured = true
-	tool := s.sayTool(c, live)
+	tool := s.messageTool(c, live)
 	ctx := runtime.WithToolCallID(context.Background(), "g1")
 	if _, err := tool.Execute(ctx, json.RawMessage(`{"purpose":"message","outcome":"pending","text":"hi"}`)); err == nil {
 		t.Fatal("a scheduled run was offered a mid-run message")
@@ -227,7 +227,7 @@ func TestSayPurposeGatesByRunKind(t *testing.T) {
 	if done, err := s.store.scheduleReceipt(live.ID); err != nil || !done {
 		t.Fatalf("receipt after the answer = %v, %v", done, err)
 	}
-	rec, ok := s.store.sayAnswer(live.ID)
+	rec, ok := s.store.messageAnswer(live.ID)
 	if !ok || len(rec.Sources) != 1 || rec.Sources[0] != "synthetic source" {
 		t.Fatalf("recorded sources = %+v ok=%v", rec, ok)
 	}
@@ -235,7 +235,7 @@ func TestSayPurposeGatesByRunKind(t *testing.T) {
 
 // Sources belong to scheduled answers, and the tool schema offers only the
 // fields a run can use.
-func TestSayOffersWakeInGroupsAndSourcesInScheduledRuns(t *testing.T) {
+func TestMessageOffersWakeInGroupsAndSourcesInScheduledRuns(t *testing.T) {
 	_, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{Content: "plain"}, nil
 	}))
@@ -243,7 +243,7 @@ func TestSayOffersWakeInGroupsAndSourcesInScheduledRuns(t *testing.T) {
 	dm := Conversation{Kind: "dm", UserVisible: true}
 	group := Conversation{Kind: "group", UserVisible: true}
 	props := func(c Conversation, r Run) map[string]any {
-		return s.sayTool(c, r).Parameters["properties"].(map[string]any)
+		return s.messageTool(c, r).Parameters["properties"].(map[string]any)
 	}
 	if p := props(dm, run); p["wake"] != nil || p["sources"] != nil {
 		t.Fatalf("a DM says wake or sources: %v", p)
@@ -262,12 +262,12 @@ func TestSayOffersWakeInGroupsAndSourcesInScheduledRuns(t *testing.T) {
 	if p := props(dm, sched); p["wake"] != nil || p["sources"] == nil {
 		t.Fatalf("scheduled say: %v", p)
 	}
-	if s.sayTool(group, run).Strict {
+	if s.messageTool(group, run).Strict {
 		t.Fatal("say with optional fields cannot be strict")
 	}
 }
 
-func TestSayAfterRespondEndedTheTurnIsRefusedAndViceVersa(t *testing.T) {
+func TestMessageAfterRespondEndedTheTurnIsRefusedAndViceVersa(t *testing.T) {
 	var f dedupeFixture
 	engine := &mentionEngine{}
 	f = newDedupeFixture(t, engine)
@@ -349,7 +349,7 @@ func TestPlainTextBetweenToolsIsPublishedWhenTheFlagIsOff(t *testing.T) {
 
 // A model that does speak through say: its answer ends the run on that very
 // model call, and the plain text before it never reaches the chat.
-func TestSayAnswerEndsTheRealLoopWithoutAnotherModelCall(t *testing.T) {
+func TestMessageAnswerEndsTheRealLoopWithoutAnotherModelCall(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{content: "Let me answer.", calls: []fakeCall{{"c1", "send_message", `{"purpose":"answer","outcome":"done","text":"Half past four."}`}, {"c2", "list_memory", `{}`}}},
 		fakeStep{content: "an extra model call that must not happen"})
@@ -379,7 +379,7 @@ func TestSayAnswerEndsTheRealLoopWithoutAnotherModelCall(t *testing.T) {
 
 // The request carries purpose before text so the host knows where a draft
 // goes before the text starts, and only say asks for strict schemas.
-func TestSayToolSchemaListsPurposeFirst(t *testing.T) {
+func TestMessageToolSchemaListsPurposeFirst(t *testing.T) {
 	model := newFakeModel(t, fakeStep{content: "hi"})
 	serverWithModel(t, model, true)
 	body := model.requests()[0]
@@ -392,13 +392,13 @@ func TestSayToolSchemaListsPurposeFirst(t *testing.T) {
 		t.Fatalf("purpose must precede text in the schema: %.400s", tail)
 	}
 	for _, banned := range []string{"for example", "e.g.", "such as"} {
-		if strings.Contains(strings.ToLower(sayToolDescription), banned) {
+		if strings.Contains(strings.ToLower(messageToolDescription), banned) {
 			t.Fatalf("the tool description carries example wording %q", banned)
 		}
 	}
 }
 
-func TestSayIsNotOfferedWhenTheFlagIsOff(t *testing.T) {
+func TestMessageIsNotOfferedWhenTheFlagIsOff(t *testing.T) {
 	model := newFakeModel(t, fakeStep{content: "hi"})
 	serverWithModel(t, model, false)
 	if strings.Contains(model.requests()[0], `"name":"send_message"`) {
@@ -436,7 +436,7 @@ func TestRunWithOnlyASayNoteEndsByPromotingIt(t *testing.T) {
 }
 
 // Internal text alone is not an answer, and no fixed sentence replaces it.
-func TestRunWithNoTextAndNoSayFailsWithTheTypedCode(t *testing.T) {
+func TestRunWithNoTextAndNoMessageFailsWithTheTypedCode(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{}, req.OnAssistantTurn(1, "Checking the clock service.")
 	}))
@@ -540,14 +540,14 @@ func (e *countingEngine) Run(ctx context.Context, req runtime.Request) (runtime.
 // The process dies after say(answer) recorded the answer and before the run
 // published it. The resumed run finishes from that record with no model call
 // and publishes the answer exactly once.
-func TestResumeAfterCrashMidSayPublishesTheAnswerOnceWithoutAModelCall(t *testing.T) {
+func TestResumeAfterCrashMidMessagePublishesTheAnswerOnceWithoutAModelCall(t *testing.T) {
 	f := crashedRun(t, "send_message")
 	s, err := openStore(f.dir, false)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// The crash left the say call in flight; its answer had been recorded.
-	if err := s.recordSayAnswer(f.run.ID, "call-b", "The recorded answer."); err != nil {
+	if err := s.recordMessageAnswer(f.run.ID, "call-b", "The recorded answer."); err != nil {
 		t.Fatal(err)
 	}
 	if err := s.Close(); err != nil {
@@ -606,16 +606,16 @@ func TestRecordedAnswerIsTheOnlyAnswerAcrossRestarts(t *testing.T) {
 	if _, ok, err := s.claimRun(context.Background(), run.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := s.recordSayAnswer(run.ID, "call-1", "one"); err != nil {
+	if err := s.recordMessageAnswer(run.ID, "call-1", "one"); err != nil {
 		t.Fatal(err)
 	}
-	if err := s.recordSayAnswer(run.ID, "call-1", "one"); err != nil {
+	if err := s.recordMessageAnswer(run.ID, "call-1", "one"); err != nil {
 		t.Fatalf("replay: %v", err)
 	}
-	if err := s.recordSayAnswer(run.ID, "call-2", "two"); err == nil {
+	if err := s.recordMessageAnswer(run.ID, "call-2", "two"); err == nil {
 		t.Fatal("a second answer was recorded")
 	}
-	if rec, ok := s.sayAnswer(run.ID); !ok || rec.Text != "one" || rec.CallID != "call-1" {
+	if rec, ok := s.messageAnswer(run.ID); !ok || rec.Text != "one" || rec.CallID != "call-1" {
 		t.Fatalf("record = %+v %v", rec, ok)
 	}
 }
@@ -633,7 +633,7 @@ func deltaTexts(t *testing.T, s *Store, convID string) []string {
 
 // A scripted loop streams a say call the way a provider does: the answer
 // appears in the draft fragment by fragment, then becomes the message.
-func TestSayTextStreamsIntoTheDraftAndBecomesTheMessage(t *testing.T) {
+func TestMessageTextStreamsIntoTheDraftAndBecomesTheMessage(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		// Plain text of the same response comes first and is replaced.
 		req.OnDelta("Sure, let me write that down.")
@@ -672,7 +672,7 @@ func TestSayTextStreamsIntoTheDraftAndBecomesTheMessage(t *testing.T) {
 
 // The loop publishes a response's plain text before its tools run. When a say
 // call's text is what the draft holds, that note must not take the bubble.
-func TestInternalTextOfAnAnsweringResponseDoesNotTakeTheSayBubble(t *testing.T) {
+func TestInternalTextOfAnAnsweringResponseDoesNotTakeTheMessageBubble(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		req.OnDelta("Let me answer.")
 		time.Sleep(70 * time.Millisecond)
@@ -700,7 +700,7 @@ func TestInternalTextOfAnAnsweringResponseDoesNotTakeTheSayBubble(t *testing.T) 
 	}
 }
 
-func TestSayNoteStreamsIntoTheDraftThenPostsInPlace(t *testing.T) {
+func TestMessageNoteStreamsIntoTheDraftThenPostsInPlace(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		req.OnToolCallDelta(runtime.ToolCallDelta{Index: 0, ID: "call-n", Name: "send_message"})
 		for _, frag := range []string{`{"purpose":"note","outcome":"pending","text":"Checking `, `the inbox."}`} {
@@ -724,7 +724,7 @@ func TestSayNoteStreamsIntoTheDraftThenPostsInPlace(t *testing.T) {
 }
 
 // An answer that fails a gate does not leave its text sitting in the draft.
-func TestRefusedSayClearsItsStreamedDraft(t *testing.T) {
+func TestRefusedMessageClearsItsStreamedDraft(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		if _, err := say(ctx, req, "a1", "answer", "first answer"); err != nil {
 			return runtime.Result{}, err
@@ -859,7 +859,7 @@ func (m engineByBot) Run(ctx context.Context, req runtime.Request) (runtime.Resu
 // say(answer) is a group turn's last act: a model that would keep going after
 // it is not asked to. (respond(reply) is gone under the flag; see
 // TestRespondRefusesReplyUnderTheFlag.)
-func TestGroupSayAnswerEndsTheTurn(t *testing.T) {
+func TestGroupMessageAnswerEndsTheTurn(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "send_message", `{"purpose":"answer","outcome":"done","text":"Spaces, and let a formatter decide."}`}}},
 		fakeStep{content: "a model call that must not happen"})
@@ -930,7 +930,7 @@ func TestEmptyResponseWithoutAHandoffStillAsksToContinue(t *testing.T) {
 }
 
 // The one steering line trails the history, next to the request it answers.
-func TestSayPrincipleLineSitsBesideTheRequestOnlyWhenStructured(t *testing.T) {
+func TestMessagePrincipleLineSitsBesideTheRequestOnlyWhenStructured(t *testing.T) {
 	s, err := NewServer(Config{DataDir: t.TempDir()})
 	if err != nil {
 		t.Fatal(err)
@@ -945,14 +945,14 @@ func TestSayPrincipleLineSitsBesideTheRequestOnlyWhenStructured(t *testing.T) {
 	for _, structured := range []bool{false, true} {
 		run.structured = structured
 		pm, system := s.buildContextParts(c, run, b)
-		if strings.Contains(system, sayPrincipleLine) {
+		if strings.Contains(system, messagePrincipleLine) {
 			t.Fatal("the steering line belongs beside the request, not in the cached system text")
 		}
 		if len(pm) < 2 {
 			t.Fatalf("context = %+v", pm)
 		}
 		note, last := pm[len(pm)-2], pm[len(pm)-1]
-		if has := strings.Contains(note.Content, sayPrincipleLine); has != structured {
+		if has := strings.Contains(note.Content, messagePrincipleLine); has != structured {
 			t.Fatalf("structured=%v: line present=%v in %q", structured, has, note.Content)
 		}
 		if !strings.Contains(last.Content, "What is a hash map?") {
@@ -964,7 +964,7 @@ func TestSayPrincipleLineSitsBesideTheRequestOnlyWhenStructured(t *testing.T) {
 // A final draft sent back for review used to reset the say streamer when the
 // next response started a say call, dropping every fragment after the first.
 // The answer must keep growing in the draft fragment by fragment.
-func TestSayStreamAfterAReviewDraftKeepsEveryFragment(t *testing.T) {
+func TestMessageStreamAfterAReviewDraftKeepsEveryFragment(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		const draft = "A first attempt at the answer."
 		req.OnDelta(draft)
@@ -1001,10 +1001,10 @@ func TestSayStreamAfterAReviewDraftKeepsEveryFragment(t *testing.T) {
 }
 
 // Finding 8: notes are bounded like messages.
-func TestSayNoteIsCappedPerRun(t *testing.T) {
+func TestMessageNoteIsCappedPerRun(t *testing.T) {
 	var last error
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
-		for i := 1; i <= maxSayNotes; i++ {
+		for i := 1; i <= maxMessageNotes; i++ {
 			if _, err := say(ctx, req, fmt.Sprintf("n%d", i), "note", fmt.Sprintf("progress %d", i)); err != nil {
 				return runtime.Result{}, err
 			}
@@ -1016,7 +1016,7 @@ func TestSayNoteIsCappedPerRun(t *testing.T) {
 	if last == nil || !strings.Contains(last.Error(), "limit") {
 		t.Fatalf("note over the cap: %v", last)
 	}
-	if rows := assistantRows(t, s.store, run.ConversationID); len(rows) != maxSayNotes+1 {
+	if rows := assistantRows(t, s.store, run.ConversationID); len(rows) != maxMessageNotes+1 {
 		t.Fatalf("rows = %d", len(rows))
 	}
 }

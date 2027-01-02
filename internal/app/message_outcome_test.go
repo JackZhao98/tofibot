@@ -12,7 +12,7 @@ import (
 
 // outcomeFixture is a claimed run with a registered say state, driven through
 // the say tool directly.
-func outcomeFixture(t *testing.T, kind string) (*Server, Conversation, Run, *sayRunState) {
+func outcomeFixture(t *testing.T, kind string) (*Server, Conversation, Run, *messageRunState) {
 	t.Helper()
 	// No run is enqueued, so no conversation worker exists: the claim below cannot race one that read the run as
 	// queued (a fixture that first executed a run left its worker to pick this one up).
@@ -41,13 +41,13 @@ func outcomeFixture(t *testing.T, kind string) (*Server, Conversation, Run, *say
 	}
 	live.structured = true
 	live.Kind = kind
-	st := &sayRunState{checksPending: !saySendsSources(live)}
-	s.sayRuns.Store(live.ID, st)
+	st := &messageRunState{checksPending: !messageSendsSources(live)}
+	s.messageRuns.Store(live.ID, st)
 	return s, c, live, st
 }
 
-func sayOutcome(s *Server, c Conversation, r Run, callID, args string) error {
-	_, err := s.sayTool(c, r).Execute(runtime.WithToolCallID(context.Background(), callID), json.RawMessage(args))
+func messageOutcome(s *Server, c Conversation, r Run, callID, args string) error {
+	_, err := s.messageTool(c, r).Execute(runtime.WithToolCallID(context.Background(), callID), json.RawMessage(args))
 	return err
 }
 
@@ -64,16 +64,16 @@ func outcomeErrCode(err error) string {
 func TestPendingAnswerIsSentBackOnceThenAccepted(t *testing.T) {
 	s, c, r, _ := outcomeFixture(t, "")
 	args := `{"purpose":"answer","outcome":"pending","text":"Sounds good, ready to start."}`
-	if code := outcomeErrCode(sayOutcome(s, c, r, "p1", args)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "p1", args)); code != "answer_pending_work" {
 		t.Fatalf("first pending answer code = %q", code)
 	}
-	if _, ok := s.store.sayAnswer(r.ID); ok {
+	if _, ok := s.store.messageAnswer(r.ID); ok {
 		t.Fatal("a refused answer was recorded")
 	}
-	if err := sayOutcome(s, c, r, "p2", args); err != nil {
+	if err := messageOutcome(s, c, r, "p2", args); err != nil {
 		t.Fatalf("identical re-send: %v", err)
 	}
-	if _, ok := s.store.sayAnswer(r.ID); !ok {
+	if _, ok := s.store.messageAnswer(r.ID); !ok {
 		t.Fatal("accepted answer not recorded")
 	}
 }
@@ -85,7 +85,7 @@ func TestDoneBlockedAndMissingOutcomeAreAccepted(t *testing.T) {
 		`{"purpose":"answer","text":"No outcome given."}`,
 	} {
 		s, c, r, st := outcomeFixture(t, "")
-		if err := sayOutcome(s, c, r, "d1", args); err != nil {
+		if err := messageOutcome(s, c, r, "d1", args); err != nil {
 			t.Fatalf("%s: %v", args, err)
 		}
 		if st.pendingCheck.Load() {
@@ -97,14 +97,14 @@ func TestDoneBlockedAndMissingOutcomeAreAccepted(t *testing.T) {
 func TestDelegatedNeedsAWakeOrAHandoff(t *testing.T) {
 	args := `{"purpose":"answer","outcome":"delegated","text":"Handing the rest over."}`
 	s, c, r, _ := outcomeFixture(t, "")
-	if code := outcomeErrCode(sayOutcome(s, c, r, "g1", args)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "g1", args)); code != "answer_pending_work" {
 		t.Fatalf("delegated without wake or handoff code = %q", code)
 	}
 
 	s, c, r, _ = outcomeFixture(t, "")
 	c.Kind, c.UserVisible, c.BotIDs = "group", true, []string{r.BotID, "other-member"}
 	wake := `{"purpose":"answer","outcome":"delegated","text":"Over to you.","wake":[{"bot_id":"other-member","request":"carry it out"}]}`
-	if err := sayOutcome(s, c, r, "g2", wake); err != nil {
+	if err := messageOutcome(s, c, r, "g2", wake); err != nil {
 		t.Fatalf("delegated with wake: %v", err)
 	}
 
@@ -112,7 +112,7 @@ func TestDelegatedNeedsAWakeOrAHandoff(t *testing.T) {
 	if _, err := s.store.db.Exec(`UPDATE runs SET handoff_count=1 WHERE id=?`, r.ID); err != nil {
 		t.Fatal(err)
 	}
-	if err := sayOutcome(s, c, r, "g3", args); err != nil {
+	if err := messageOutcome(s, c, r, "g3", args); err != nil {
 		t.Fatalf("delegated with handoff: %v", err)
 	}
 }
@@ -123,7 +123,7 @@ func TestPendingAnswerAfterSchedulingIsAccepted(t *testing.T) {
 		if _, err := s.store.db.Exec(`INSERT INTO tool_activities(conversation_id,bot_id,run_id,call_id,name,status,started_at,updated_at) VALUES(?,?,?,'sch',?,'completed','2026-09-29T11:01:00Z','2026-09-29T11:01:00Z')`, c.ID, r.BotID, r.ID, name); err != nil {
 			t.Fatal(err)
 		}
-		if err := sayOutcome(s, c, r, "s1", `{"purpose":"answer","outcome":"pending","text":"Scheduled for tomorrow."}`); err != nil {
+		if err := messageOutcome(s, c, r, "s1", `{"purpose":"answer","outcome":"pending","text":"Scheduled for tomorrow."}`); err != nil {
 			t.Fatalf("%s: %v", name, err)
 		}
 	}
@@ -134,14 +134,14 @@ func TestScheduledRunIsNotGatedOnOutcome(t *testing.T) {
 	if st.checksPending {
 		t.Fatal("a scheduled run checks pending work")
 	}
-	if err := sayOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"pending","text":"Recorded.","sources":["synthetic source"]}`); err != nil {
+	if err := messageOutcome(s, c, r, "k1", `{"purpose":"answer","outcome":"pending","text":"Recorded.","sources":["synthetic source"]}`); err != nil {
 		t.Fatalf("scheduled pending answer: %v", err)
 	}
 }
 
 func TestInvalidOutcomeIsRefused(t *testing.T) {
 	s, c, r, _ := outcomeFixture(t, "")
-	err := sayOutcome(s, c, r, "x1", `{"purpose":"answer","outcome":"later","text":"Whatever."}`)
+	err := messageOutcome(s, c, r, "x1", `{"purpose":"answer","outcome":"later","text":"Whatever."}`)
 	if code := outcomeErrCode(err); code != "say_outcome_invalid" {
 		t.Fatalf("code = %q (%v)", code, err)
 	}
@@ -151,19 +151,19 @@ func TestPendingCheckDoesNotConsumeTheReview(t *testing.T) {
 	s, c, r, st := outcomeFixture(t, "")
 	reviews := 0
 	st.review = func() bool { reviews++; return reviews == 1 }
-	if code := outcomeErrCode(sayOutcome(s, c, r, "r1", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_pending_work" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "r1", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_pending_work" {
 		t.Fatalf("code = %q", code)
 	}
 	if reviews != 0 {
 		t.Fatal("the pending send-back spent the completion review")
 	}
-	if code := outcomeErrCode(sayOutcome(s, c, r, "r2", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_review" {
+	if code := outcomeErrCode(messageOutcome(s, c, r, "r2", `{"purpose":"answer","outcome":"pending","text":"Will do."}`)); code != "answer_review" {
 		t.Fatalf("code = %q", code)
 	}
 }
 
-func TestSayBaseSchemaListsEveryPropertyRequiredInOrder(t *testing.T) {
-	schema := sayToolSchema()
+func TestMessageBaseSchemaListsEveryPropertyRequiredInOrder(t *testing.T) {
+	schema := messageToolSchema()
 	b, _ := json.Marshal(schema)
 	body := string(b)
 	if !strings.Contains(body, `"required":["purpose","outcome","text"]`) || !strings.Contains(body, `"additionalProperties":false`) {
@@ -174,14 +174,14 @@ func TestSayBaseSchemaListsEveryPropertyRequiredInOrder(t *testing.T) {
 	}
 }
 
-func feedSayWith(st *sayStreamer, frags ...string) {
+func feedMessageWith(st *messageStreamer, frags ...string) {
 	st.Delta(runtime.ToolCallDelta{Index: 0, ID: "c", Name: "send_message"})
 	for _, f := range frags {
 		st.Delta(runtime.ToolCallDelta{Index: 0, Arguments: f})
 	}
 }
 
-func pendingStreamState(p *holdProbe) *sayRunState {
+func pendingStreamState(p *holdProbe) *messageRunState {
 	st := p.state(func() bool { return false })
 	st.checksPending = true
 	return st
@@ -200,7 +200,7 @@ func TestPendingAnswerTextIsHeldAndDoneAnswerStreams(t *testing.T) {
 		{"blocked", []string{`{"purpose":"answer","outcome":"blocked","text":"Hello there"}`}, "Hello there"},
 	} {
 		p := &holdProbe{}
-		feedSayWith(newSayStreamer(pendingStreamState(p)), tc.frags...)
+		feedMessageWith(newMessageStreamer(pendingStreamState(p)), tc.frags...)
 		if p.raw.String() != tc.want {
 			t.Fatalf("%s: draft = %q, want %q", tc.name, p.raw.String(), tc.want)
 		}
@@ -209,7 +209,7 @@ func TestPendingAnswerTextIsHeldAndDoneAnswerStreams(t *testing.T) {
 	p := &holdProbe{}
 	st := pendingStreamState(p)
 	st.pendingCheck.Store(true)
-	feedSayWith(newSayStreamer(st), `{"purpose":"answer","outcome":"pending","text":"Hello there"}`)
+	feedMessageWith(newMessageStreamer(st), `{"purpose":"answer","outcome":"pending","text":"Hello there"}`)
 	if p.raw.String() != "Hello there" {
 		t.Fatalf("spent check: draft = %q", p.raw.String())
 	}

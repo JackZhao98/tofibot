@@ -10,7 +10,7 @@ If evidence is still missing after a source failure, consider another relevant, 
 If no permitted method can complete the task, explain the concrete blocker without calling complete_scheduled_task. This is a single final review, not permission to broaden the task.`
 
 // scheduleFinalReminderStructured is the same single repair for a run that
-// follows the say protocol, where the answer is the receipt.
+// follows the Message protocol, where the answer is the receipt.
 const scheduleFinalReminderStructured = `This scheduled execution has no successful completion record yet: the record is your answer, delivered with send_message. Review the user's requested deliverable, fields, and categories against the actual tool results already in this conversation before ending.
 ` + "Read your draft sentence by sentence against the tool results.\n" + replyMatchesRecordPrinciple + `
 If a requested item remains unresolved, continue the remaining authorized work with relevant available and permitted tools while capacity remains. Give partial results only when a concrete blocker prevents completion. If the requested result is supported by the evidence, deliver it with send_message, purpose answer, listing its material sources. Do not describe a category, source, or action as searched, checked, completed, unavailable, or verified unless the actual results support that statement. A final answer format requested by the user applies to the answer text.

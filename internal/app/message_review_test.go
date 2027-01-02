@@ -13,14 +13,14 @@ import (
 	"github.com/JackZhao98/tofibot/internal/runtime"
 )
 
-// afterSayEngine runs inner with the say tool wrapped: after a say call
+// afterMessageEngine runs inner with the say tool wrapped: after a say call
 // succeeds, after() runs (a message arriving right after the answer).
-type afterSayEngine struct {
+type afterMessageEngine struct {
 	inner runtime.Engine
 	after func()
 }
 
-func (e afterSayEngine) Run(ctx context.Context, req runtime.Request) (runtime.Result, error) {
+func (e afterMessageEngine) Run(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 	tools := append([]runtime.Tool(nil), req.Tools...)
 	for i := range tools {
 		if tools[i].Name != "send_message" {
@@ -42,13 +42,13 @@ func (e afterSayEngine) Run(ctx context.Context, req runtime.Request) (runtime.R
 // Finding 1: a message that arrives right after say(answer) must not cancel an
 // answer the person already watched stream. The answer is published, the run is
 // done, and the newer message's run goes on after it.
-func TestSteeringMessageAfterSayAnswerKeepsTheAnswer(t *testing.T) {
+func TestSteeringMessageAfterMessageAnswerKeepsTheAnswer(t *testing.T) {
 	s, c, old := steeringReviewFixture(t, false)
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "send_message", `{"purpose":"answer","outcome":"done","text":"The finished answer."}`}}},
 		fakeStep{content: "the successor's reply"})
 	var successor Run
-	s.engine = afterSayEngine{inner: model.engine(t), after: func() { successor = steeringReviewInterject(t, s, c, old) }}
+	s.engine = afterMessageEngine{inner: model.engine(t), after: func() { successor = steeringReviewInterject(t, s, c, old) }}
 	s.enqueue(c, old)
 	got := waitRunTerminal(t, s, old.ID)
 	if got.Status != "done" {
@@ -73,16 +73,16 @@ func TestSteeringMessageAfterSayAnswerKeepsTheAnswer(t *testing.T) {
 }
 
 // A message that arrived before the answer is recorded wins: the record refuses.
-func TestSayAnswerIsRefusedOnceAnInterjectionIsPending(t *testing.T) {
+func TestMessageAnswerIsRefusedOnceAnInterjectionIsPending(t *testing.T) {
 	s, c, old := steeringReviewFixture(t, false)
 	if _, ok, err := s.store.claimRun(context.Background(), old.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
 	steeringReviewInterject(t, s, c, old)
-	if err := s.store.recordSayAnswer(old.ID, "call-1", "too late"); err == nil || !strings.Contains(err.Error(), "newer message") {
+	if err := s.store.recordMessageAnswer(old.ID, "call-1", "too late"); err == nil || !strings.Contains(err.Error(), "newer message") {
 		t.Fatalf("record error = %v", err)
 	}
-	if _, ok := s.store.sayAnswer(old.ID); ok {
+	if _, ok := s.store.messageAnswer(old.ID); ok {
 		t.Fatal("an answer was recorded for a run with a pending successor")
 	}
 }
@@ -97,7 +97,7 @@ func TestSteeringMessageAfterRespondReplyKeepsTheReply(t *testing.T) {
 	byBot := engineByBot{}
 	f = newDedupeFixture(t, byBot)
 	var once bool
-	byBot[f.tofi.ID] = afterSayEngine{inner: model.engine(t), after: func() {
+	byBot[f.tofi.ID] = afterMessageEngine{inner: model.engine(t), after: func() {
 		if once {
 			return
 		}
@@ -248,7 +248,7 @@ func TestPlainTextFeedsTheLiveStatusWhenStructured(t *testing.T) {
 
 // Finding 5: say(answer) gets the completion review text finals get, once, and
 // only when tool work was done.
-func TestSayAnswerAfterToolWorkGetsExactlyOneCompletionReview(t *testing.T) {
+func TestMessageAnswerAfterToolWorkGetsExactlyOneCompletionReview(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "create_work_item", `{"kind":"task","title":"Check the numbers"}`}}},
 		fakeStep{calls: []fakeCall{{"c2", "send_message", `{"purpose":"answer","outcome":"done","text":"First draft covers 3 items."}`}}},
@@ -275,7 +275,7 @@ func TestSayAnswerAfterToolWorkGetsExactlyOneCompletionReview(t *testing.T) {
 	}
 }
 
-func TestSayAnswerWithoutToolWorkGetsNoReview(t *testing.T) {
+func TestMessageAnswerWithoutToolWorkGetsNoReview(t *testing.T) {
 	model := newFakeModel(t, fakeStep{calls: []fakeCall{{"c1", "send_message", `{"purpose":"answer","outcome":"done","text":"A plain reply."}`}}})
 	s, run := serverWithModel(t, model, true)
 	for _, body := range model.requests() {
@@ -289,7 +289,7 @@ func TestSayAnswerWithoutToolWorkGetsNoReview(t *testing.T) {
 }
 
 // An answer sent back for review that is never replaced is still published.
-func TestReviewedSayAnswerThatIsNeverRepeatedStillReachesThePerson(t *testing.T) {
+func TestReviewedMessageAnswerThatIsNeverRepeatedStillReachesThePerson(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "create_work_item", `{"kind":"task","title":"Check the numbers"}`}}},
 		fakeStep{calls: []fakeCall{{"c2", "send_message", `{"purpose":"answer","outcome":"done","text":"The only draft."}`}}},
@@ -336,7 +336,7 @@ func TestResumedAnswerStillRunsTheLongTermSummary(t *testing.T) {
 	if _, ok, err := st.claimRun(context.Background(), run.ID); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := st.recordSayAnswer(run.ID, "call-1", "The recorded answer."); err != nil {
+	if err := st.recordMessageAnswer(run.ID, "call-1", "The recorded answer."); err != nil {
 		t.Fatal(err)
 	}
 	st.Close()
@@ -367,12 +367,12 @@ func (e *summaryProbeEngine) Run(ctx context.Context, req runtime.Request) (runt
 	return runtime.Result{Content: "ok"}, nil
 }
 
-type scheduledSayEngine struct{}
+type scheduledMessageEngine struct{}
 
-func (scheduledSayEngine) Run(ctx context.Context, req runtime.Request) (runtime.Result, error) {
+func (scheduledMessageEngine) Run(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 	for _, tool := range req.Tools {
 		if tool.Name == "complete_scheduled_task" {
-			return runtime.Result{}, errors.New("complete_scheduled_task is offered under the say protocol")
+			return runtime.Result{}, errors.New("complete_scheduled_task is offered under the Message protocol")
 		}
 	}
 	_, err := callTool(ctx, req, "send_message", "answer-1", map[string]any{"purpose": "answer", "outcome": "done", "text": "Short answer that does not repeat the receipt.", "sources": []string{"a"}})
@@ -382,7 +382,7 @@ func (scheduledSayEngine) Run(ctx context.Context, req runtime.Request) (runtime
 // Finding 7: the schedule receipt is not prepended to a say answer, and the
 // origin stays say.
 func TestScheduleReceiptIsNotPrependedToASayAnswer(t *testing.T) {
-	f := newDedupeFixture(t, &scheduledSayEngine{})
+	f := newDedupeFixture(t, &scheduledMessageEngine{})
 	x, err := f.server.store.CreateSchedule(f.group.ID, f.tofi.ID, ScheduleSpec{Content: "post the daily synthetic note", Kind: scheduleOnce, RunAt: time.Now().Add(time.Hour).Format(time.RFC3339), Timezone: "UTC"})
 	if err != nil {
 		t.Fatal(err)
@@ -420,7 +420,7 @@ func TestScheduleReceiptIsNotPrependedToASayAnswer(t *testing.T) {
 // inside the real engine, so record-then-EndTurn is exercised: the loop stops
 // after one model call with the answer recorded, and a restart publishes that
 // answer once without calling the model.
-func TestResumeAfterTheRealSayToolRecordedTheAnswer(t *testing.T) {
+func TestResumeAfterTheRealMessageToolRecordedTheAnswer(t *testing.T) {
 	dir := t.TempDir()
 	srv, err := NewServer(Config{DataDir: dir})
 	if err != nil {
@@ -443,7 +443,7 @@ func TestResumeAfterTheRealSayToolRecordedTheAnswer(t *testing.T) {
 	res, err := model.engine(t).Run(context.Background(), runtime.Request{
 		BotID: bot.ID, RunID: run.ID, ConversationID: conv.ID, Attempt: 1,
 		Messages: []runtime.Message{{Role: "user", Content: "answer me"}},
-		Tools:    []runtime.Tool{srv.sayTool(conv, live)},
+		Tools:    []runtime.Tool{srv.messageTool(conv, live)},
 	})
 	if err != nil || !res.TurnEnded {
 		t.Fatalf("result=%+v err=%v", res, err)
@@ -451,7 +451,7 @@ func TestResumeAfterTheRealSayToolRecordedTheAnswer(t *testing.T) {
 	if n := modelCalls(model); n != 1 {
 		t.Fatalf("model calls = %d, want 1", n)
 	}
-	if rec, ok := srv.store.sayAnswer(run.ID); !ok || rec.Text != "The answer from the real tool." || rec.CallID != "call-real" {
+	if rec, ok := srv.store.messageAnswer(run.ID); !ok || rec.Text != "The answer from the real tool." || rec.CallID != "call-real" {
 		t.Fatalf("record = %+v %v", rec, ok)
 	}
 	srv.Close() // the process dies before the run publishes anything

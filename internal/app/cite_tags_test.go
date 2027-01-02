@@ -40,10 +40,10 @@ func TestCiteTagsNeverReachStoredText(t *testing.T) {
 	live.structured = true
 	ctx := runtime.WithToolCallID(context.Background(), "cite1")
 	raw, _ := json.Marshal(map[string]string{"purpose": "answer", "outcome": "done", "text": in})
-	if _, err := s.sayTool(c, live).Execute(ctx, raw); err != nil {
+	if _, err := s.messageTool(c, live).Execute(ctx, raw); err != nil {
 		t.Fatal(err)
 	}
-	rec, ok := s.store.sayAnswer(live.ID)
+	rec, ok := s.store.messageAnswer(live.ID)
 	if !ok || strings.Contains(rec.Text, "cite") && strings.Contains(rec.Text, "index") || !strings.Contains(rec.Text, "烂番茄 90%") {
 		t.Fatalf("stored answer = %+v ok=%v", rec, ok)
 	}

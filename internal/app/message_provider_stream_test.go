@@ -13,11 +13,11 @@ import (
 	"github.com/JackZhao98/tofibot/internal/runtime"
 )
 
-const sayAnswerText = "Revenue grew four percent, and costs stayed flat."
+const messageAnswerText = "Revenue grew four percent, and costs stayed flat."
 
-// sayFragments cuts a say call's arguments so the text arrives in pieces.
-func sayArgFragments() []string {
-	b, _ := json.Marshal(map[string]string{"purpose": "answer", "outcome": "done", "text": sayAnswerText})
+// messageFragments cuts a say call's arguments so the text arrives in pieces.
+func messageArgFragments() []string {
+	b, _ := json.Marshal(map[string]string{"purpose": "answer", "outcome": "done", "text": messageAnswerText})
 	runes := []rune(string(b))
 	var out []string
 	for len(runes) > 14 {
@@ -32,10 +32,10 @@ func writeSSE(w http.ResponseWriter, event, data string) {
 	w.(http.Flusher).Flush()
 }
 
-// providerSayServer serves one say(answer) call as the real wire format of a
+// providerMessageServer serves one say(answer) call as the real wire format of a
 // provider, pausing between fragments so the draft is observable mid-stream.
 // Requests without tools (the post-run summary) get a plain short reply.
-func providerSayServer(t *testing.T, anthropic bool) *httptest.Server {
+func providerMessageServer(t *testing.T, anthropic bool) *httptest.Server {
 	t.Helper()
 	pause := 70 * time.Millisecond
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -46,7 +46,7 @@ func providerSayServer(t *testing.T, anthropic bool) *httptest.Server {
 		case anthropic && hasSay:
 			writeSSE(w, "message_start", `{"type":"message_start","message":{"id":"m","type":"message","role":"assistant","content":[],"usage":{"input_tokens":10,"output_tokens":1}}}`)
 			writeSSE(w, "content_block_start", `{"type":"content_block_start","index":0,"content_block":{"type":"tool_use","id":"toolu_say","name":"send_message","input":{}}}`)
-			for _, f := range sayArgFragments() {
+			for _, f := range messageArgFragments() {
 				b, _ := json.Marshal(f)
 				writeSSE(w, "content_block_delta", `{"type":"content_block_delta","index":0,"delta":{"type":"input_json_delta","partial_json":`+string(b)+`}}`)
 				time.Sleep(pause)
@@ -64,8 +64,8 @@ func providerSayServer(t *testing.T, anthropic bool) *httptest.Server {
 		case hasSay:
 			item := `{"type":"function_call","id":"fc_say","call_id":"call_say","name":"send_message"}`
 			writeSSE(w, "response.output_item.added", `{"type":"response.output_item.added","output_index":0,"item":`+item+`}`)
-			whole := strings.Join(sayArgFragments(), "")
-			for _, f := range sayArgFragments() {
+			whole := strings.Join(messageArgFragments(), "")
+			for _, f := range messageArgFragments() {
 				b, _ := json.Marshal(f)
 				writeSSE(w, "response.function_call_arguments.delta", `{"type":"response.function_call_arguments.delta","output_index":0,"item_id":"fc_say","delta":`+string(b)+`}`)
 				time.Sleep(pause)
@@ -83,8 +83,8 @@ func providerSayServer(t *testing.T, anthropic bool) *httptest.Server {
 	return srv
 }
 
-func sayStreamingThroughProvider(t *testing.T, providerName, model string, anthropic bool) {
-	srv := providerSayServer(t, anthropic)
+func messageStreamingThroughProvider(t *testing.T, providerName, model string, anthropic bool) {
+	srv := providerMessageServer(t, anthropic)
 	engine, err := runtime.New(runtime.Config{Provider: providerName, APIKey: "synthetic", BaseURL: srv.URL, Model: model})
 	if err != nil {
 		t.Fatal(err)
@@ -94,7 +94,7 @@ func sayStreamingThroughProvider(t *testing.T, providerName, model string, anthr
 		t.Fatalf("run=%+v", run)
 	}
 	rows := assistantRows(t, s.store, run.ConversationID)
-	if !equalStrings(kindsAndText(rows), []string{"|" + sayAnswerText}) {
+	if !equalStrings(kindsAndText(rows), []string{"|" + messageAnswerText}) {
 		t.Fatalf("messages = %q", kindsAndText(rows))
 	}
 	if got := originOf(t, s.store, run.ID); got != finalOriginSay {
@@ -104,7 +104,7 @@ func sayStreamingThroughProvider(t *testing.T, providerName, model string, anthr
 	// and the final message is that same bubble. Draft writes may coalesce on a
 	// loaded machine, so only "more than one" is asserted, not a count.
 	deltas := deltaTexts(t, s.store, run.ConversationID)
-	if strings.Join(deltas, "") != sayAnswerText || len(deltas) < 2 {
+	if strings.Join(deltas, "") != messageAnswerText || len(deltas) < 2 {
 		t.Fatalf("draft deltas = %q, want several fragments of the answer", deltas)
 	}
 	events := eventsOfType(t, s.store, run.ConversationID, "delta")
@@ -118,10 +118,10 @@ func sayStreamingThroughProvider(t *testing.T, providerName, model string, anthr
 	}
 }
 
-func TestSayAnswerStreamsIntoTheDraftOverTheAnthropicWire(t *testing.T) {
-	sayStreamingThroughProvider(t, "anthropic", "claude-haiku-5-5", true)
+func TestMessageAnswerStreamsIntoTheDraftOverTheAnthropicWire(t *testing.T) {
+	messageStreamingThroughProvider(t, "anthropic", "claude-haiku-5-5", true)
 }
 
-func TestSayAnswerStreamsIntoTheDraftOverTheOpenAIResponsesWire(t *testing.T) {
-	sayStreamingThroughProvider(t, "openai", "gpt-5.5", false)
+func TestMessageAnswerStreamsIntoTheDraftOverTheOpenAIResponsesWire(t *testing.T) {
+	messageStreamingThroughProvider(t, "openai", "gpt-5.5", false)
 }

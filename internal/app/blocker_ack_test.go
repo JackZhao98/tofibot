@@ -13,7 +13,7 @@ func TestScheduledBlockerEndingIsGradedRevisedAndDelivered(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap, gradePass}}
 	model := newFakeModel(t,
 		fakeStep{content: "I could not reach the synthetic source, so nothing was posted."},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "Posted the synthetic note after trying another route.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "Posted the synthetic note after trying another route.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 2 || modelCalls(model) != 2 || revisionRequests(model) != 1 {
 		t.Fatalf("run=%+v grader=%d model=%d revisions=%d", run, g.calls.Load(), modelCalls(model), revisionRequests(model))
@@ -54,8 +54,8 @@ func TestBlockerGradingSharesTheRoundCap(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap}}
 	model := newFakeModel(t,
 		fakeStep{content: "Blocked on the synthetic source."},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "First attempt.")}},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c2", "Second attempt.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "First attempt.")}},
+		fakeStep{calls: []fakeCall{messageAnswerCall("c2", "Second attempt.")}})
 	s, run := gateRunWith(t, model.engine(t), g, "")
 	if run.Status != "done" || g.calls.Load() != 2 || modelCalls(model) != 3 {
 		t.Fatalf("run=%+v grader=%d model=%d", run, g.calls.Load(), modelCalls(model))
@@ -70,7 +70,7 @@ func TestBlockerUsesTheOnlyRound(t *testing.T) {
 	g := &gradeProvider{replies: []string{gradeGap}}
 	model := newFakeModel(t,
 		fakeStep{content: "Blocked on the synthetic source."},
-		fakeStep{calls: []fakeCall{sayAnswerCall("c1", "Only attempt.")}})
+		fakeStep{calls: []fakeCall{messageAnswerCall("c1", "Only attempt.")}})
 	_, run := gateRunWith(t, model.engine(t), g, `{"answer_gate":1}`)
 	if run.Status != "done" || g.calls.Load() != 1 {
 		t.Fatalf("run=%+v grader=%d", run, g.calls.Load())
@@ -119,11 +119,11 @@ func TestAcknowledgeLineIsForRunsAPersonWaitsOn(t *testing.T) {
 	}
 	has := func(r Run, c Conversation) bool {
 		pm, system := s.buildContextParts(c, r, b)
-		if strings.Contains(system, sayAcknowledgeLine) {
+		if strings.Contains(system, messageAcknowledgeLine) {
 			t.Fatal("the line belongs beside the request, not in the cached system text")
 		}
 		for _, m := range pm {
-			if strings.Contains(m.Content, sayAcknowledgeLine) {
+			if strings.Contains(m.Content, messageAcknowledgeLine) {
 				return true
 			}
 		}
@@ -160,7 +160,7 @@ func TestAcknowledgeLineIsForRunsAPersonWaitsOn(t *testing.T) {
 		t.Fatal("an unaddressed group message gets the line")
 	}
 	for _, want := range []string{"first acknowledge", "send_message, purpose message", "send_message, purpose answer", "only once it is done"} {
-		if !strings.Contains(sayAcknowledgeLine, want) {
+		if !strings.Contains(messageAcknowledgeLine, want) {
 			t.Fatalf("the line lacks %q", want)
 		}
 	}

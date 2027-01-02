@@ -85,7 +85,7 @@ func TestMemoryAndRecallGuidanceIsInTheSystemPrompt(t *testing.T) {
 	}
 }
 
-func TestMemoryAndHistoryToolsSayWhenToUseThem(t *testing.T) {
+func TestMemoryAndHistoryToolsMessageWhenToUseThem(t *testing.T) {
 	s, bot, conv := contextSurfaceServer(t)
 	run := contextSurfaceRun(t, s, conv, bot, "hello")
 	tools := s.tools(conv, run)

@@ -34,10 +34,10 @@ func TestKeepDraftSendsTheReviewedDraftWithItsAttachments(t *testing.T) {
 		t.Fatal(err)
 	}
 	draft := `{"purpose":"answer","outcome":"done","text":"Synthetic draft answer.","attachments":[{"attachment_id":"` + up.ID + `"}]}`
-	if _, err := sayCall(s, c, run, "k1", draft); outcomeErrCode(err) != "answer_review" {
+	if _, err := messageCall(s, c, run, "k1", draft); outcomeErrCode(err) != "answer_review" {
 		t.Fatalf("first send: %v", err)
 	}
-	out, err := sayCall(s, c, run, "k2", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
+	out, err := messageCall(s, c, run, "k2", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -51,7 +51,7 @@ func TestKeepDraftSendsTheReviewedDraftWithItsAttachments(t *testing.T) {
 		t.Fatalf("attachments %v", names)
 	}
 	// Used once: a second keep_draft has nothing to send, and nothing more is published.
-	_, err = sayCall(s, c, run, "k3", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
+	_, err = messageCall(s, c, run, "k3", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
 	if code := outcomeErrCode(err); code != "keep_draft_unavailable" {
 		t.Fatalf("second keep_draft code %q", code)
 	}
@@ -62,7 +62,7 @@ func TestKeepDraftSendsTheReviewedDraftWithItsAttachments(t *testing.T) {
 
 func TestKeepDraftWithoutAKeptDraftIsRefused(t *testing.T) {
 	s, c, run, _ := outcomeFixture(t, "")
-	_, err := sayCall(s, c, run, "k1", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
+	_, err := messageCall(s, c, run, "k1", `{"purpose":"answer","outcome":"done","text":"","keep_draft":true}`)
 	if code := outcomeErrCode(err); code != "keep_draft_unavailable" {
 		t.Fatalf("code %q err %v", code, err)
 	}
@@ -79,10 +79,10 @@ func TestCorrectedAnswerAfterReviewStillWorks(t *testing.T) {
 	s, c, run, state := outcomeFixture(t, "")
 	spent := false
 	state.review = func() bool { r := !spent; spent = true; return r }
-	if _, err := sayCall(s, c, run, "k1", `{"purpose":"answer","outcome":"done","text":"First draft."}`); outcomeErrCode(err) != "answer_review" {
+	if _, err := messageCall(s, c, run, "k1", `{"purpose":"answer","outcome":"done","text":"First draft."}`); outcomeErrCode(err) != "answer_review" {
 		t.Fatalf("first send: %v", err)
 	}
-	if _, err := sayCall(s, c, run, "k2", `{"purpose":"answer","outcome":"done","text":"Corrected answer."}`); err != nil {
+	if _, err := messageCall(s, c, run, "k2", `{"purpose":"answer","outcome":"done","text":"Corrected answer."}`); err != nil {
 		t.Fatal(err)
 	}
 	if got := keptAnswerTexts(t, s, run.ID); len(got) != 1 || got[0] != "Corrected answer." {

@@ -154,7 +154,7 @@ func (s *Server) scheduleResultsNote(c Conversation, r Run, loc *time.Location, 
 			if o.status != "done" {
 				continue
 			}
-			rec, ok := s.store.sayAnswer(o.runID)
+			rec, ok := s.store.messageAnswer(o.runID)
 			if !ok {
 				continue
 			}

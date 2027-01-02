@@ -186,7 +186,7 @@ type Run struct {
 	// unchanged so delegated work retains its context and return routing.
 	scheduleTask *Message
 	// structured is the workspace's structured-output setting, read once when
-	// the run starts: the say protocol governs this whole run.
+	// the run starts: the Message protocol governs this whole run.
 	structured bool
 	// consumeInbox: the context is built to be sent, so the inbox rows it shows count as read.
 	consumeInbox bool
@@ -322,7 +322,7 @@ type Server struct {
 	personalComputers bool
 	dispositions      sync.Map // run id -> groupChoice recorded by the respond tool
 	groupGates        sync.Map // run id -> *groupGate (create_group needs list_groups first)
-	sayRuns           sync.Map // run id -> *sayRunState of a structured run in flight
+	messageRuns       sync.Map // run id -> *messageRunState of a structured run in flight
 	keptCaptures      sync.Map // run id -> *runCaptureKeep: full capture pictures a run may still send (memory only)
 	// downloadTransport replaces the guarded transport of send_message url downloads; tests only.
 	downloadTransport                    http.RoundTripper
@@ -2721,7 +2721,7 @@ func (s *Store) finishRun(id, conv, bot, content string, silent bool) (Message, 
 }
 
 // finishOpts selects how a run's last message is stored. The zero value is the
-// heuristic publication of plain text. Structured runs (the say protocol) skip
+// heuristic publication of plain text. Structured runs (the Message protocol) skip
 // the narration, repeat and delegation folds: what the Bot said is what it
 // said. promoted is an already visible message that stands as the answer.
 type finishOpts struct {
@@ -2733,7 +2733,7 @@ type finishOpts struct {
 	coAddressedInput bool
 }
 
-// FinishRunStructured finishes a run that follows the say protocol.
+// FinishRunStructured finishes a run that follows the Message protocol.
 func (s *Store) FinishRunStructured(id, conv, bot, content string, promoted *Message) (Message, bool, error) {
 	return s.finishRunOpts(id, conv, bot, content, false, "", finishOpts{structured: true, promoted: promoted})
 }
@@ -2933,28 +2933,28 @@ func (s *Store) finishRunOpts(id, conv, bot, content string, silent bool, failur
 		return Message{}, false, err
 	}
 	if failure == "" {
-		var sayOutcome string
-		_ = tx.QueryRow(`SELECT outcome FROM run_say_answers WHERE run_id=?`, id).Scan(&sayOutcome)
+		var messageOutcome string
+		_ = tx.QueryRow(`SELECT outcome FROM run_say_answers WHERE run_id=?`, id).Scan(&messageOutcome)
 		// A run that read a message from the person while it worked and whose
 		// answer does not state that it covers the original request leaves that
 		// request unfinished: it is paused for the Bot to carry on.
 		var leavesOriginal bool
-		if leavesOriginal, err = steeredAnswerLeavesOriginalTx(tx, id, sayOutcome); err != nil {
+		if leavesOriginal, err = steeredAnswerLeavesOriginalTx(tx, id, messageOutcome); err != nil {
 			return Message{}, false, err
 		}
 		if leavesOriginal {
-			sayOutcome = sayOutcomePending
+			messageOutcome = messageOutcomePending
 		}
-		if err = taskRunFinishedTx(tx, done, m, sayOutcome); err != nil {
+		if err = taskRunFinishedTx(tx, done, m, messageOutcome); err != nil {
 			return Message{}, false, err
 		}
-		if err = planRunFinishedTx(tx, id, sayOutcome); err != nil {
+		if err = planRunFinishedTx(tx, id, messageOutcome); err != nil {
 			return Message{}, false, err
 		}
 		if leavesOriginal {
 			_, err = pauseTaskForRunTx(tx, id, interruptSteered)
 		} else {
-			err = captureEarlyStopTx(tx, id, sayOutcome)
+			err = captureEarlyStopTx(tx, id, messageOutcome)
 		}
 		if err != nil {
 			return Message{}, false, err
@@ -4564,7 +4564,7 @@ func (s *Server) execute(c Conversation, r Run) {
 	var onDelta, onThinking func(string)
 	var onAssistantTurn, onReviewDraft func(int, string) error
 	var onStreamReset, resetThinking func()
-	var sayStream *sayStreamer
+	var messageStream *messageStreamer
 	var onRetry func(int, time.Duration)
 	flushStream := func() {}
 	var demotedMu sync.Mutex
@@ -4632,9 +4632,9 @@ func (s *Server) execute(c Conversation, r Run) {
 		if structured {
 			// A say call's text is the only thing that streams into the chat
 			// draft; plain text goes to the live status line instead.
-			state := &sayRunState{
-				holdAnswers:   saySendsSources(r),
-				checksPending: !saySendsSources(r),
+			state := &messageRunState{
+				holdAnswers:   messageSendsSources(r),
+				checksPending: !messageSendsSources(r),
 				raw:           controls.Raw,
 				reset:         controls.Reset,
 				flush:         controls.Flush,
@@ -4659,11 +4659,11 @@ func (s *Server) execute(c Conversation, r Run) {
 				gradedRounds.Add(1)
 				return revision
 			}
-			s.sayRuns.Store(r.ID, state)
-			defer s.sayRuns.Delete(r.ID)
-			sayStream = newSayStreamer(state)
+			s.messageRuns.Store(r.ID, state)
+			defer s.messageRuns.Delete(r.ID)
+			messageStream = newMessageStreamer(state)
 			plainReset := onStreamReset
-			onStreamReset = func() { sayStream.Reset(); plainReset() }
+			onStreamReset = func() { messageStream.Reset(); plainReset() }
 		}
 		var stopThinking func()
 		onThinking, stopThinking, resetThinking = s.store.thinkingCallbacks(ctx, r)
@@ -4676,7 +4676,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		// If the run ends without a reviewed answer, it is published instead.
 		onReviewDraft = func(turnIndex int, content string) error {
 			flushStream()
-			if _, asSay := sayTextObject(content); structured && asSay {
+			if _, asSay := messageTextObject(content); structured && asSay {
 				// The say arguments written as text are never kept as a draft to
 				// publish; the repair asks for the call itself.
 				streamMu.Lock()
@@ -4794,7 +4794,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		if ctx.Err() != nil || r.Kind == runKindTriage {
 			return "", false, nil
 		}
-		if _, answered := s.store.sayAnswer(r.ID); answered {
+		if _, answered := s.store.messageAnswer(r.ID); answered {
 			return "", false, nil
 		}
 		// Past the cap, past the context threshold or near the turn limit the run
@@ -4938,30 +4938,30 @@ func (s *Server) execute(c Conversation, r Run) {
 			}
 		}
 	}
-	var sayTextRecovered atomic.Bool
-	var sayForText Tool
-	haveSayForText := false
+	var messageTextRecovered atomic.Bool
+	var messageForText Tool
+	haveMessageForText := false
 	if structured {
 		for _, t := range tools {
 			if isSendMessageTool(t.Name) {
-				sayForText, haveSayForText = t, true
+				messageForText, haveMessageForText = t, true
 				break
 			}
 		}
 	}
-	if haveSayForText {
+	if haveMessageForText {
 		// A final that is the say arguments written as text becomes that call.
-		finalReview = sayTextFinalReview(ctx, sayForText, r.ID, &sayTextRecovered, finalReview)
+		finalReview = messageTextFinalReview(ctx, messageForText, r.ID, &messageTextRecovered, finalReview)
 	}
-	// unwrapSayText keeps the say arguments written as text off the chat: a
+	// unwrapMessageText keeps the say arguments written as text off the chat: a
 	// valid answer becomes its inner text, anything else of that shape is dropped.
-	unwrapSayText := func(content string) string {
-		if _, asSay := sayTextObject(content); !structured || !asSay {
+	unwrapMessageText := func(content string) string {
+		if _, asSay := messageTextObject(content); !structured || !asSay {
 			return content
 		}
-		if haveSayForText {
-			if text, ok := sayTextAnswer(sayForText, content); ok {
-				sayTextRecovered.Store(true)
+		if haveMessageForText {
+			if text, ok := messageTextAnswer(messageForText, content); ok {
+				messageTextRecovered.Store(true)
 				return text
 			}
 		}
@@ -4970,10 +4970,10 @@ func (s *Server) execute(c Conversation, r Run) {
 	runEngine := engine
 	var orgCall atomic.Bool
 	var onToolCallDelta func(runtime.ToolCallDelta)
-	if sayStream != nil {
-		onToolCallDelta = sayStream.Delta
+	if messageStream != nil {
+		onToolCallDelta = messageStream.Delta
 	}
-	if _, answered := s.store.sayAnswer(r.ID); structured && answered {
+	if _, answered := s.store.messageAnswer(r.ID); structured && answered {
 		// The process died after the answer was recorded and before it was
 		// published: finish from the record, with no further model call.
 		log.Printf("[run] %s resumes with its answer already recorded; finishing without a model call", r.ID)
@@ -4987,7 +4987,7 @@ func (s *Server) execute(c Conversation, r Run) {
 	}
 	steer, stopWatching := s.store.watchSteering(r.ID)
 	defer stopWatching()
-	res, e := runEngine.Run(ctx, Request{Hooks: s.runHooks, BotID: r.BotID, RunID: r.ID, ConversationID: c.ID, System: system, Model: model, ReasoningEffort: reasoningEffort, Messages: pm, Tools: tools, OnDelta: onDelta, StructuredOutput: structured, ForceToolUse: structured && forceSayFor(c, r, model), PlanReminder: s.planMidRunReminder(r, tools), PlanReminderAfter: planReminderAfterCalls, OnToolCallDelta: onToolCallDelta, EndOnEmptyFinal: endOnEmptyFinal, BeforeModelCall: func() error {
+	res, e := runEngine.Run(ctx, Request{Hooks: s.runHooks, BotID: r.BotID, RunID: r.ID, ConversationID: c.ID, System: system, Model: model, ReasoningEffort: reasoningEffort, Messages: pm, Tools: tools, OnDelta: onDelta, StructuredOutput: structured, ForceToolUse: structured && forceMessageFor(c, r, model), PlanReminder: s.planMidRunReminder(r, tools), PlanReminderAfter: planReminderAfterCalls, OnToolCallDelta: onToolCallDelta, EndOnEmptyFinal: endOnEmptyFinal, BeforeModelCall: func() error {
 		if err := steeringBoundary(); err != nil {
 			return err
 		}
@@ -5133,7 +5133,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		}
 		demotedMu.Unlock()
 		publishDemotedDraft()
-		res.Content = unwrapSayText(res.Content)
+		res.Content = unwrapMessageText(res.Content)
 		// Partial output is split like a final turn: notes fold, the rest is
 		// the answer, and a tag never reaches the stored message.
 		notes, answer := finalSplit(cleanBotOutput(res.Content, botCfg))
@@ -5162,19 +5162,19 @@ func (s *Server) execute(c Conversation, r Run) {
 			s.store.noteFinalOrigin(r.ID, heuristicExactDup)
 		}
 	}
-	sayRec, said := s.store.sayAnswer(r.ID)
+	messageRec, said := s.store.messageAnswer(r.ID)
 	said = structured && said
 	quietDone := false
 	if said {
 		// send_message(answer) is the run's answer; text after it is not published.
-		res.Content = sayRec.Text
+		res.Content = messageRec.Text
 		repliedFinal = false
-		if sayTextRecovered.Load() {
-			s.store.noteFinalOrigin(r.ID, finalOriginSayTextRecovered)
+		if messageTextRecovered.Load() {
+			s.store.noteFinalOrigin(r.ID, finalOriginMessageTextRecovered)
 		} else {
 			s.store.noteFinalOrigin(r.ID, finalOriginSay)
 		}
-		if sayRec.Quiet && (r.Kind == runKindSchedule || r.scheduleTask != nil) {
+		if messageRec.Quiet && (r.Kind == runKindSchedule || r.scheduleTask != nil) {
 			// A quiet scheduled answer is the run's recorded conclusion; no chat
 			// message carries it (D52).
 			quietDone = true
@@ -5184,8 +5184,8 @@ func (s *Server) execute(c Conversation, r Run) {
 	}
 	if !said {
 		before := res.Content
-		if res.Content = unwrapSayText(res.Content); res.Content != "" && res.Content != before {
-			s.store.noteFinalOrigin(r.ID, finalOriginSayTextRecovered)
+		if res.Content = unwrapMessageText(res.Content); res.Content != "" && res.Content != before {
+			s.store.noteFinalOrigin(r.ID, finalOriginMessageTextRecovered)
 		}
 	}
 	if r.Kind == runKindSchedule || r.scheduleTask != nil {
@@ -5207,7 +5207,7 @@ func (s *Server) execute(c Conversation, r Run) {
 			return
 		}
 		if !confirmed {
-			if st := s.sayRun(r.ID); st != nil && st.emptyAnswer.Load() {
+			if st := s.messageRun(r.ID); st != nil && st.emptyAnswer.Load() {
 				s.failRun(c, r, errors.New(scheduleEmptyAnswerError))
 				return
 			}
@@ -5215,7 +5215,7 @@ func (s *Server) execute(c Conversation, r Run) {
 			return
 		}
 		if !structured && !replied && !said {
-			// Flag off only: under the say protocol the answer is the deliverable
+			// Flag off only: under the Message protocol the answer is the deliverable
 			// and is published as said, with no receipt prepended.
 			// The recorded result is the deliverable; a final answer that only refers
 			// to it ("as above") would leave the conversation without the result.
@@ -5302,6 +5302,17 @@ func (s *Server) execute(c Conversation, r Run) {
 		finalNotes, finalAnswer = nil, strings.TrimSpace(stripProgressTags(res.Content))
 	}
 	res.Content = finalAnswer
+	if structured && !said && !replied && looksLikeInternalPlan(res.Content) {
+		// Internal planning text written as plain final text is private
+		// working text, never the answer. Keep it for "View activity" and
+		// let the empty-final path promote the last said beat (or fail
+		// honestly) instead of publishing the leak.
+		if _, _, err := s.store.publishAssistantPartsOpts(ctx, r.ID, 0, []textPart{{Text: res.Content, Progress: true, Internal: true}}, publishOpts{}); err != nil {
+			log.Printf("[run] keep leaked internal plan %s: %v", r.ID, err)
+		}
+		res.Content = ""
+		s.store.noteFinalOrigin(r.ID, finalOriginNone)
+	}
 	if structured && !said && !replied && strings.TrimSpace(res.Content) != "" && hasHandoff(s.store, r.ID) {
 		// The Bot handed its work to a colleague and then wrote text instead of
 		// saying anything: that text is working text, kept for "View activity".
@@ -5311,7 +5322,7 @@ func (s *Server) execute(c Conversation, r Run) {
 		res.Content = ""
 		s.store.noteFinalOrigin(r.ID, finalOriginNone)
 	}
-	// Flag off only: under the say protocol a group Bot starts another through
+	// Flag off only: under the Message protocol a group Bot starts another through
 	// handoff or wake, and a leading mention in its text is only a mention.
 	if !structured && c.Kind == "group" && !pendingAfterFinal && !hasHandoff(s.store, r.ID) {
 		if target, task := leadingMentionTarget(res.Content, c, s); target != "" && task != "" && !s.store.isGroupReturnMention(r, target) {
@@ -5349,16 +5360,19 @@ func (s *Server) execute(c Conversation, r Run) {
 			draft := demoted.content
 			demoted = demotedDraft{}
 			demotedMu.Unlock()
+			if structured && looksLikeInternalPlan(draft) {
+				draft = "" // a leaked plan is not an answer; fall through to the last said beat
+			}
 			if draft != "" {
 				finalNotes, res.Content = finalSplit(draft)
 				if structured {
 					finalNotes, res.Content = nil, strings.TrimSpace(stripProgressTags(draft))
 				}
 				s.store.noteFinalOrigin(r.ID, finalOriginImplicit)
-			} else if beat, ok := s.store.lastSayBeat(r.ID); structured && ok {
+			} else if beat, ok := s.store.lastMessageBeat(r.ID); structured && ok {
 				// Rule 3: no answer and no final text, but the Bot did say
 				// something; its last note or message becomes the answer.
-				promotedMsg, perr := s.store.promoteSayBeat(beat)
+				promotedMsg, perr := s.store.promoteMessageBeat(beat)
 				if perr != nil {
 					s.failRun(c, r, perr)
 					return
@@ -5614,11 +5628,11 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 		break
 	}
 	if c.UserVisible && r.Kind != runKindSchedule && !r.structured {
-		// Under the say protocol send_message(message) is this tool.
+		// Under the Message protocol send_message(message) is this tool.
 		base = append(base, s.chatSegmentTool(c, r))
 	}
 	if r.structured && r.Kind != runKindTriage {
-		base = append(base, s.sayTool(c, r))
+		base = append(base, s.messageTool(c, r))
 	}
 	base = append(base, s.reactionTool(c, r))
 	if profile, ok := onboardingProfileTool(s, c, r); ok {
@@ -5643,7 +5657,7 @@ func (s *Server) toolsUnmarked(c Conversation, r Run) []Tool {
 		}})
 	}
 	if (r.Kind == runKindSchedule || r.scheduleTask != nil) && !r.structured {
-		// Under the say protocol send_message(answer) with its sources is the receipt.
+		// Under the Message protocol send_message(answer) with its sources is the receipt.
 		base = append(base, Tool{Name: "complete_scheduled_task", Description: "Confirm that the scheduled task or your current delegated contribution has actually produced its requested result. Call exactly once only after checking every requested deliverable, field, and category against the required evidence and preparing the final answer. If a source or capability is unavailable, use computer_browser first; do not call this with a guess, an empty answer, a partial result presented as complete, or a claim that only the schedule exists. This records success for this run only, does not complete other branches of the scheduled task, and does not replace the final answer.", Parameters: objectSchema(map[string]any{
 			"content": map[string]any{"type": "string", "description": "The concise result for this run's final answer in its current conversation, preserving its delivery rules"},
 			"sources": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": "URLs or source names used for current or external information"},

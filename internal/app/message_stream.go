@@ -7,19 +7,19 @@ import (
 	"github.com/JackZhao98/tofibot/internal/saystream"
 )
 
-// sayStreamer routes the fragments of say calls to the run's draft. Calls are
+// messageStreamer routes the fragments of say calls to the run's draft. Calls are
 // tracked by their index within one model response; the first fragment of a
 // call carries its ID and name.
-type sayStreamer struct {
+type messageStreamer struct {
 	mu    sync.Mutex
-	calls map[int]*sayStreamCall
-	state *sayRunState
+	calls map[int]*messageStreamCall
+	state *messageRunState
 	// toolWork: this model response already holds a call that may arm the
 	// completion review, so a send_message(answer) in it may be refused once.
 	toolWork bool
 }
 
-type sayStreamCall struct {
+type messageStreamCall struct {
 	id      string
 	dec     saystream.Decoder
 	started bool
@@ -31,20 +31,20 @@ type sayStreamCall struct {
 	pendingHold bool
 }
 
-func newSayStreamer(state *sayRunState) *sayStreamer {
-	return &sayStreamer{calls: map[int]*sayStreamCall{}, state: state}
+func newMessageStreamer(state *messageRunState) *messageStreamer {
+	return &messageStreamer{calls: map[int]*messageStreamCall{}, state: state}
 }
 
 // Delta consumes one provider tool-call fragment. The draft is touched only
 // after the streamer's own lock is released: starting a say call can reset a
 // draft kept for review, which resets this streamer too.
-func (st *sayStreamer) Delta(d runtime.ToolCallDelta) {
+func (st *messageStreamer) Delta(d runtime.ToolCallDelta) {
 	callID, text, begin := func() (string, string, bool) {
 		st.mu.Lock()
 		defer st.mu.Unlock()
 		if d.ID != "" || d.Name != "" {
 			if isSendMessageTool(d.Name) {
-				st.calls[d.Index] = &sayStreamCall{id: d.ID}
+				st.calls[d.Index] = &messageStreamCall{id: d.ID}
 			} else {
 				delete(st.calls, d.Index)
 				if completionReviewTool(d.Name) {
@@ -63,8 +63,8 @@ func (st *sayStreamer) Delta(d runtime.ToolCallDelta) {
 			if !known {
 				return "", "", false
 			}
-			call.pendingHold = purpose == sayAnswer && st.state.pendingOwed()
-			call.held = st.toolWork || st.state.reviewOwed() || (purpose == sayAnswer && (st.state.gradeIsOwed() || st.state.holdAnswers))
+			call.pendingHold = purpose == messageAnswer && st.state.pendingOwed()
+			call.held = st.toolWork || st.state.reviewOwed() || (purpose == messageAnswer && (st.state.gradeIsOwed() || st.state.holdAnswers))
 			if call.pendingHold && !call.held {
 				if _, outKnown := call.dec.Outcome(); !outKnown && text == "" {
 					// Nothing is shown yet and the outcome is still to come: wait.
@@ -78,7 +78,7 @@ func (st *sayStreamer) Delta(d runtime.ToolCallDelta) {
 			// only once its outcome says the work is finished; text arriving
 			// before the outcome is known is held as well.
 			outcome, known := call.dec.Outcome()
-			if !known || outcome == sayOutcomePending || outcome == sayOutcomeDelegated {
+			if !known || outcome == messageOutcomePending || outcome == messageOutcomeDelegated {
 				call.held = true
 			}
 		}
@@ -97,9 +97,9 @@ func (st *sayStreamer) Delta(d runtime.ToolCallDelta) {
 }
 
 // Reset drops decoder state when the model call is retried or steered.
-func (st *sayStreamer) Reset() {
+func (st *messageStreamer) Reset() {
 	st.mu.Lock()
-	st.calls = map[int]*sayStreamCall{}
+	st.calls = map[int]*messageStreamCall{}
 	st.toolWork = false
 	st.mu.Unlock()
 

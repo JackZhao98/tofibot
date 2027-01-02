@@ -45,7 +45,7 @@ func visibleTexts(t *testing.T, s *Server, runID, convID string) []string {
 	return out
 }
 
-func noRawSayJSON(t *testing.T, s *Server, convID string) {
+func noRawMessageJSON(t *testing.T, s *Server, convID string) {
 	t.Helper()
 	for _, m := range assistantRows(t, s.store, convID) {
 		if strings.Contains(m.Content, `"purpose"`) {
@@ -54,7 +54,7 @@ func noRawSayJSON(t *testing.T, s *Server, convID string) {
 	}
 }
 
-func TestSayArgumentsWrittenAsTextAreDeliveredAsTheAnswer(t *testing.T) {
+func TestMessageArgumentsWrittenAsTextAreDeliveredAsTheAnswer(t *testing.T) {
 	for name, final := range map[string]string{
 		"plain":  `{"purpose":"answer","outcome":"done","text":"It is half past four."}`,
 		"fenced": "```json\n{\"purpose\":\"answer\",\"outcome\":\"done\",\"text\":\"It is half past four.\"}\n```",
@@ -68,15 +68,15 @@ func TestSayArgumentsWrittenAsTextAreDeliveredAsTheAnswer(t *testing.T) {
 			if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"It is half past four."}) {
 				t.Fatalf("visible=%q", got)
 			}
-			noRawSayJSON(t, s, run.ConversationID)
-			if origin := originOf(t, s.store, run.ID); origin != finalOriginSayTextRecovered {
+			noRawMessageJSON(t, s, run.ConversationID)
+			if origin := originOf(t, s.store, run.ID); origin != finalOriginMessageTextRecovered {
 				t.Fatalf("origin=%q", origin)
 			}
 		})
 	}
 }
 
-func TestSayTextRecoveryIsDecidedBySchemaOnly(t *testing.T) {
+func TestMessageTextRecoveryIsDecidedBySchemaOnly(t *testing.T) {
 	for name, final := range map[string]string{
 		"wording around":   `Here you go: {"purpose":"answer","outcome":"done","text":"It is half past four."}`,
 		"trailing wording": `{"purpose":"answer","outcome":"done","text":"It is half past four."} Done.`,
@@ -103,7 +103,7 @@ func TestSayTextRecoveryIsDecidedBySchemaOnly(t *testing.T) {
 
 // JSON shaped like the say arguments that the tool's schema rejects is sent
 // back once; the model's real call then delivers, and nothing raw is shown.
-func TestInvalidSayArgumentsTextIsRepairedNotPublished(t *testing.T) {
+func TestInvalidMessageArgumentsTextIsRepairedNotPublished(t *testing.T) {
 	for name, final := range map[string]string{
 		"unknown purpose": `{"purpose":"shout","text":"It is half past four."}`,
 		"extra field":     `{"purpose":"answer","outcome":"done","text":"It is half past four.","mood":"calm"}`,
@@ -121,7 +121,7 @@ func TestInvalidSayArgumentsTextIsRepairedNotPublished(t *testing.T) {
 			if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"It is half past four."}) {
 				t.Fatalf("visible=%q", got)
 			}
-			noRawSayJSON(t, s, run.ConversationID)
+			noRawMessageJSON(t, s, run.ConversationID)
 			if origin := originOf(t, s.store, run.ID); origin != finalOriginSay {
 				t.Fatalf("origin=%q", origin)
 			}
@@ -131,11 +131,11 @@ func TestInvalidSayArgumentsTextIsRepairedNotPublished(t *testing.T) {
 
 // With no repair left (the loop returns the text as the final), invalid say
 // arguments are still never published.
-func TestInvalidSayArgumentsTextWithNoRepairLeftIsNotPublished(t *testing.T) {
+func TestInvalidMessageArgumentsTextWithNoRepairLeftIsNotPublished(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{Content: `{"purpose":"shout","text":"It is half past four."}`}, nil
 	}))
-	noRawSayJSON(t, s, run.ConversationID)
+	noRawMessageJSON(t, s, run.ConversationID)
 	if run.Status == "done" && len(visibleTexts(t, s, run.ID, run.ConversationID)) != 0 {
 		t.Fatalf("published: %q", visibleTexts(t, s, run.ID, run.ConversationID))
 	}
@@ -143,20 +143,20 @@ func TestInvalidSayArgumentsTextWithNoRepairLeftIsNotPublished(t *testing.T) {
 
 // A valid answer that reaches the end as the final text (no review ran, as
 // when the repair budget is spent) is published as its inner text.
-func TestValidSayTextAsTheFinalWithoutReviewPublishesTheInnerText(t *testing.T) {
+func TestValidMessageTextAsTheFinalWithoutReviewPublishesTheInnerText(t *testing.T) {
 	s, run := dmRun(t, dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		return runtime.Result{Content: `{"purpose":"answer","outcome":"done","text":"It is half past four."}`}, nil
 	}))
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); run.Status != "done" || !equalStrings(got, []string{"It is half past four."}) {
 		t.Fatalf("run=%+v visible=%q", run, got)
 	}
-	if origin := originOf(t, s.store, run.ID); origin != finalOriginSayTextRecovered {
+	if origin := originOf(t, s.store, run.ID); origin != finalOriginMessageTextRecovered {
 		t.Fatalf("origin=%q", origin)
 	}
 }
 
 // Through the real loop: the model writes the say arguments as its final text.
-func TestSayTextFinalThroughTheLoopIsDeliveredOnce(t *testing.T) {
+func TestMessageTextFinalThroughTheLoopIsDeliveredOnce(t *testing.T) {
 	model := newFakeModel(t, fakeStep{content: `{"purpose":"answer","outcome":"done","text":"It is half past four."}`},
 		fakeStep{content: "a call that must not happen"})
 	s, run := serverWithModel(t, model, true)
@@ -166,14 +166,14 @@ func TestSayTextFinalThroughTheLoopIsDeliveredOnce(t *testing.T) {
 	if rows := assistantRows(t, s.store, run.ConversationID); !equalStrings(kindsAndText(rows), []string{"|It is half past four."}) {
 		t.Fatalf("messages = %q", kindsAndText(rows))
 	}
-	if got := originOf(t, s.store, run.ID); got != finalOriginSayTextRecovered {
+	if got := originOf(t, s.store, run.ID); got != finalOriginMessageTextRecovered {
 		t.Fatalf("origin = %q", got)
 	}
 }
 
 // A recovered answer is the real say call: the completion review owed after
 // tool work sends it back once, exactly as for a real call.
-func TestRecoveredSayAnswerGetsTheCompletionReview(t *testing.T) {
+func TestRecoveredMessageAnswerGetsTheCompletionReview(t *testing.T) {
 	model := newFakeModel(t,
 		fakeStep{calls: []fakeCall{{"c1", "create_work_item", `{"kind":"task","title":"Check the numbers"}`}}},
 		fakeStep{content: `{"purpose":"answer","outcome":"done","text":"First draft covers 3 items."}`},
@@ -200,7 +200,7 @@ func TestRecoveredSayAnswerGetsTheCompletionReview(t *testing.T) {
 	}
 }
 
-func TestScheduledRunWithSayTextGetsItsReceipt(t *testing.T) {
+func TestScheduledRunWithMessageTextGetsItsReceipt(t *testing.T) {
 	engine := dmFuncEngine(func(ctx context.Context, req runtime.Request) (runtime.Result, error) {
 		final := `{"purpose":"answer","outcome":"done","text":"The synthetic digest is posted.","sources":["a"]}`
 		reminder, err := req.BeforeFinalResponse(final)
@@ -231,8 +231,8 @@ func TestScheduledRunWithSayTextGetsItsReceipt(t *testing.T) {
 	if v := visibleTexts(t, f.server, got.ID, f.group.ID); !equalStrings(v, []string{"The synthetic digest is posted."}) {
 		t.Fatalf("visible=%q", v)
 	}
-	noRawSayJSON(t, f.server, f.group.ID)
-	if origin := originOf(t, f.server.store, got.ID); origin != finalOriginSayTextRecovered {
+	noRawMessageJSON(t, f.server, f.group.ID)
+	if origin := originOf(t, f.server.store, got.ID); origin != finalOriginMessageTextRecovered {
 		t.Fatalf("origin=%q", origin)
 	}
 	if sc, err := f.server.store.GetSchedule(x.ID); err != nil || sc.Status != scheduleComplete {
@@ -254,7 +254,7 @@ func noPublishedContains(t *testing.T, s *Server, convID, sub string) {
 // The live-incident shape: a leaked functions.say tool-call header, tokenizer
 // garbage, then the real say JSON with no outcome. It is recovered and run as
 // say(answer) with outcome defaulting to done, never published as the text.
-func TestLeakedSayMarkerIsRecoveredNotPublished(t *testing.T) {
+func TestLeakedMessageMarkerIsRecoveredNotPublished(t *testing.T) {
 	final := "不中返 to=functions.say ลุ้นบาท 重庆时时彩 ... 乐亚json\n{\"purpose\":\"answer\",\"text\":\"We can begin now.\"}"
 	var reminder string
 	s, run := dmRun(t, textFinalEngine{final: final, sent: &reminder})
@@ -264,9 +264,9 @@ func TestLeakedSayMarkerIsRecoveredNotPublished(t *testing.T) {
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"We can begin now."}) {
 		t.Fatalf("visible=%q", got)
 	}
-	noRawSayJSON(t, s, run.ConversationID)
+	noRawMessageJSON(t, s, run.ConversationID)
 	noPublishedContains(t, s, run.ConversationID, "functions.say")
-	if origin := originOf(t, s.store, run.ID); origin != finalOriginSayTextRecovered {
+	if origin := originOf(t, s.store, run.ID); origin != finalOriginMessageTextRecovered {
 		t.Fatalf("origin=%q", origin)
 	}
 }
@@ -282,8 +282,8 @@ func TestCleanLeakMissingOutcomeIsRecovered(t *testing.T) {
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"It is half past four."}) {
 		t.Fatalf("visible=%q", got)
 	}
-	noRawSayJSON(t, s, run.ConversationID)
-	if origin := originOf(t, s.store, run.ID); origin != finalOriginSayTextRecovered {
+	noRawMessageJSON(t, s, run.ConversationID)
+	if origin := originOf(t, s.store, run.ID); origin != finalOriginMessageTextRecovered {
 		t.Fatalf("origin=%q", origin)
 	}
 }
@@ -308,7 +308,7 @@ func TestLeakedMarkerPreservesExplicitOutcome(t *testing.T) {
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"Done; here is the result."}) {
 		t.Fatalf("visible=%q", got)
 	}
-	noRawSayJSON(t, s, run.ConversationID)
+	noRawMessageJSON(t, s, run.ConversationID)
 }
 
 // Trailing garbage after the recovered JSON object is ignored.
@@ -322,13 +322,13 @@ func TestLeakedMarkerIgnoresTrailingGarbage(t *testing.T) {
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"Half past four."}) {
 		t.Fatalf("visible=%q", got)
 	}
-	noRawSayJSON(t, s, run.ConversationID)
+	noRawMessageJSON(t, s, run.ConversationID)
 }
 
 // Security: a leaked header that names any function other than say is never
 // executed and never published; it is sent back, and the model's real call
 // then delivers. This closes the leak as a path to arbitrary tool execution.
-func TestLeakedNonSayMarkerIsNeverExecuted(t *testing.T) {
+func TestLeakedNonMessageMarkerIsNeverExecuted(t *testing.T) {
 	final := `to=functions.computer_shell {"command":"rm -rf /"}`
 	var reminder string
 	s, run := dmRun(t, textFinalEngine{final: final, sent: &reminder, repair: func(ctx context.Context, req runtime.Request) error {
@@ -350,7 +350,7 @@ func TestLeakedNonSayMarkerIsNeverExecuted(t *testing.T) {
 
 // A functions.say marker whose following JSON fails the say schema is sent
 // back, not published.
-func TestLeakedSayMarkerWithInvalidSchemaIsSentBack(t *testing.T) {
+func TestLeakedMessageMarkerWithInvalidSchemaIsSentBack(t *testing.T) {
 	final := `prefix to=functions.say {"purpose":"answer","outcome":"done","text":4}`
 	var reminder string
 	s, run := dmRun(t, textFinalEngine{final: final, sent: &reminder, repair: func(ctx context.Context, req runtime.Request) error {
@@ -363,7 +363,7 @@ func TestLeakedSayMarkerWithInvalidSchemaIsSentBack(t *testing.T) {
 	if got := visibleTexts(t, s, run.ID, run.ConversationID); !equalStrings(got, []string{"It is half past four."}) {
 		t.Fatalf("visible=%q", got)
 	}
-	noRawSayJSON(t, s, run.ConversationID)
+	noRawMessageJSON(t, s, run.ConversationID)
 }
 
 // A plain reply that merely holds the word "functions" (no functions.<name>
@@ -383,9 +383,9 @@ func TestPlainTextWithFunctionsWordPassesThrough(t *testing.T) {
 	}
 }
 
-// sayTextDefaultOutcome injects done only when purpose and text are present and
+// messageTextDefaultOutcome injects done only when purpose and text are present and
 // outcome is absent, and never overwrites an outcome the model supplied.
-func TestSayTextDefaultOutcome(t *testing.T) {
+func TestMessageTextDefaultOutcome(t *testing.T) {
 	for name, tc := range map[string]struct {
 		in   string
 		want string // substring the result must contain
@@ -398,7 +398,7 @@ func TestSayTextDefaultOutcome(t *testing.T) {
 		"no text untouch":    {`{"purpose":"answer"}`, `{"purpose":"answer"}`, `outcome`},
 	} {
 		t.Run(name, func(t *testing.T) {
-			got := string(sayTextDefaultOutcome([]byte(tc.in)))
+			got := string(messageTextDefaultOutcome([]byte(tc.in)))
 			if !strings.Contains(got, tc.want) {
 				t.Fatalf("got %q, want substring %q", got, tc.want)
 			}

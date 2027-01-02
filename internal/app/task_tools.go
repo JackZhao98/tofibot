@@ -494,7 +494,7 @@ func (s *Store) submitTaskForRun(runID, botID, taskID string) error {
 	return tx.Commit()
 }
 
-func (s *Store) noteSayOutcome(runID, outcome string) {
+func (s *Store) noteMessageOutcome(runID, outcome string) {
 	if outcome == "" {
 		return
 	}

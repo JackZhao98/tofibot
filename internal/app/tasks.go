@@ -385,7 +385,7 @@ func taskRunStartedTx(tx *sql.Tx, runID string) error {
 
 // taskRunFinishedTx records a successful run's result on its task and settles
 // the waits that were held on it. result is the message the run left.
-func taskRunFinishedTx(tx *sql.Tx, done Run, result Message, sayOutcome string) error {
+func taskRunFinishedTx(tx *sql.Tx, done Run, result Message, messageOutcome string) error {
 	items, err := tasksForRunTx(tx, done.ID)
 	if err != nil {
 		return err
@@ -401,7 +401,7 @@ func taskRunFinishedTx(tx *sql.Tx, done Run, result Message, sayOutcome string) 
 		if submitted && item.SubmitRunID != done.ID {
 			continue
 		}
-		if err = taskFinishedOneTx(tx, done, item, result, sayOutcome); err != nil {
+		if err = taskFinishedOneTx(tx, done, item, result, messageOutcome); err != nil {
 			return err
 		}
 	}
@@ -409,7 +409,7 @@ func taskRunFinishedTx(tx *sql.Tx, done Run, result Message, sayOutcome string) 
 }
 
 // taskFinishedOneTx settles one task of a run that ended well.
-func taskFinishedOneTx(tx *sql.Tx, done Run, item WorkItem, result Message, sayOutcome string) error {
+func taskFinishedOneTx(tx *sql.Tx, done Run, item WorkItem, result Message, messageOutcome string) error {
 	var err error
 	// A run that handed work out and ended holds its own task open: the return
 	// run carries it on and gives the real result. Naming the task with
@@ -438,9 +438,9 @@ func taskFinishedOneTx(tx *sql.Tx, done Run, item WorkItem, result Message, sayO
 	case item.Status == "input_required" || item.Status == "blocked":
 		// The member asked for input or reported an obstacle: the task stays so.
 		status = item.Status
-	case sayOutcome == sayOutcomeBlocked:
+	case messageOutcome == messageOutcomeBlocked:
 		status = "blocked"
-	case sayOutcome == sayOutcomePending || sayOutcome == sayOutcomeDelegated:
+	case messageOutcome == messageOutcomePending || messageOutcome == messageOutcomeDelegated:
 		status = "in_progress"
 	case isLeadRootTx(tx, item):
 		// Nobody gave the plan to review: it ends with the lead's answer. Parts

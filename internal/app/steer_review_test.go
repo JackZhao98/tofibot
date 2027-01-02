@@ -154,7 +154,7 @@ func TestACoAddressedMemberWaitsForAWorkingMembersUnreadMessage(t *testing.T) {
 	if !s.store.runOrderBlocked(runs[0]) {
 		t.Fatal("B must keep waiting until A has answered, not only read")
 	}
-	if err := s.store.recordSayAnswer(old.ID, "call-a", "A's note."); err != nil {
+	if err := s.store.recordMessageAnswer(old.ID, "call-a", "A's note."); err != nil {
 		t.Fatal(err)
 	}
 	if s.store.runOrderBlocked(runs[0]) {
@@ -240,7 +240,7 @@ func TestACoAddressedMemberWaitsForTheAnswerAndTheContinuationIsNotBlocked(t *te
 	if !s.store.runOrderBlocked(b) {
 		t.Fatal("B started when A had only read the message, not answered it")
 	}
-	if err := s.store.recordSayAnswer(old.ID, "call-a", "A's note."); err != nil {
+	if err := s.store.recordMessageAnswer(old.ID, "call-a", "A's note."); err != nil {
 		t.Fatal(err)
 	}
 	if s.store.runOrderBlocked(b) {

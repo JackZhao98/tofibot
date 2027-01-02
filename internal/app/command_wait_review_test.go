@@ -7,7 +7,7 @@ import (
 // B7: a Bot starts a command with notify_on_exit, then answers that the command
 // is running. The wait wakes it later; the completion review must not send the
 // answer back and keep the Bot polling.
-func commandWaitSayFixture(t *testing.T) (taskFix, Run, *sayRunState) {
+func commandWaitMessageFixture(t *testing.T) (taskFix, Run, *messageRunState) {
 	t.Helper()
 	f := newTaskFix(t)
 	g := f.withGuest()
@@ -17,15 +17,15 @@ func commandWaitSayFixture(t *testing.T) (taskFix, Run, *sayRunState) {
 	if _, err := f.srv.registerCommandExitFor(t.Context(), r, "term-1"); err != nil {
 		t.Fatal(err)
 	}
-	st := &sayRunState{checksPending: true}
+	st := &messageRunState{checksPending: true}
 	reviews := 0
 	st.review = func() bool { reviews++; return true }
-	f.srv.sayRuns.Store(r.ID, st)
+	f.srv.messageRuns.Store(r.ID, st)
 	return f, r, st
 }
 
 func TestNotifyOnExitWaitsCountAsPendingWaits(t *testing.T) {
-	f, r, _ := commandWaitSayFixture(t)
+	f, r, _ := commandWaitMessageFixture(t)
 	if !f.s.runHasPendingWait(r.ID) {
 		t.Fatal("the run holds no pending wait")
 	}
@@ -35,24 +35,24 @@ func TestNotifyOnExitWaitsCountAsPendingWaits(t *testing.T) {
 }
 
 func TestPendingAnswerWithCommandWaitIsNotSentBackByTheReview(t *testing.T) {
-	f, r, st := commandWaitSayFixture(t)
+	f, r, st := commandWaitMessageFixture(t)
 	spent := false
 	st.review = func() bool { spent = true; return true }
-	err := sayOutcome(f.srv, f.g, r, "b7", `{"purpose":"answer","outcome":"pending","text":"The command is running; I will be woken when it ends."}`)
+	err := messageOutcome(f.srv, f.g, r, "b7", `{"purpose":"answer","outcome":"pending","text":"The command is running; I will be woken when it ends."}`)
 	if err != nil {
 		t.Fatalf("pending answer sent back: %v", outcomeErrCode(err))
 	}
 	if spent {
 		t.Fatal("the review was spent on a pending answer")
 	}
-	if _, ok := f.s.sayAnswer(r.ID); !ok {
+	if _, ok := f.s.messageAnswer(r.ID); !ok {
 		t.Fatal("the answer was not recorded")
 	}
 }
 
 func TestDoneAnswerWithCommandWaitIsStillReviewed(t *testing.T) {
-	f, r, _ := commandWaitSayFixture(t)
-	err := sayOutcome(f.srv, f.g, r, "b7d", `{"purpose":"answer","outcome":"done","text":"The command finished and the build passed."}`)
+	f, r, _ := commandWaitMessageFixture(t)
+	err := messageOutcome(f.srv, f.g, r, "b7d", `{"purpose":"answer","outcome":"done","text":"The command finished and the build passed."}`)
 	if code := outcomeErrCode(err); code != "answer_review" {
 		t.Fatalf("code = %q, want answer_review", code)
 	}

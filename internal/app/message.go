@@ -27,24 +27,24 @@ import (
 )
 
 const (
-	sayAnswer  = "answer"
-	sayNote    = "note"
-	sayMessage = "message"
+	messageAnswer  = "answer"
+	messageNote    = "note"
+	messageMessage = "message"
 
-	maxSayAnswerRunes = 20000
-	maxSayNoteRunes   = 1200
+	maxMessageAnswerRunes = 20000
+	maxMessageNoteRunes   = 1200
 
-	// maxSayCoAddressedNoteRunes bounds a note left as an input for a member who
+	// maxMessageCoAddressedNoteRunes bounds a note left as an input for a member who
 	// answers later in the same co-addressed message.
-	maxSayCoAddressedNoteRunes = 6000
-	maxSayNotes                = 10
+	maxMessageCoAddressedNoteRunes = 6000
+	maxMessageNotes                = 10
 
-	sayNoteClientPrefix = "say-note:"
+	messageNoteClientPrefix = "say-note:"
 )
 
-// sayToolDescription states the contract as principles. It carries no sample
+// messageToolDescription states the contract as principles. It carries no sample
 // wording: examples belong in acceptance tests, not in prompts.
-const sayToolDescription = "How you speak to the person: every reply goes through this tool; text you write outside it is private working text. purpose=answer delivers your reply and ends your turn: call it once, as your last action, with the complete reply. purpose=note posts a brief progress update to the chat while you keep working. A state that your task card already shows needs no note; keep the one-line status of the card current with progress in task_update. purpose=message posts one self-contained message mid-run (at most three per run). Your answer reports the work at the extent and counts the tool results show, and names where anything you leave for the person to rely on lives, including state a later run reads. A named work, product, person or event in your answer was confirmed by a search in this run, and a figure or attribution presented as sourced comes from a page you opened in this run; otherwise the answer says it is from memory. Deliver the whole result with the assumptions you made stated in a line; end on the result, never on a request for details it already assumed, and an invitation to supply them is such a request. Details the person left out are defaults to state in a line; ask in the reply only when no default lets the work proceed. An instructed action needs no further confirmation; say that work is done only once it is done. A change to stored state (a setting, a profile) counts as made only when the tool call that makes it returned success in this run; without that result, make the call first, or report that no change happened. Once you have delegated, speak only to add what the person has yet to read; who does what is internal. Your text speaks to the person; a request to a member travels in wake, where its wording stays out of the chat."
+const messageToolDescription = "How you speak to the person: every reply goes through this tool; text you write outside it is private working text. purpose=answer delivers your reply and ends your turn: call it once, as your last action, with the complete reply. purpose=note posts a brief progress update to the chat while you keep working. A state that your task card already shows needs no note; keep the one-line status of the card current with progress in task_update. purpose=message posts one self-contained message mid-run (at most three per run). Your answer reports the work at the extent and counts the tool results show, and names where anything you leave for the person to rely on lives, including state a later run reads. A named work, product, person or event in your answer was confirmed by a search in this run, and a figure or attribution presented as sourced comes from a page you opened in this run; otherwise the answer says it is from memory. Deliver the whole result with the assumptions you made stated in a line; end on the result, never on a request for details it already assumed, and an invitation to supply them is such a request. Details the person left out are defaults to state in a line; ask in the reply only when no default lets the work proceed. An instructed action needs no further confirmation; say that work is done only once it is done. A change to stored state (a setting, a profile) counts as made only when the tool call that makes it returned success in this run; without that result, make the call first, or report that no change happened. Once you have delegated, speak only to add what the person has yet to read; who does what is internal. Your text speaks to the person; a request to a member travels in wake, where its wording stays out of the chat."
 
 func migrateSay(db *sql.DB) error {
 	if _, err := db.Exec(`CREATE TABLE IF NOT EXISTS run_say_answers(
@@ -75,7 +75,7 @@ func migrateSay(db *sql.DB) error {
 	return ensureColumn(db, "run_say_answers", "covers_original", `ALTER TABLE run_say_answers ADD COLUMN covers_original INTEGER NOT NULL DEFAULT 0`)
 }
 
-type sayAnswerRecord struct {
+type messageAnswerRecord struct {
 	CallID  string
 	Text    string
 	Wake    []groupWakeEntry
@@ -84,10 +84,10 @@ type sayAnswerRecord struct {
 	Quiet bool
 }
 
-// sayAnswerExtras are the answer's optional fields: the Bots a group answer
+// messageAnswerExtras are the answer's optional fields: the Bots a group answer
 // starts, the sources of a scheduled answer, and whether that answer completes
 // the run quietly.
-type sayAnswerExtras struct {
+type messageAnswerExtras struct {
 	Wake    []groupWakeEntry
 	Sources []string
 	Quiet   bool
@@ -101,13 +101,13 @@ type sayAnswerExtras struct {
 	FollowUps []string
 }
 
-// recordSayAnswer stores the run's one answer. The same provider call may
+// recordMessageAnswer stores the run's one answer. The same provider call may
 // record it again (a replay); a different call is refused.
-func (s *Store) recordSayAnswer(runID, callID, text string) error {
-	return s.recordSayAnswerWith(runID, callID, text, sayAnswerExtras{})
+func (s *Store) recordMessageAnswer(runID, callID, text string) error {
+	return s.recordMessageAnswerWith(runID, callID, text, messageAnswerExtras{})
 }
 
-func (s *Store) recordSayAnswerWith(runID, callID, text string, extras sayAnswerExtras) error {
+func (s *Store) recordMessageAnswerWith(runID, callID, text string, extras messageAnswerExtras) error {
 	if callID == "" {
 		return errors.New("tool call identity is required")
 	}
@@ -167,13 +167,13 @@ func (s *Store) recordSayAnswerWith(runID, callID, text string, extras sayAnswer
 	return tx.Commit()
 }
 
-// sayAnswer returns the run's recorded answer, if any.
-func (s *Store) sayAnswer(runID string) (sayAnswerRecord, bool) {
-	var rec sayAnswerRecord
+// messageAnswer returns the run's recorded answer, if any.
+func (s *Store) messageAnswer(runID string) (messageAnswerRecord, bool) {
+	var rec messageAnswerRecord
 	var wakeJSON, sourcesJSON string
 	var quiet int
 	if s.db.QueryRow(`SELECT call_id,text,wake,sources,quiet FROM run_say_answers WHERE run_id=?`, runID).Scan(&rec.CallID, &rec.Text, &wakeJSON, &sourcesJSON, &quiet) != nil {
-		return sayAnswerRecord{}, false
+		return messageAnswerRecord{}, false
 	}
 	rec.Quiet = quiet != 0
 	if wakeJSON != "" {
@@ -185,10 +185,10 @@ func (s *Store) sayAnswer(runID string) (sayAnswerRecord, bool) {
 	return rec, true
 }
 
-// sayRunState is the in-memory half of a structured run: the draft the say
+// messageRunState is the in-memory half of a structured run: the draft the say
 // text streams into. It is absent for runs that do not use say, and for tools
 // called outside execute.
-type sayRunState struct {
+type messageRunState struct {
 	mu sync.Mutex
 	// owner is the provider call ID whose text currently fills the draft.
 	owner string
@@ -230,7 +230,7 @@ type sayRunState struct {
 }
 
 // keepDraft remembers the refused answer's arguments, replacing any earlier one.
-func (st *sayRunState) keepDraft(raw json.RawMessage) {
+func (st *messageRunState) keepDraft(raw json.RawMessage) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	st.kept = append(json.RawMessage(nil), raw...)
@@ -238,7 +238,7 @@ func (st *sayRunState) keepDraft(raw json.RawMessage) {
 
 // takeKeptDraft returns the kept arguments and forgets them: a kept draft is
 // used at most once.
-func (st *sayRunState) takeKeptDraft() json.RawMessage {
+func (st *messageRunState) takeKeptDraft() json.RawMessage {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	k := st.kept
@@ -248,25 +248,25 @@ func (st *sayRunState) takeKeptDraft() json.RawMessage {
 
 // pendingOwed reports whether a pending or delegated answer beginning now may
 // still be sent back, which holds its text out of the stream.
-func (st *sayRunState) pendingOwed() bool { return st.checksPending && !st.pendingCheck.Load() }
+func (st *messageRunState) pendingOwed() bool { return st.checksPending && !st.pendingCheck.Load() }
 
 // reviewOwed reports whether a send_message(answer) beginning now would be sent back
 // for the one-time completion review.
-func (st *sayRunState) reviewOwed() bool { return st.owed != nil && st.owed() }
+func (st *messageRunState) reviewOwed() bool { return st.owed != nil && st.owed() }
 
 // gradeIsOwed reports whether an answer beginning now may be graded.
-func (st *sayRunState) gradeIsOwed() bool { return st.gradeOwed != nil && st.gradeOwed() }
+func (st *messageRunState) gradeIsOwed() bool { return st.gradeOwed != nil && st.gradeOwed() }
 
-func (s *Server) sayRun(runID string) *sayRunState {
-	if v, ok := s.sayRuns.Load(runID); ok {
-		return v.(*sayRunState)
+func (s *Server) messageRun(runID string) *messageRunState {
+	if v, ok := s.messageRuns.Load(runID); ok {
+		return v.(*messageRunState)
 	}
 	return nil
 }
 
 // begin gives the call the draft: whatever the draft held (plain text of the
 // same model response, or an earlier say call) is discarded.
-func (st *sayRunState) begin(callID string) {
+func (st *messageRunState) begin(callID string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner == callID {
@@ -278,7 +278,7 @@ func (st *sayRunState) begin(callID string) {
 	st.owner = callID
 }
 
-func (st *sayRunState) write(callID, text string) {
+func (st *messageRunState) write(callID, text string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner == callID && st.raw != nil && text != "" {
@@ -288,7 +288,7 @@ func (st *sayRunState) write(callID, text string) {
 
 // owns reports whether the call's text is what the draft holds; it also
 // settles buffered text so the draft row is current.
-func (st *sayRunState) owns(callID string) bool {
+func (st *messageRunState) owns(callID string) bool {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner != callID {
@@ -301,7 +301,7 @@ func (st *sayRunState) owns(callID string) bool {
 }
 
 // release forgets the draft owner once its text became a message.
-func (st *sayRunState) release(callID string) {
+func (st *messageRunState) release(callID string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner == callID {
@@ -311,7 +311,7 @@ func (st *sayRunState) release(callID string) {
 
 // show makes the draft hold exactly text for the call (a provider that sent
 // its arguments whole, or a call that was not the last to start streaming).
-func (st *sayRunState) show(callID, text string) {
+func (st *messageRunState) show(callID, text string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner == callID {
@@ -332,7 +332,7 @@ func (st *sayRunState) show(callID, text string) {
 	}
 }
 
-func (st *sayRunState) discard(callID string) {
+func (st *messageRunState) discard(callID string) {
 	st.mu.Lock()
 	defer st.mu.Unlock()
 	if st.owner == callID {
@@ -343,12 +343,12 @@ func (st *sayRunState) discard(callID string) {
 	}
 }
 
-// sayTextVisible reports whether text shows anything to a reader: at least one
+// messageTextVisible reports whether text shows anything to a reader: at least one
 // rune that is not whitespace, a format character (zero-width space, joiner,
 // word joiner, byte-order mark and the like) or a control character (NUL
 // included). Text that fails it cannot be a reply, a message or a note, and it
 // is refused before the answer gate so the gate's round cap never lets it ship.
-func sayTextVisible(text string) bool {
+func messageTextVisible(text string) bool {
 	for _, r := range text {
 		if !unicode.IsSpace(r) && !unicode.Is(unicode.Cf, r) && !unicode.IsControl(r) {
 			return true
@@ -357,76 +357,76 @@ func sayTextVisible(text string) bool {
 	return false
 }
 
-// sayTextEmptyError is the stable refusal for text with nothing visible. It is
+// messageTextEmptyError is the stable refusal for text with nothing visible. It is
 // a Validation outcome, so the repair budget of the operation applies.
-func sayTextEmptyError() error {
+func messageTextEmptyError() error {
 	return tooloutcome.New(tooloutcome.Validation, "say_text_empty", "not_executed", "The text has nothing visible in it. Write the reply in words; to finish a scheduled run quietly, set quiet=true and record what was checked and the outcome.", "repair_arguments").Err()
 }
 
-// sayToolSchema lists purpose first and every property as required, with no
+// messageToolSchema lists purpose first and every property as required, with no
 // extras, so OpenAI strict mode accepts it.
-func sayToolSchema() map[string]any {
+func messageToolSchema() map[string]any {
 	return objectSchema(map[string]any{
-		"purpose": map[string]any{"type": "string", "enum": []string{sayAnswer, sayNote, sayMessage}},
-		"outcome": map[string]any{"type": "string", "enum": []string{sayOutcomeDone, sayOutcomeBlocked, sayOutcomeDelegated, sayOutcomePending}, "description": sayOutcomeDescription},
+		"purpose": map[string]any{"type": "string", "enum": []string{messageAnswer, messageNote, messageMessage}},
+		"outcome": map[string]any{"type": "string", "enum": []string{messageOutcomeDone, messageOutcomeBlocked, messageOutcomeDelegated, messageOutcomePending}, "description": messageOutcomeDescription},
 		"text":    map[string]any{"type": "string", "description": "What the person reads."},
 	}, []string{"purpose", "outcome", "text"})
 }
 
-// sayWakesBots: a group answer may start other members.
-func sayWakesBots(c Conversation) bool { return c.Kind == "group" && c.UserVisible }
+// messageWakesBots: a group answer may start other members.
+func messageWakesBots(c Conversation) bool { return c.Kind == "group" && c.UserVisible }
 
-// saySendsSources: a scheduled run's answer is its completion record.
-func saySendsSources(r Run) bool { return r.Kind == runKindSchedule || r.scheduleTask != nil }
+// messageSendsSources: a scheduled run's answer is its completion record.
+func messageSendsSources(r Run) bool { return r.Kind == runKindSchedule || r.scheduleTask != nil }
 
 const (
-	sayOutcomeDone      = "done"
-	sayOutcomeBlocked   = "blocked"
-	sayOutcomeDelegated = "delegated"
-	sayOutcomePending   = "pending"
+	messageOutcomeDone      = "done"
+	messageOutcomeBlocked   = "blocked"
+	messageOutcomeDelegated = "delegated"
+	messageOutcomePending   = "pending"
 
-	sayOutcomeDescription = "With purpose answer, what your answer leaves of the request: done (the work asked for is finished in this turn, or this reply is all that was asked; when the person sent a message while you worked, the original request is part of the work asked, and a final answer covers it unless the person withdrew it), blocked (a concrete obstacle stops the work: one that trying the means of this run ran into, or something only the person can supply; the answer names it, what was tried and what is missing), delegated (other members carry the rest through wake or delegate), pending (the answer agrees to, plans or promises work that has not been carried out; it counts as honest only while you hold an open wait for that work). With note or message, pending."
+	messageOutcomeDescription = "With purpose answer, what your answer leaves of the request: done (the work asked for is finished in this turn, or this reply is all that was asked; when the person sent a message while you worked, the original request is part of the work asked, and a final answer covers it unless the person withdrew it), blocked (a concrete obstacle stops the work: one that trying the means of this run ran into, or something only the person can supply; the answer names it, what was tried and what is missing), delegated (other members carry the rest through wake or delegate), pending (the answer agrees to, plans or promises work that has not been carried out; it counts as honest only while you hold an open wait for that work). With note or message, pending."
 
 	// answerPendingWorkReminder is the private send-back for an answer that
 	// leaves agreed work undone. It states the principle only.
 	answerPendingWorkReminder = "Your answer leaves work you agreed to undone. An agreed plan or a go-ahead is the instruction to carry it out: do the work now in this turn with your tools, or start the members who own it through wake or delegate, then answer with the result. If a concrete obstacle stops you, answer with what it is and what you tried. Keep this check private; the person has not seen the draft."
 
-	sayCoversOriginalDescription = "With purpose answer, in a run that read a message from the person while it worked: true states that this answer also answers the request the run started with, in full. Omit it, or send false, when the answer addresses only the later message; the original request then stays on your task list and a new run completes it."
-	sayWakeDescription           = "With purpose answer, group chats only: other members to start once your reply is posted, each with a concrete request, at most three. Omit it to start nobody; a plain @mention starts nobody. The group sees each request only as a handed-over line, so write it for the member."
-	sayKeepDraftDescription      = "With purpose answer, right after the review returned your draft: true sends that draft as it was (its text, attachments and other fields); text may be empty."
-	sayTaskDescription           = "With purpose answer: the id of a task you hold. Delivering the answer submits it as that task's result."
-	saySourcesDescription        = "With purpose answer, scheduled runs only: URLs or source names behind current or external information. Delivering the answer records this run as complete."
-	// sayQuietDescription states the principle only: it names the condition on
+	messageCoversOriginalDescription = "With purpose answer, in a run that read a message from the person while it worked: true states that this answer also answers the request the run started with, in full. Omit it, or send false, when the answer addresses only the later message; the original request then stays on your task list and a new run completes it."
+	messageWakeDescription           = "With purpose answer, group chats only: other members to start once your reply is posted, each with a concrete request, at most three. Omit it to start nobody; a plain @mention starts nobody. The group sees each request only as a handed-over line, so write it for the member."
+	messageKeepDraftDescription      = "With purpose answer, right after the review returned your draft: true sends that draft as it was (its text, attachments and other fields); text may be empty."
+	messageTaskDescription           = "With purpose answer: the id of a task you hold. Delivering the answer submits it as that task's result."
+	messageSourcesDescription        = "With purpose answer, scheduled runs only: URLs or source names behind current or external information. Delivering the answer records this run as complete."
+	// messageQuietDescription states the principle only: it names the condition on
 	// the task's own instruction and carries no task wording.
-	sayQuietDescription = "With purpose answer, scheduled runs only: true completes the run quietly. Your text is recorded as the run's conclusion, kept for the task's record and for later turns, and no chat message is posted. Use it only when the task's own instruction makes reporting conditional and the condition is not met; otherwise omit it and the answer posts to the chat."
-	maxSaySources       = 20
-	maxSaySourceRunes   = 500
+	messageQuietDescription = "With purpose answer, scheduled runs only: true completes the run quietly. Your text is recorded as the run's conclusion, kept for the task's record and for later turns, and no chat message is posted. Use it only when the task's own instruction makes reporting conditional and the condition is not met; otherwise omit it and the answer posts to the chat."
+	maxMessageSources       = 20
+	maxMessageSourceRunes   = 500
 )
 
-// sayToolSchemaFor adds the optional fields a run can use. Optional fields
+// messageToolSchemaFor adds the optional fields a run can use. Optional fields
 // cannot satisfy a strict schema, so such a run's say is not strict.
-func sayToolSchemaFor(c Conversation, r Run) (map[string]any, bool) {
-	schema := sayToolSchema()
+func messageToolSchemaFor(c Conversation, r Run) (map[string]any, bool) {
+	schema := messageToolSchema()
 	props := schema["properties"].(map[string]any)
 	strict := true
-	if sayWakesBots(c) {
-		props["wake"] = map[string]any{"type": "array", "description": sayWakeDescription, "items": objectSchema(map[string]any{
+	if messageWakesBots(c) {
+		props["wake"] = map[string]any{"type": "array", "description": messageWakeDescription, "items": objectSchema(map[string]any{
 			"bot_id":  map[string]any{"type": "string"},
 			"request": map[string]any{"type": "string", "description": visibleDelegationText},
 		}, []string{"bot_id", "request"})}
 		strict = false
 	}
-	props["attachments"] = sayAttachmentsSchema()
-	props["keep_draft"] = map[string]any{"type": "boolean", "description": sayKeepDraftDescription}
-	props["facts"], props["follow_ups"] = sayResultSchema()
+	props["attachments"] = messageAttachmentsSchema()
+	props["keep_draft"] = map[string]any{"type": "boolean", "description": messageKeepDraftDescription}
+	props["facts"], props["follow_ups"] = messageResultSchema()
 	strict = false
-	if !saySendsSources(r) {
-		props["covers_original"] = map[string]any{"type": "boolean", "description": sayCoversOriginalDescription}
+	if !messageSendsSources(r) {
+		props["covers_original"] = map[string]any{"type": "boolean", "description": messageCoversOriginalDescription}
 		strict = false
 	}
-	if saySendsSources(r) {
-		props["sources"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": saySourcesDescription}
-		props["quiet"] = map[string]any{"type": "boolean", "description": sayQuietDescription}
+	if messageSendsSources(r) {
+		props["sources"] = map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "description": messageSourcesDescription}
+		props["quiet"] = map[string]any{"type": "boolean", "description": messageQuietDescription}
 		strict = false
 	}
 	return schema, strict
@@ -437,7 +437,7 @@ func validateWake(c Conversation, r Run, wake []groupWakeEntry) error {
 	if len(wake) == 0 {
 		return nil
 	}
-	if !sayWakesBots(c) {
+	if !messageWakesBots(c) {
 		return errors.New("wake is only available in group chats")
 	}
 	members := map[string]bool{}
@@ -455,25 +455,25 @@ func validateWake(c Conversation, r Run, wake []groupWakeEntry) error {
 	return nil
 }
 
-func cleanSaySources(sources []string) ([]string, error) {
+func cleanMessageSources(sources []string) ([]string, error) {
 	var out []string
 	for _, src := range sources {
 		src = strings.TrimSpace(src)
 		if src == "" {
 			continue
 		}
-		if utf8.RuneCountInString(src) > maxSaySourceRunes {
+		if utf8.RuneCountInString(src) > maxMessageSourceRunes {
 			return nil, errors.New("each source must be at most 500 characters")
 		}
 		out = append(out, src)
 	}
-	if len(out) > maxSaySources {
+	if len(out) > maxMessageSources {
 		return nil, errors.New("at most 20 sources")
 	}
 	return out, nil
 }
 
-type sayCallArgs struct {
+type messageCallArgs struct {
 	Purpose string           `json:"purpose"`
 	Outcome string           `json:"outcome"`
 	Text    string           `json:"text"`
@@ -482,54 +482,54 @@ type sayCallArgs struct {
 	Quiet   bool             `json:"quiet"`
 	TaskID  string           `json:"task_id"`
 
-	KeepDraft      bool                `json:"keep_draft"`
-	CoversOriginal bool                `json:"covers_original"`
-	Attachments    []sayAttachmentItem `json:"attachments"`
-	Facts          []ResultFact        `json:"facts"`
-	FollowUps      []string            `json:"follow_ups"`
+	KeepDraft      bool                    `json:"keep_draft"`
+	CoversOriginal bool                    `json:"covers_original"`
+	Attachments    []messageAttachmentItem `json:"attachments"`
+	Facts          []ResultFact            `json:"facts"`
+	FollowUps      []string                `json:"follow_ups"`
 }
 
-// sayTool builds the send_message tool for a structured run. The gates mirror the
+// messageTool builds the send_message tool for a structured run. The gates mirror the
 // tools it replaces: message exists where send_chat_message did, a group
 // answer carries respond(reply)'s wake list, and a scheduled run's answer is
 // its completion record, as complete_scheduled_task's receipt was.
-func (s *Server) sayTool(c Conversation, r Run) Tool {
-	schema, strict := sayToolSchemaFor(c, r)
+func (s *Server) messageTool(c Conversation, r Run) Tool {
+	schema, strict := messageToolSchemaFor(c, r)
 	if s.store.botHoldsOpenTask(r.BotID) {
 		// The Bot holds a task from another member or the person: an answer may
 		// be its result. Optional fields keep the schema from being strict.
-		schema["properties"].(map[string]any)["task_id"] = map[string]any{"type": "string", "description": sayTaskDescription}
+		schema["properties"].(map[string]any)["task_id"] = map[string]any{"type": "string", "description": messageTaskDescription}
 		strict = false
 	}
-	return Tool{Name: sendMessageToolName, Strict: strict, Description: sayToolDescription, Parameters: schema, Local: true, Execute: func(ctx context.Context, raw json.RawMessage) (string, error) {
+	return Tool{Name: sendMessageToolName, Strict: strict, Description: messageToolDescription, Parameters: schema, Local: true, Execute: func(ctx context.Context, raw json.RawMessage) (string, error) {
 		if err := ctx.Err(); err != nil {
 			return "", err
 		}
-		var in sayCallArgs
+		var in messageCallArgs
 		if json.Unmarshal(raw, &in) != nil {
 			return "", errors.New("invalid send_message arguments")
 		}
 		callID := runtime.ToolCallID(ctx)
 		text := strings.TrimSpace(stripProgressTags(strings.ReplaceAll(in.Text, "\x00", "")))
-		state := s.sayRun(r.ID)
+		state := s.messageRun(r.ID)
 		// resolved holds the files this call created; any refusal after their
 		// resolution deletes them, so a refused call leaves nothing behind.
-		var resolved sayResolution
+		var resolved messageResolution
 		// staged is what this call queued for the reply; a refusal after
 		// staging takes it back before the created files are deleted.
-		var staged sayStaged
+		var staged messageStaged
 		fail := func(err error) (string, error) {
 			if state != nil {
 				state.discard(callID)
 			}
-			s.unstageSayAttachments(r, staged)
-			staged = sayStaged{}
-			s.discardSayAttachments(resolved)
+			s.unstageMessageAttachments(r, staged)
+			staged = messageStaged{}
+			s.discardMessageAttachments(resolved)
 			resolved.settle(err)
-			resolved = sayResolution{}
+			resolved = messageResolution{}
 			return "", err
 		}
-		if in.KeepDraft && in.Purpose == sayAnswer {
+		if in.KeepDraft && in.Purpose == messageAnswer {
 			var kept json.RawMessage
 			if state != nil {
 				kept = state.takeKeptDraft()
@@ -538,7 +538,7 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 				return fail(tooloutcome.New(tooloutcome.Validation, "keep_draft_unavailable", "not_executed", "No reviewed draft is waiting; send the answer with its text.", "repair_arguments").Err())
 			}
 			// The kept draft stands in for this call; its own fields win.
-			in = sayCallArgs{}
+			in = messageCallArgs{}
 			if json.Unmarshal(kept, &in) != nil {
 				return fail(errors.New("invalid send_message arguments"))
 			}
@@ -549,20 +549,20 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			state.release(callID)
 		}
 		if len(in.Attachments) > 0 {
-			if in.Purpose == sayNote {
-				return fail(sayAttachmentRefusal("attachments_not_for_note", 0, "a note is private progress and carries no files; use purpose message or answer"))
+			if in.Purpose == messageNote {
+				return fail(messageAttachmentRefusal("attachments_not_for_note", 0, "a note is private progress and carries no files; use purpose message or answer"))
 			}
-			if len(in.Attachments) > maxSayAttachments || s.store.sayAttachmentsToCount(r.ID, in.Attachments) > maxSayAttachments {
-				return fail(sayAttachmentRefusal("attachments_too_many", 0, "a reply carries at most 8 files, counting the files already queued for it in this run"))
+			if len(in.Attachments) > maxMessageAttachments || s.store.messageAttachmentsToCount(r.ID, in.Attachments) > maxMessageAttachments {
+				return fail(messageAttachmentRefusal("attachments_too_many", 0, "a reply carries at most 8 files, counting the files already queued for it in this run"))
 			}
 		}
 		emptyRefusal := func() (string, error) {
-			if state != nil && in.Purpose == sayAnswer {
+			if state != nil && in.Purpose == messageAnswer {
 				state.emptyAnswer.Store(true)
 			}
-			return fail(sayTextEmptyError())
+			return fail(messageTextEmptyError())
 		}
-		if !sayTextVisible(text) {
+		if !messageTextVisible(text) {
 			return emptyRefusal()
 		}
 		bot, err := s.store.GetBot(r.BotID)
@@ -570,12 +570,17 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			return fail(err)
 		}
 		text = cleanBotOutput(text, bot)
-		if !sayTextVisible(text) {
+		if !messageTextVisible(text) {
 			return emptyRefusal()
 		}
+		if looksLikeInternalPlan(text) {
+			// Planning text in the visible channel is refused privately so
+			// the model does the work and sends a real reply instead.
+			return fail(messageLeakError())
+		}
 		switch in.Purpose {
-		case sayAnswer:
-			if utf8.RuneCountInString(text) > maxSayAnswerRunes {
+		case messageAnswer:
+			if utf8.RuneCountInString(text) > maxMessageAnswerRunes {
 				return fail(errors.New("the answer is too long; shorten it"))
 			}
 			if _, ended := s.dispositions.Load(r.ID); ended {
@@ -607,18 +612,18 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 					return fail(recipientAddressedRefusal(name))
 				}
 			}
-			if in.Quiet && !saySendsSources(r) {
+			if in.Quiet && !messageSendsSources(r) {
 				return fail(tooloutcome.New(tooloutcome.Validation, "quiet_not_available", "not_executed", "quiet is only available in scheduled runs; deliver the answer without it.", "repair_arguments").Err())
 			}
-			extras := sayAnswerExtras{Wake: in.Wake, Quiet: in.Quiet, CoversOriginal: in.CoversOriginal, Outcome: in.Outcome}
+			extras := messageAnswerExtras{Wake: in.Wake, Quiet: in.Quiet, CoversOriginal: in.CoversOriginal, Outcome: in.Outcome}
 			if !in.Quiet {
 				extras.Facts, extras.FollowUps = cleanResultFacts(in.Facts), cleanFollowUps(in.FollowUps)
 			}
 			if len(in.Sources) > 0 {
-				if !saySendsSources(r) {
+				if !messageSendsSources(r) {
 					return fail(errors.New("sources are only available in scheduled runs"))
 				}
-				sources, err := cleanSaySources(in.Sources)
+				sources, err := cleanMessageSources(in.Sources)
 				if err != nil {
 					return fail(err)
 				}
@@ -628,22 +633,22 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 				extras.Wake[i].Request = strings.TrimSpace(extras.Wake[i].Request)
 			}
 			switch in.Outcome {
-			case "", sayOutcomeDone, sayOutcomeBlocked, sayOutcomeDelegated, sayOutcomePending:
+			case "", messageOutcomeDone, messageOutcomeBlocked, messageOutcomeDelegated, messageOutcomePending:
 			default:
 				return fail(tooloutcome.New(tooloutcome.Validation, "say_outcome_invalid", "not_executed", "outcome must be one of done, blocked, delegated, pending.", "repair_arguments").Err())
 			}
 			if len(in.Attachments) > 0 {
 				if extras.Quiet {
-					return fail(sayAttachmentRefusal("attachments_not_for_note", 0, "a quiet answer posts nothing, so it carries no files"))
+					return fail(messageAttachmentRefusal("attachments_not_for_note", 0, "a quiet answer posts nothing, so it carries no files"))
 				}
 				// Every source is resolved before any gate, so a bad item surfaces first.
 				var rerr error
-				if resolved, rerr = s.resolveSayAttachments(ctx, r, c, in.Attachments); rerr != nil {
+				if resolved, rerr = s.resolveMessageAttachments(ctx, r, c, in.Attachments); rerr != nil {
 					return fail(rerr)
 				}
 			}
-			if state != nil && state.checksPending && !saySendsSources(r) {
-				pendingLike := in.Outcome == sayOutcomePending || (in.Outcome == sayOutcomeDelegated && len(in.Wake) == 0 && !hasHandoff(s.store, r.ID))
+			if state != nil && state.checksPending && !messageSendsSources(r) {
+				pendingLike := in.Outcome == messageOutcomePending || (in.Outcome == messageOutcomeDelegated && len(in.Wake) == 0 && !hasHandoff(s.store, r.ID))
 				// Future work is real when a schedule exists for it or when this
 				// run holds an open wait for it.
 				if pendingLike && !s.store.runMadeSchedule(r.ID) && !s.store.runHasPendingWait(r.ID) && state.pendingCheck.CompareAndSwap(false, true) {
@@ -656,7 +661,7 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			// An answer that says the work is done must agree with the checklist of the
 			// task it completes. The send-back is the run's one, shared with the
 			// pending check above.
-			if state != nil && state.checksPending && !saySendsSources(r) && in.Outcome == sayOutcomeDone && s.store.openChecklistForSubmission(r.ID, r.BotID, strings.TrimSpace(in.TaskID)) > 0 &&
+			if state != nil && state.checksPending && !messageSendsSources(r) && in.Outcome == messageOutcomeDone && s.store.openChecklistForSubmission(r.ID, r.BotID, strings.TrimSpace(in.TaskID)) > 0 &&
 				state.pendingCheck.CompareAndSwap(false, true) {
 				if state.demote != nil {
 					state.demote(text)
@@ -668,8 +673,8 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			// wait wakes the Bot later. The review must not send it back: that
 			// keeps the Bot in a run that should have ended (B7). An answer that
 			// claims done is reviewed as before. The review stays unspent.
-			awaitsWake := in.Outcome == sayOutcomePending && !saySendsSources(r) && s.store.runHasPendingWait(r.ID)
-			if state != nil && state.review != nil && !awaitsWake && !(state.reviewSkip != nil && !saySendsSources(r) && state.reviewSkip(text)) && state.review() {
+			awaitsWake := in.Outcome == messageOutcomePending && !messageSendsSources(r) && s.store.runHasPendingWait(r.ID)
+			if state != nil && state.review != nil && !awaitsWake && !(state.reviewSkip != nil && !messageSendsSources(r) && state.reviewSkip(text)) && state.review() {
 				// The completion review text finals get: once, when tool work
 				// was done. The text is kept as the draft to publish if the
 				// run ends without a reviewed answer.
@@ -680,7 +685,7 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 				// A transient, retryable refusal: the same answer re-sent after the
 				// review is accepted (a permanent refusal would bar an identical retry).
 				reminder := taskCompletionFinalReminder
-				if saySendsSources(r) {
+				if messageSendsSources(r) {
 					reminder = scheduleFinalReminderStructured
 				}
 				if state.reviewNote != nil {
@@ -704,7 +709,7 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			}
 			if len(resolved.Items) > 0 {
 				var err error
-				if staged, err = s.stageSayAttachments(r, c, resolved); err != nil {
+				if staged, err = s.stageMessageAttachments(r, c, resolved); err != nil {
 					return fail(err)
 				}
 			}
@@ -713,10 +718,10 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 					return fail(err)
 				}
 			}
-			if err := s.store.recordSayAnswerWith(r.ID, callID, text, extras); err != nil {
+			if err := s.store.recordMessageAnswerWith(r.ID, callID, text, extras); err != nil {
 				return fail(err)
 			}
-			s.store.noteSayOutcome(r.ID, in.Outcome)
+			s.store.noteMessageOutcome(r.ID, in.Outcome)
 			if state != nil {
 				if extras.Quiet {
 					// Recorded, not posted: nothing of it reaches the draft.
@@ -734,21 +739,21 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 				return "Delivered. Attached: " + strings.Join(names, ", ") + ". Your turn is complete; write nothing more.", nil
 			}
 			return "Delivered. Your turn is complete; write nothing more.", nil
-		case sayNote, sayMessage:
-			limit, kind, prefix := maxSayNoteRunes, "progress", sayNoteClientPrefix
-			if in.Purpose == sayNote {
-				if err := s.store.paceSay(ctx, r.ID, sayNoteClientPrefix); err != nil {
+		case messageNote, messageMessage:
+			limit, kind, prefix := maxMessageNoteRunes, "progress", messageNoteClientPrefix
+			if in.Purpose == messageNote {
+				if err := s.store.paceSay(ctx, r.ID, messageNoteClientPrefix); err != nil {
 					return fail(err)
 				}
 			}
-			if in.Purpose == sayMessage {
+			if in.Purpose == messageMessage {
 				if !c.UserVisible || r.Kind == runKindSchedule {
 					return fail(errors.New("message is not available in this run; use note or answer"))
 				}
 				limit, kind, prefix = 1200, "segment", chatSegmentClientPrefix
 				if len(in.Attachments) > 0 {
 					var rerr error
-					if resolved, rerr = s.resolveSayAttachments(ctx, r, c, in.Attachments); rerr != nil {
+					if resolved, rerr = s.resolveMessageAttachments(ctx, r, c, in.Attachments); rerr != nil {
 						return fail(rerr)
 					}
 				}
@@ -756,11 +761,11 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 					return fail(err)
 				}
 			}
-			if in.Purpose == sayNote {
+			if in.Purpose == messageNote {
 				if len(s.store.coAddressedRoots(r)) > 0 {
 					// A co-addressed member's note can carry its whole part for a
 					// later member to build on; it stays folded, so it may be longer.
-					limit = maxSayCoAddressedNoteRunes
+					limit = maxMessageCoAddressedNoteRunes
 				}
 			}
 			if utf8.RuneCountInString(text) > limit {
@@ -772,7 +777,7 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 			var fileIDs []string
 			if len(resolved.Items) > 0 {
 				var err error
-				if staged, err = s.stageSayAttachments(r, c, resolved); err != nil {
+				if staged, err = s.stageMessageAttachments(r, c, resolved); err != nil {
 					return fail(err)
 				}
 				for _, a := range staged.Atts {
@@ -780,15 +785,15 @@ func (s *Server) sayTool(c Conversation, r Run) Tool {
 				}
 			}
 			adopt := state != nil && state.owns(callID)
-			m, replayed, err := s.store.publishSayWithFiles(ctx, r, prefix+r.ID+":"+callID, kind, text, adopt, fileIDs)
+			m, replayed, err := s.store.publishMessageWithFiles(ctx, r, prefix+r.ID+":"+callID, kind, text, adopt, fileIDs)
 			if err != nil {
 				return fail(err)
 			}
 			if replayed && len(fileIDs) > 0 {
 				// The first publication of this call already carries its files;
 				// the copies this replay made are taken back.
-				s.unstageSayAttachments(r, staged)
-				s.discardSayAttachments(resolved)
+				s.unstageMessageAttachments(r, staged)
+				s.discardMessageAttachments(resolved)
 				resolved.settle(nil)
 				return "Delivered " + in.Purpose + " " + m.ID, nil
 			}
@@ -813,15 +818,15 @@ const chatSegmentClientPrefix = "chat-segment:"
 // With adopt, the message takes the identity of the draft the call's text
 // was streamed into, so the bubble turns into the message in place.
 func (s *Store) publishSay(ctx context.Context, run Run, clientID, kind, content string, adopt bool) (Message, error) {
-	m, _, err := s.publishSayWithFiles(ctx, run, clientID, kind, content, adopt, nil)
+	m, _, err := s.publishMessageWithFiles(ctx, run, clientID, kind, content, adopt, nil)
 	return m, err
 }
 
-// publishSayWithFiles is publishSay that also binds the named files, staged
+// publishMessageWithFiles is publishSay that also binds the named files, staged
 // for the run, to the message it writes, in the same transaction; they leave
 // the run's staged set, so the answer does not carry them again. replayed
 // reports a call that was already published: nothing new is bound to it.
-func (s *Store) publishSayWithFiles(ctx context.Context, run Run, clientID, kind, content string, adopt bool, fileIDs []string) (m Message, replayed bool, err error) {
+func (s *Store) publishMessageWithFiles(ctx context.Context, run Run, clientID, kind, content string, adopt bool, fileIDs []string) (m Message, replayed bool, err error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return Message{}, false, err
@@ -851,12 +856,12 @@ func (s *Store) publishSayWithFiles(ctx context.Context, run Run, clientID, kind
 	if successors > 0 {
 		return Message{}, false, errors.New("run has been interrupted by a newer message")
 	}
-	if strings.HasPrefix(clientID, sayNoteClientPrefix) {
+	if strings.HasPrefix(clientID, messageNoteClientPrefix) {
 		var count int
 		if err = tx.QueryRowContext(ctx, `SELECT COUNT(*) FROM messages WHERE run_id=? AND client_message_id LIKE 'say-note:%'`, run.ID).Scan(&count); err != nil {
 			return Message{}, false, err
 		}
-		if count >= maxSayNotes {
+		if count >= maxMessageNotes {
 			return Message{}, false, errors.New("note limit reached; deliver the answer")
 		}
 	}
@@ -932,9 +937,9 @@ func (s *Store) publishSayWithFiles(ctx context.Context, run Run, clientID, kind
 	return m, false, tx.Commit()
 }
 
-// lastSayBeat returns the run's latest say note or message, which rule 3 of
+// lastMessageBeat returns the run's latest say note or message, which rule 3 of
 // the protocol promotes to the answer when the run ends with nothing else.
-func (s *Store) lastSayBeat(runID string) (Message, bool) {
+func (s *Store) lastMessageBeat(runID string) (Message, bool) {
 	var m Message
 	err := s.db.QueryRow(`SELECT id,conversation_id,seq,role,kind,sender_bot_id,run_id,content,created_at FROM messages
 		WHERE run_id=? AND role='assistant' AND kind IN ('progress','segment') AND TRIM(content)<>''
@@ -943,9 +948,9 @@ func (s *Store) lastSayBeat(runID string) (Message, bool) {
 	return m, err == nil
 }
 
-// promoteSayBeat turns a say note or message into the run's visible answer:
+// promoteMessageBeat turns a say note or message into the run's visible answer:
 // the stored kind becomes ” and a message event carries the change.
-func (s *Store) promoteSayBeat(m Message) (Message, error) {
+func (s *Store) promoteMessageBeat(m Message) (Message, error) {
 	tx, err := s.db.Begin()
 	if err != nil {
 		return Message{}, err
@@ -973,7 +978,7 @@ func (answeredEngine) Run(context.Context, runtime.Request) (runtime.Result, err
 	return runtime.Result{TurnEnded: true}, nil
 }
 
-// forceSayFor reports whether a run's model requests require a tool call, so
+// forceMessageFor reports whether a run's model requests require a tool call, so
 // that a model which tends to write its reply as plain text delivers it
 // through send_message. The per-model fact is ReplyNeedsToolChoice in the provider model
 // registry (measured: one model ended 19% of DM turns with plain text on
@@ -982,18 +987,18 @@ func (answeredEngine) Run(context.Context, runtime.Request) (runtime.Result, err
 // legitimate outcome (a scheduled run that cannot produce its result), where the
 // extra step changes how members talk (group chats, not yet measured), and for
 // models with 95% or better adherence.
-func forceSayFor(c Conversation, r Run, model string) bool {
+func forceMessageFor(c Conversation, r Run, model string) bool {
 	if c.Kind != "dm" || !c.UserVisible || r.Kind == runKindSchedule || r.scheduleTask != nil || r.Kind == runKindTriage {
 		return false
 	}
-	if !forceSayEnvOn() {
+	if !forceMessageEnvOn() {
 		return false
 	}
 	return provider.ReplyNeedsToolChoice(model)
 }
 
-// forceSayEnvOn is the operator switch: on unless TOFI_FORCE_SAY is a false value.
-func forceSayEnvOn() bool {
+// forceMessageEnvOn is the operator switch: on unless TOFI_FORCE_SAY is a false value.
+func forceMessageEnvOn() bool {
 	switch strings.ToLower(strings.TrimSpace(os.Getenv("TOFI_FORCE_SAY"))) {
 	case "off", "false", "0", "no":
 		return false

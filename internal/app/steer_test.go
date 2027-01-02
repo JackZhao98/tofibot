@@ -157,7 +157,7 @@ func TestARunThatAlreadyAnsweredTakesNoMoreMessages(t *testing.T) {
 	if ok, err := s.store.SetRunStatus(old.ID, "running", ""); err != nil || !ok {
 		t.Fatal(ok, err)
 	}
-	if err := s.store.recordSayAnswer(old.ID, "call-1", "Here is the answer."); err != nil {
+	if err := s.store.recordMessageAnswer(old.ID, "call-1", "Here is the answer."); err != nil {
 		t.Fatal(err)
 	}
 	_, runs, queued := sendWhileWorking(t, s, c, old, "And another question.", "after-answer")

@@ -50,7 +50,7 @@ func TestPlanDoneNeedsWorkOfItsOwn(t *testing.T) {
 		t.Fatalf("a held advance changes nothing: %s v%d (was v%d), %d events", stepsOf(p), p.Version, version, f.planEvents(r.ID))
 	}
 	tx, _ := f.s.db.Begin()
-	if err := planRunFinishedTx(tx, r.ID, sayOutcomeDone); err != nil {
+	if err := planRunFinishedTx(tx, r.ID, messageOutcomeDone); err != nil {
 		t.Fatal(err)
 	}
 	tx.Commit()

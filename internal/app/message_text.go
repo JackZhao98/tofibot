@@ -2,7 +2,7 @@ package app
 
 // A model sometimes writes the arguments of the send_message tool as its plain final
 // text instead of calling the tool (seen on the OpenAI Responses path,
-// 2026-10-22). Plain text is private under the say protocol, so without this
+// 2026-10-22). Plain text is private under the Message protocol, so without this
 // the host's implicit-final rule would publish the raw JSON. Detection is by
 // shape and by the tool's own input schema, never by wording.
 //
@@ -25,16 +25,16 @@ import (
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
-// sayTextCallPrefix names the synthetic call a recovered say runs under; the
+// messageTextCallPrefix names the synthetic call a recovered say runs under; the
 // run id makes a replay record the same answer.
-const sayTextCallPrefix = "say-text:"
+const messageTextCallPrefix = "say-text:"
 
-const sayTextInvalidReminder = "Your last message was the arguments of the send_message tool written as plain text, and plain text is private, so nobody has read it. Call the send_message tool itself with valid arguments for this run to deliver your reply."
+const messageTextInvalidReminder = "Your last message was the arguments of the send_message tool written as plain text, and plain text is private, so nobody has read it. Call the send_message tool itself with valid arguments for this run to deliver your reply."
 
-// sayTextObject returns the content as one JSON object with purpose and text
+// messageTextObject returns the content as one JSON object with purpose and text
 // keys, optionally inside a single fenced block that holds only that object.
 // Text that merely contains JSON, or holds more than one value, is not one.
-func sayTextObject(content string) (json.RawMessage, bool) {
+func messageTextObject(content string) (json.RawMessage, bool) {
 	t := strings.TrimSpace(content)
 	if strings.HasPrefix(t, "```") {
 		nl := strings.IndexByte(t, '\n')
@@ -73,13 +73,13 @@ func sayTextObject(content string) (json.RawMessage, bool) {
 	return json.RawMessage(t), true
 }
 
-// sayTextDefaultOutcome returns raw with outcome defaulted to done when the
+// messageTextDefaultOutcome returns raw with outcome defaulted to done when the
 // object carries purpose and text but no outcome. rc.39 made outcome a
 // required field, so a clean leak that predates it (or omits the field) would
 // otherwise fail the schema; the default restores its recovery. An outcome the
 // model did supply is never overwritten, and an object without purpose and
 // text is left untouched for the schema to reject.
-func sayTextDefaultOutcome(raw json.RawMessage) json.RawMessage {
+func messageTextDefaultOutcome(raw json.RawMessage) json.RawMessage {
 	var obj map[string]json.RawMessage
 	if json.Unmarshal(raw, &obj) != nil {
 		return raw
@@ -93,7 +93,7 @@ func sayTextDefaultOutcome(raw json.RawMessage) json.RawMessage {
 	if _, ok := obj["outcome"]; ok {
 		return raw
 	}
-	obj["outcome"] = json.RawMessage(`"` + sayOutcomeDone + `"`)
+	obj["outcome"] = json.RawMessage(`"` + messageOutcomeDone + `"`)
 	b, err := json.Marshal(obj)
 	if err != nil {
 		return raw
@@ -101,9 +101,9 @@ func sayTextDefaultOutcome(raw json.RawMessage) json.RawMessage {
 	return b
 }
 
-// sayTextFunctionMarkerPrefix is the literal that precedes a function name in a
+// messageTextFunctionMarkerPrefix is the literal that precedes a function name in a
 // leaked tool-call header, in each tolerated form (functions.say, to=functions.say).
-const sayTextFunctionMarkerPrefix = "functions."
+const messageTextFunctionMarkerPrefix = "functions."
 
 // firstFunctionMarker finds the first functions.<name> tool-call marker and
 // returns the function name and the byte index in content just past it. The
@@ -112,11 +112,11 @@ const sayTextFunctionMarkerPrefix = "functions."
 func firstFunctionMarker(content string) (name string, after int, ok bool) {
 	base := 0
 	for {
-		i := strings.Index(content[base:], sayTextFunctionMarkerPrefix)
+		i := strings.Index(content[base:], messageTextFunctionMarkerPrefix)
 		if i < 0 {
 			return "", 0, false
 		}
-		start := base + i + len(sayTextFunctionMarkerPrefix)
+		start := base + i + len(messageTextFunctionMarkerPrefix)
 		end := start
 		for end < len(content) && isFuncNameByte(content[end]) {
 			end++
@@ -132,10 +132,10 @@ func isFuncNameByte(b byte) bool {
 	return (b >= 'a' && b <= 'z') || (b >= 'A' && b <= 'Z') || (b >= '0' && b <= '9') || b == '_'
 }
 
-// sayTextObjectAfter decodes exactly one JSON object starting at the first '{'
+// messageTextObjectAfter decodes exactly one JSON object starting at the first '{'
 // in s. json.Decoder stops at the object's end, so garbage or markers after
 // the object are ignored. Shape and schema are checked by the caller.
-func sayTextObjectAfter(s string) (json.RawMessage, bool) {
+func messageTextObjectAfter(s string) (json.RawMessage, bool) {
 	i := strings.IndexByte(s, '{')
 	if i < 0 {
 		return nil, false
@@ -148,9 +148,9 @@ func sayTextObjectAfter(s string) (json.RawMessage, bool) {
 	return obj, true
 }
 
-// sayTextArgs reports whether the send_message tool's own schema accepts raw, and the
+// messageTextArgs reports whether the send_message tool's own schema accepts raw, and the
 // purpose it carries.
-func sayTextArgs(say Tool, raw json.RawMessage) (purpose string, valid bool) {
+func messageTextArgs(say Tool, raw json.RawMessage) (purpose string, valid bool) {
 	var args map[string]any
 	if json.Unmarshal(raw, &args) != nil || tooloutcome.ValidateArguments(say.Parameters, args) != nil {
 		return "", false
@@ -159,14 +159,14 @@ func sayTextArgs(say Tool, raw json.RawMessage) (purpose string, valid bool) {
 	return purpose, true
 }
 
-// sayTextAnswer is the text of a valid send_message(answer) written as plain text.
-func sayTextAnswer(say Tool, content string) (string, bool) {
-	raw, ok := sayTextObject(content)
+// messageTextAnswer is the text of a valid send_message(answer) written as plain text.
+func messageTextAnswer(say Tool, content string) (string, bool) {
+	raw, ok := messageTextObject(content)
 	if !ok {
 		return "", false
 	}
-	raw = sayTextDefaultOutcome(raw)
-	if purpose, valid := sayTextArgs(say, raw); !valid || purpose != sayAnswer {
+	raw = messageTextDefaultOutcome(raw)
+	if purpose, valid := messageTextArgs(say, raw); !valid || purpose != messageAnswer {
 		return "", false
 	}
 	var in struct {
@@ -178,7 +178,7 @@ func sayTextAnswer(say Tool, content string) (string, bool) {
 	return strings.TrimSpace(stripProgressTags(in.Text)), true
 }
 
-// sayTextFinalReview runs ahead of the other final reviews. A final that is
+// messageTextFinalReview runs ahead of the other final reviews. A final that is
 // one valid say call is executed as that call, so every rule of the real tool
 // applies; a refusal goes back through the one final-response repair. A final
 // shaped like say arguments that fails the schema is repaired the same way.
@@ -190,29 +190,29 @@ func sayTextAnswer(say Tool, content string) (string, bool) {
 // back privately rather than published, so the leaked text never reaches the
 // person as-is and never triggers execution of a tool other than say. A final
 // with neither shape is left to inner, unchanged.
-func sayTextFinalReview(ctx context.Context, say Tool, runID string, recovered *atomic.Bool, inner func(string) (string, error)) func(string) (string, error) {
+func messageTextFinalReview(ctx context.Context, say Tool, runID string, recovered *atomic.Bool, inner func(string) (string, error)) func(string) (string, error) {
 	// exec runs a schema-valid say object as that call. A refusal from the tool
 	// goes back through the one repair; a cancellation surfaces the ctx error.
 	exec := func(raw json.RawMessage, purpose string) (string, error) {
-		_, err := say.Execute(runtime.WithToolCallID(ctx, sayTextCallPrefix+runID), raw)
+		_, err := say.Execute(runtime.WithToolCallID(ctx, messageTextCallPrefix+runID), raw)
 		switch {
 		case err == nil:
-			if purpose == sayAnswer {
+			if purpose == messageAnswer {
 				recovered.Store(true)
 			}
 			return "", nil
 		case ctx.Err() != nil:
 			return "", ctx.Err()
 		}
-		return err.Error() + " " + sayTextInvalidReminder, nil
+		return err.Error() + " " + messageTextInvalidReminder, nil
 	}
 	return func(content string) (string, error) {
 		// The whole final is one say object (optionally fenced).
-		if raw, ok := sayTextObject(content); ok {
-			raw = sayTextDefaultOutcome(raw)
-			purpose, valid := sayTextArgs(say, raw)
+		if raw, ok := messageTextObject(content); ok {
+			raw = messageTextDefaultOutcome(raw)
+			purpose, valid := messageTextArgs(say, raw)
 			if !valid {
-				return sayTextInvalidReminder, nil
+				return messageTextInvalidReminder, nil
 			}
 			return exec(raw, purpose)
 		}
@@ -220,14 +220,14 @@ func sayTextFinalReview(ctx context.Context, say Tool, runID string, recovered *
 		// execute any other, and never publish a marker we cannot recover from.
 		if name, after, ok := firstFunctionMarker(content); ok {
 			if isSendMessageTool(name) {
-				if raw, ok := sayTextObjectAfter(content[after:]); ok {
-					raw = sayTextDefaultOutcome(raw)
-					if purpose, valid := sayTextArgs(say, raw); valid {
+				if raw, ok := messageTextObjectAfter(content[after:]); ok {
+					raw = messageTextDefaultOutcome(raw)
+					if purpose, valid := messageTextArgs(say, raw); valid {
 						return exec(raw, purpose)
 					}
 				}
 			}
-			return sayTextInvalidReminder, nil
+			return messageTextInvalidReminder, nil
 		}
 		if inner == nil {
 			return "", nil
