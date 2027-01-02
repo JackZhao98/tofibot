@@ -62,7 +62,9 @@ export function SettingsPages(props:SettingsPagesProps){
   case "connections": return <ConnectionsPage bots={bots} refresh={props.extensionRefresh}/>;
   case "skills": return <SectionAnchor id="library"><ExtensionPanel bots={bots} kind="skills" refreshToken={props.extensionRefresh}/></SectionAnchor>;
   case "permissions": return <PermissionsPage/>;
-  case "models": return <ModelsPage {...props}/>;
+  // Models and connections are one rail entry (UI P1-5): providers/defaults first, then the connection list and web tools.
+  // The standalone "connections" case above stays for deep links that name the old tab.
+  case "models": return <div className="settings-stack"><ModelsPage {...props}/><ConnectionsPage bots={bots} refresh={props.extensionRefresh}/></div>;
   case "computer": return <ComputerPage openTab={props.openTab} bots={activeBots}/>;
   case "usage": return <div className="settings-stack"><SectionAnchor id="spend"><SpendCap/></SectionAnchor><SectionAnchor id="usage" wide><UsagePanel preferredBotId={props.usageBotId} timezone={props.timezone}/></SectionAnchor><SectionAnchor id="storage"><Suspense fallback={null}><StorageUsage/></Suspense></SectionAnchor></div>;
   case "advanced": return <AdvancedPage {...props} bots={bots} activeBots={activeBots}/>;

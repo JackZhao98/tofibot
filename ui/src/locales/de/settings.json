@@ -53,8 +53,8 @@
         "description": "Sieh, woran Bots dich erinnern würden"
       },
       "models": {
-        "name": "KI-Modelle",
-        "description": "Anbieter und Standardmodell."
+        "name": "Modelle & Verbindungen",
+        "description": "Anbieter, Standardmodell und externe Dienste."
       },
       "computer": {
         "name": "Geräte",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "Beta",
       "dev": "In Entwicklung"
-    }
+    },
+    "admin_more": "Verwaltung",
+    "admin_less": "Verwaltung ausblenden"
   },
   "appearance": {
     "title": "Design",

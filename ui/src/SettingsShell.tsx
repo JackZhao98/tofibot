@@ -40,11 +40,14 @@ const group=(id:GroupId,items:Page[]):Group=>({id,items});
 const adminPages=[page("admin","group"),page("admin-groups","layers"),page("admin-resources","key")];
 const designPage=page("admin-design","layout-grid");
 // The "advanced" tab id is the System page: version, server, Behavior (a subpage), data, troubleshooting, Start over.
-const baseGroups=(admin:boolean,multi:boolean):Group[]=>[
+// Converged rail (UI P1-5): models and connections share one entry (the models page carries both; the connections tab id
+// stays routable for deep links), and the admin/design pages hide behind an expand entry instead of always taking rail space.
+const baseGroups=(admin:boolean,multi:boolean,showAdmin:boolean):Group[]=>[
  group("you",[page("general","sliders")]),
- group("organization",[page("models","sparkles"),page("connections","plug"),page("skills","skill"),page("permissions","shield-check"),page("computer","layers"),page("usage","progress"),...(multi?adminPages:[])]),
- group("server",[page("advanced","settings"),...(admin?[designPage]:[])])
+ group("organization",[page("models","sparkles"),page("skills","skill"),page("permissions","shield-check"),page("computer","layers"),page("usage","progress"),...(multi&&showAdmin?adminPages:[])]),
+ group("server",[page("advanced","settings"),...(admin&&showAdmin?[designPage]:[])])
 ];
+const ADMIN_TOGGLE="__admin-toggle";
 type Target=SettingsTab|"close";
 export function SettingsShell({tab:requestedTab,onTab,onClose,renderPage,entry,refreshToken=0}:{tab:SettingsTab;onTab:(tab:SettingsTab)=>void;onClose:()=>void;renderPage:(tab:SettingsTab)=>ReactNode;entry?:SettingsEntry;refreshToken?:number}){
  const {t}=useTranslation("settings");
@@ -53,10 +56,13 @@ export function SettingsShell({tab:requestedTab,onTab,onClose,renderPage,entry,r
  const session=useOwnerSession();
  const isAdmin=Boolean(session&&(!session.multi_account||session.owner?.role==="admin"));
  const isMultiAdmin=isAdmin&&Boolean(session?.multi_account);
- const visibleGroups:Group[]=useMemo(()=>baseGroups(isAdmin,isMultiAdmin),[isAdmin,isMultiAdmin]);
+ const [showAdmin,setShowAdmin]=useState(false);
+ // A deep link into an admin page expands the hidden entries so the rail can show where the person is.
+ useEffect(()=>{if(tab.startsWith("admin"))setShowAdmin(true)},[tab]);
+ const visibleGroups:Group[]=useMemo(()=>baseGroups(isAdmin,isMultiAdmin,showAdmin),[isAdmin,isMultiAdmin,showAdmin]);
  const allItems=visibleGroups.flatMap(item=>item.items);
  const attention=useConnectionAttention(refreshToken);
- const counts:Partial<Record<SettingsTab,number>>={...(attention>0?{connections:attention}:{})};
+ const counts:Partial<Record<SettingsTab,number>>={...(attention>0?{models:attention}:{})};
  useEffect(()=>{if(tab!==requestedTab)onTab(tab)},[tab,requestedTab,onTab]);
  useEffect(()=>{if((tab==="admin-design"&&!isAdmin)||((tab==="admin"||tab==="admin-groups"||tab==="admin-resources")&&!isMultiAdmin))onTab("general")},[tab,isAdmin,isMultiAdmin,onTab]);
  const [visited,setVisited]=useState<SettingsTab[]>([tab]);
@@ -96,7 +102,7 @@ export function SettingsShell({tab:requestedTab,onTab,onClose,renderPage,entry,r
  const providers=useMemo(()=>Object.fromEntries(pagesForProviders(visited,tab).map(page=>[page,{page,register}])),[visited,tab,register]);
  useEffect(()=>setVisited(current=>current.includes(tab)?current:[...current,tab]),[tab]);
  const pages=visited.includes(tab)?visited:[...visited,tab];
- const selected=allItems.find(item=>item.id===tab) ?? allItems[0];
+ const selected=allItems.find(item=>item.id===tab) ?? allItems.find(item=>item.id===(tab==="connections"?"models":tab)) ?? allItems[0];
  const selectedGroup=visibleGroups.find(item=>item.items.some(page=>page.id===selected.id));
 
  // A link that names a section (`/settings/models#defaults`): scroll to it once its page is mounted and flash it.
@@ -112,6 +118,7 @@ export function SettingsShell({tab:requestedTab,onTab,onClose,renderPage,entry,r
  },[entry?.seq,tab]);
  const [slot,setSlot]=useState<HTMLElement|null>(null);
  const railGroups:SettingsShellGroup[]=visibleGroups.map(section=>({id:section.id,label:t(`shell.group.${section.id}`),items:section.items.map(item=>{const count=counts[item.id];return {value:item.id,label:t(item.name),icon:item.icon,badge:count,badgeLabel:count?t("shell.attention",{count}):undefined}})}));
+ if(isAdmin){const last=railGroups[railGroups.length-1];last.items=[...last.items,{value:ADMIN_TOGGLE,label:t(showAdmin?"shell.admin_less":"shell.admin_more"),icon:showAdmin?"chevron-down":"chevron-right"}]}
  // The beta / in-development state is a quiet word beside the page title, not a pill in the rail.
  const pageTag=selected.tag?t(`shell.tag.${selected.tag}`):undefined;
  return <div className="settings-shell">
@@ -125,7 +132,7 @@ export function SettingsShell({tab:requestedTab,onTab,onClose,renderPage,entry,r
   <UpdateBanner/>
   <ShellFrame
    hooks={{root:"settings-frame",nav:"settings-tabs",group:"settings-nav-group",linkLabel:"settings-nav-label",badge:"settings-count is-honey",head:"settings-page-heading",headText:"settings-page-title",actions:"settings-header-actions",main:"settings-content"}}
-   groups={railGroups} active={selected.id} onNavigate={id=>navigate(id as SettingsTab)} navLabel={t("shell.category")}
+   groups={railGroups} active={selected.id} onNavigate={id=>id===ADMIN_TOGGLE?setShowAdmin(current=>!current):navigate(id as SettingsTab)} navLabel={t("shell.category")}
    crumb={selectedGroup?t(`shell.group.${selectedGroup.id}`):undefined} title={t(selected.name)} tag={pageTag}
    status={saved?t("saved"):undefined} actionsRef={setSlot}>
    <SettingsHeaderSlotContext.Provider value={slot}>{pages.map(page=><div key={page} hidden={page!==tab} data-page={page} className="settings-page-body"><SettingsDraftContext.Provider value={providers[page]}><SettingsActivityContext.Provider value={page===tab}>{renderPage(page)}</SettingsActivityContext.Provider></SettingsDraftContext.Provider></div>)}</SettingsHeaderSlotContext.Provider>

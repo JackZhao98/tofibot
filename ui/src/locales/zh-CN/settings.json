@@ -53,8 +53,8 @@
         "description": "查看 Bot 会提醒你什么"
       },
       "models": {
-        "name": "AI 模型",
-        "description": "模型服务商与默认模型。"
+        "name": "模型与连接",
+        "description": "模型服务商、默认模型与外部服务连接。"
       },
       "computer": {
         "name": "设备",
@@ -112,7 +112,9 @@
     "tag": {
       "beta": "测试版",
       "dev": "开发中"
-    }
+    },
+    "admin_more": "管理",
+    "admin_less": "收起管理"
   },
   "appearance": {
     "title": "主题",
