@@ -478,7 +478,7 @@
     "setup": "Einrichtung nötig",
     "paused": "Pausiert",
     "not_connected": "Nicht verbunden",
-    "reauth": "Autorisierung abgelaufen"
+    "reauth": "Erneute Autorisierung nötig"
   },
   "vm": {
     "cancel": "Autorisierung abbrechen",

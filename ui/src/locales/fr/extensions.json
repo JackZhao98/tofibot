@@ -484,7 +484,7 @@
     "setup": "Configuration requise",
     "paused": "En pause",
     "not_connected": "Non connecté",
-    "reauth": "Autorisation expirée"
+    "reauth": "Réautorisation requise"
   },
   "vm": {
     "cancel": "Annuler l’autorisation",
