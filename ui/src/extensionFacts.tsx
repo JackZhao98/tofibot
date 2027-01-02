@@ -2,11 +2,22 @@ import type { TFunction } from "i18next";
 import type { ReactNode } from "react";
 import { i18n } from "./i18n";
 import { linkRuntime } from "./settings/deepLinks";
-import type { ApprovalFacts } from "./questionTimeline";
+import type { ApprovalFacts, ApprovalSurface } from "./questionTimeline";
 import { Button } from "./ds/Button/Button";
 
 type Translate = TFunction<"tasks">;
 type Row = { label: string; value: ReactNode };
+
+/**
+ * Where a guarded computer action would run, from the server's record: a Bot
+ * computer click and a click on the person's Mac must not look alike.
+ */
+export function approvalSurfaceRows(surfaces: ApprovalSurface[] | undefined, t: Translate): Row[] {
+  return (surfaces ?? []).filter(surface => ["bot_computer", "mac_browser", "mac_desktop"].includes(surface.kind)).map(surface => ({
+    label: t("record.surface"),
+    value: <strong data-approval-surface={surface.kind}>{t(`record.surface_kind.${surface.kind}`)}{surface.computer ? ` · ${surface.computer}` : ""}</strong>,
+  }));
+}
 
 /** Rows for the server-verified section of an approval card. Values are plain text, never markup. */
 export function approvalFactRows(facts: ApprovalFacts, t: Translate): Row[] {

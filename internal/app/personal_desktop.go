@@ -1,8 +1,10 @@
 package app
 
-// One desktop tool for every kind of computer. computer_desktop acts on the Bot
-// computer by default. With computer_id it acts on a person's own paired
-// computer: the call is translated to the personal vocabulary (desktop.capture,
+// One desktop tool for every kind of computer. Without computer_id,
+// computer_desktop follows the run's environment order (desktopRouteInput):
+// a Mac first means that Mac's real desktop. With computer_id it acts on the
+// named computer; a person's own paired computer's call is translated to the
+// personal vocabulary (desktop.capture,
 // desktop.click, desktop.double_click, ...) and goes through computerActionOn,
 // which applies the approval gate for that computer.
 
@@ -16,10 +18,8 @@ import (
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
-const desktopKindsSentence = "computer_id: a person's own Mac."
-
 var (
-	desktopComputerIDParam = map[string]any{"type": "string", "description": "The id of an environment from the run context. Omit it to use the first environment in the run's order that has desktop control; start, stop and trace always run on the Bot computer. Pass it when the person names an environment. On a Mac: capture, click, double_click, triple_click, move, drag, scroll, type and key. On the Bot computer: start, stop, capture, trace, click, double_click, triple_click, scroll, type and key. Input other than move that does not declare effect needs the person's approval; declare effect none for harmless input such as focusing, scrolling or opening, and the real effect for anything else. capture and move never need approval. button, to_x, to_y and display apply to a Mac only. Files and commands: computer_action with files.* and sandbox.exec."}
+	desktopComputerIDParam = map[string]any{"type": "string", "description": "The id of an environment from the run context. Omit it to use the first environment in the run's order that has desktop control (a Mac first means that Mac's real desktop, not the Bot computer); start, stop and trace always run on the Bot computer. Pass it when the person names an environment. On a Mac: capture, click, double_click, triple_click, move, drag, scroll, type and key. On the Bot computer: start, stop, capture, trace, click, double_click, triple_click, scroll, type and key. Input other than move that does not declare effect needs the person's approval; declare effect none for harmless input such as focusing, scrolling or opening, and the real effect for anything else. capture and move never need approval. button, to_x, to_y and display apply to a Mac only. Files and commands: computer_action with files.* and sandbox.exec."}
 	desktopButtonParam     = map[string]any{"type": "string", "enum": []string{"left", "right", "middle"}, "description": "Person's own computer only: mouse button for click and drag, default left."}
 	desktopDisplayParam    = map[string]any{"type": "integer", "minimum": 0, "maximum": 15, "description": "Person's own computer only: display id from the displays list of the previous capture; default is the primary display."}
 )
@@ -386,6 +386,7 @@ func (s *Server) guardShare(ctx context.Context, r Run, mac string) (func(error)
 	if id, ok := s.claimApproval(r, label); ok {
 		return func(execErr error) { s.settleApprovalClaim(id, execErr) }, nil
 	}
+	s.rememberApprovalSurface(r, label, ApprovalSurface{Kind: surfaceMacDesktop, Computer: oneLine(mac, 60)})
 	return nil, tooloutcome.New(tooloutcome.NeedApproval, "user_confirmation_required", "not_executed",
 		"This screenshot would be shown to other people in the conversation and needs the Mac owner's confirmation. Ask with request_approval and set target to exactly the label on the next line. Repeat the call only after they approve.\n"+approvalLabelText(label),
 		"request_approval").Err()
@@ -429,7 +430,7 @@ func (s *Server) personalDesktopTools(r Run) []Tool {
 	}
 	t := Tool{
 		Name:        "computer_desktop",
-		Description: "Control the screen of a person's own paired Mac: capture, click, double_click, triple_click, move, drag, scroll, type, key. Coordinates are pixels of the latest capture. A left click result says via: ax_press (the control was pressed without moving the pointer) or pointer. Each input declares its effect. Input with an effect other than none, or with none declared, is reviewed, and only a few need the person's confirmation. A system permission or privacy prompt on the Mac is the person's to answer: tell them what it asks and leave it. Pass computer_id when more than one Mac is paired. Files and commands: computer_action.",
+		Description: "Control the screen of a person's own paired Mac: capture, click, double_click, triple_click, move, drag, scroll, type, key. Coordinates are pixels of the latest capture. A left click result says via: ax_press (the control was pressed without moving the pointer) or pointer. Each input declares its effect. Input with an effect other than none, or with none declared, is reviewed, and only a few need the person's confirmation. A system permission or privacy prompt on the Mac is the person's to answer: tell them what it asks and leave it. Without computer_id the first connected Mac with desktop control is used; pass it to name another. Files and commands: computer_action.",
 		Parameters:  desktopToolSchema(),
 		Timeout:     computerToolTimeout,
 		Identity: func(raw json.RawMessage) tooloutcome.Identity {

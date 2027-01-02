@@ -21,6 +21,28 @@ function modeFor(tool: ToolActivity): Mode | undefined {
   } catch { /* Incomplete or malformed arguments cannot identify a computer. */ }
 }
 
+/**
+ * A Bot is driving a Mac's real desktop in this conversation right now: a
+ * running computer_desktop/computer_action call that names a Mac. The header
+ * shows it even with the panel closed, so work on the person's own machine
+ * is never invisible. (A call without computer_id may also land on a Mac
+ * when the Mac comes first in the run's order; the recorded arguments do not
+ * say where it went, so only a named Mac counts here.)
+ */
+export function macDesktopWorking(conversation: string | undefined, tools: ToolActivity[]): boolean {
+  if (!conversation) return false;
+  return tools.some(tool => {
+    if (tool.conversation_id !== conversation || tool.status !== "running") return false;
+    if (!["computer_desktop", "computer_action"].includes(tool.name)) return false;
+    try {
+      const args = JSON.parse(tool.arguments);
+      if (typeof args.computer_id !== "string" || !args.computer_id || args.computer_id === "firecracker") return false;
+      const action = typeof args.action === "string" ? args.action.replace(/^desktop\./, "") : "";
+      return ["capture", "click", "double_click", "triple_click", "move", "drag", "scroll", "type", "key"].includes(action);
+    } catch { return false; }
+  });
+}
+
 /** Consecutive actions in one mode form a session. The desktop lease is the
  * live signal between calls. Count the union of the server tool intervals,
  * excluding gaps such as waiting for the person to sign in. */

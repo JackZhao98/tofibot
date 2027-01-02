@@ -229,7 +229,7 @@ func (s *Server) desktopEngineTools(r Run, prepare func(context.Context)) []Tool
 					if label == "" {
 						label = text
 					}
-					if settle, err = s.guardAction(ctx, r, actionReview{Kind: sp.Review, Effect: effect, Element: label, Text: text, Title: app}); err != nil {
+					if settle, err = s.guardAction(ctx, r, actionReview{Kind: sp.Review, Effect: effect, Element: label, Text: text, Title: app, Surface: surfaceBotComputer}); err != nil {
 						return "", err
 					}
 				}

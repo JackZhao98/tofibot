@@ -833,5 +833,8 @@
         "unpack": "Unpacking files…"
       }
     }
+  },
+  "surface": {
+    "mac_desktop_working": "Your Mac desktop — Bot is working"
   }
 }

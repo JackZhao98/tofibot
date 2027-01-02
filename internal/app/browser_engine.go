@@ -315,7 +315,7 @@ func (s *Server) browserEngineTools(r Run, prepare func(context.Context), classi
 					if label == "" {
 						label = text
 					}
-					if settle, err = s.guardAction(ctx, r, actionReview{Kind: sp.Review, Effect: effect, Element: label, Text: text, URL: url, Title: title}); err != nil {
+					if settle, err = s.guardAction(ctx, r, actionReview{Kind: sp.Review, Effect: effect, Element: label, Text: text, URL: url, Title: title, Surface: surfaceBotComputer}); err != nil {
 						return "", err
 					}
 				}

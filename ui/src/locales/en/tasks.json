@@ -226,6 +226,12 @@
     "action": "Action",
     "target": "Target",
     "impact": "Impact",
+    "surface": "Where",
+    "surface_kind": {
+      "bot_computer": "Bot computer",
+      "mac_browser": "Mac built-in browser (isolated sign-ins)",
+      "mac_desktop": "Mac real desktop"
+    },
     "review_reason": "Reason",
     "review_risk": "Risk",
     "risk": {

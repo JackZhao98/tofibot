@@ -57,11 +57,18 @@ export function ChatHeader({ chatHeaderRef, setMobileList, t, active, columnMode
   const position: ChatHeaderPosition = bare ? "scrolled" : covered ? "aside" : atTop ? "top" : "scrolled";
   const any = (key: "pressed" | "on" | "driven") => computers.some(entry => entry[key]);
   const only = computers.length === 1 ? computers[0] : undefined;
+  // The aggregate names the surface being worked on, the person's Mac first:
+  // closing the panel must not hide that a Bot is on their machine. A surface
+  // the person holds (human) is named when nothing is being driven.
+  const surfaceRank = { mac_desktop: 0, mac_browser: 1, bot_computer: 2 } as const;
+  const bySurface = (a: ComputerEntry, b: ComputerEntry) => (a.surface ? surfaceRank[a.surface] : 3) - (b.surface ? surfaceRank[b.surface] : 3);
+  const activeEntry = computers.filter(entry => entry.driven).sort(bySurface)[0] ?? computers.filter(entry => entry.human).sort(bySurface)[0];
   const artifacts = <IconButton icon="folder" label={t("header.open_artifacts")} filled={artifactsOn} aria-pressed={artifactsOn} onClick={() => { if (columnMode) toggleWidgetId("artifacts"); else { setArtifactsMode("artifacts-group"); openCoverPanel("artifacts"); } }} />;
   const actions = <>
-    {computers.length > 0 && <IconButton ref={sourcesRef} icon={only?.icon ?? "monitor"} animated={!only || only.icon === "monitor"} filled={any("pressed")} label={only?.label ?? t("header.shared_computer")}
+    {computers.length > 0 && <IconButton ref={sourcesRef} icon={only?.icon ?? activeEntry?.icon ?? "monitor"} animated={!only || only.icon === "monitor"} filled={any("pressed")} label={only?.label ?? activeEntry?.label ?? t("header.shared_computer")}
       className={`computer-button${any("on") ? " is-on" : ""}${any("driven") ? " is-driven" : ""}`}
-      {...(only ? { ...only.attrs, "aria-pressed": only.pressed, onClick: only.toggle } : { "aria-haspopup": "menu", "aria-expanded": sourcesOpen, "aria-controls": sourcesOpen ? "computer-source-menu" : undefined, ...pressToggle(() => setSourcesOpen(open => !open)), onKeyDown: arrowOpens(setSourcesOpen) })}>{any("driven") && <span className="computer-driven-dot tb-chathead-driven" aria-hidden="true" />}</IconButton>}
+      data-computer-surface={activeEntry?.surface}
+      {...(only ? { ...only.attrs, "aria-pressed": only.pressed, disabled: only.disabled, onClick: only.toggle } : { "aria-haspopup": "menu", "aria-expanded": sourcesOpen, "aria-controls": sourcesOpen ? "computer-source-menu" : undefined, ...pressToggle(() => setSourcesOpen(open => !open)), onKeyDown: arrowOpens(setSourcesOpen) })}>{any("driven") && <span className="computer-driven-dot tb-chathead-driven" aria-hidden="true" />}</IconButton>}
     {sourcesOpen && !only && menus && <menus.SourceMenu entries={computers} label={t("header.shared_computer")} trigger={sourcesRef} setOpen={setSourcesOpen} />}
     {artifacts}
     <div className="header-more">

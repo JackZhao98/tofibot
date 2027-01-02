@@ -477,7 +477,7 @@ func (s *Server) environmentsRunContext(r Run) string {
 		names = append(names, name)
 	}
 	b.WriteString(strings.Join(names, "; "))
-	b.WriteString(".\nA browser or desktop call without computer_id uses the first one that is connected. When a browser cannot do the job, or a site needs a sign-in that the browser does not have, go to the next one and do not ask. An instruction from the person overrides the order. Name the environment and browser from served_by when you report.")
+	b.WriteString(".\nA browser or desktop call without computer_id uses the first one that is connected: a Mac first means the Mac's built-in browser for browser calls and that Mac's real desktop for desktop calls, not the Bot computer. Pass computer_id to name an environment. When a browser cannot do the job, or a site needs a sign-in that the browser does not have, go to the next one and do not ask. An instruction from the person overrides the order. Name the environment and browser from served_by when you report.")
 	return b.String()
 }
 

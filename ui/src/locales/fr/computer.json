@@ -839,5 +839,8 @@
         "unpack": "Décompression des fichiers…"
       }
     }
+  },
+  "surface": {
+    "mac_desktop_working": "Bureau de votre Mac — le Bot travaille"
   }
 }

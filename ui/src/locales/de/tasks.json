@@ -226,6 +226,12 @@
     "action": "Aktion",
     "target": "Ziel",
     "impact": "Auswirkung",
+    "surface": "Ort",
+    "surface_kind": {
+      "bot_computer": "Bot-Computer",
+      "mac_browser": "Eingebauter Mac-Browser (getrennte Anmeldungen)",
+      "mac_desktop": "Echter Mac-Desktop"
+    },
     "review_reason": "Grund",
     "review_risk": "Risiko",
     "risk": {
