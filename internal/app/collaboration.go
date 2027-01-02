@@ -67,6 +67,10 @@ type runSpec struct {
 	BotID, Model, Kind, ParentRunID, OriginConversationID string
 	// A DM sent to a specific live run must not silently become a new turn.
 	ExpectedRunID string
+	// Address pins steering to one task or run (message bus). A pinned
+	// address that no longer accepts input fails instead of retargeting to
+	// the Bot's latest run or starting a new turn.
+	Address messageAddress
 	// FollowUp (a bare triage request only) lets ingress queue the message for
 	// the member still working on the person's previous message.
 	FollowUp bool
@@ -214,7 +218,19 @@ func (s *Store) addUserRunsSteeringOrigin(conv, content, client string, specs []
 		if steerAt[i] != "" {
 			continue
 		}
-		if spec.BotID != "" && spec.Kind != runKindTriage {
+		if spec.Address.pinned() {
+			// Addressed steering: the person named one task or run. Resolve
+			// exactly that destination; never fall back to the latest run.
+			addr := spec.Address
+			if addr.BotID == "" {
+				addr.BotID = spec.BotID
+			}
+			var bot string
+			if steerAt[i], bot, err = resolveSteerAddressTx(tx, conv, addr, steerSender{Person: true}); err != nil {
+				return Message{}, nil, nil, false, err
+			}
+			specs[i].BotID = bot
+		} else if spec.BotID != "" && spec.Kind != runKindTriage {
 			if steerAt[i], err = steerTargetTx(tx, conv, spec.BotID); err != nil {
 				return Message{}, nil, nil, false, err
 			}
