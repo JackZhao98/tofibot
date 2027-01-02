@@ -23,6 +23,7 @@
 .workspace .work-item-details { display: grid; gap: 10px; min-width: 0; padding: 4px 0 8px; }
 .workspace .work-item-details p { margin: 0; white-space: pre-wrap; overflow-wrap: anywhere; }
 
+.workspace .work-commitment-followup { font-size: 13px; }
 .workspace .work-timeline { display: grid; gap: 12px; min-width: 0; }
 .workspace .work-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 5px 0; }
 .workspace .work-icon-actions { gap: 2px; }
