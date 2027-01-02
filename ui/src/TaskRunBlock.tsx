@@ -24,7 +24,7 @@ import { Button } from "./ds/Button/Button";
  */
 export type TaskSegment = { tools: ToolActivity[]; index: number; count: number; primary: boolean; /** Progress notes created from this time (inclusive) up to `until` (exclusive) are kept in this segment. */ from?: string; until?: string };
 export type TaskDetailState = { loaded: number; toolCount: number; hasMore: boolean; loading: boolean; error?: string };
-export type TaskRunBlockProps = { senderHead?: React.ReactNode; owner: TaskOwner; tools: ToolActivity[]; questions: Question[]; drafts: MailDraft[]; messages: Message[]; summaries: ToolActivityRunSummary[]; details?: Record<string, TaskDetailState>; connected?: boolean; /** Sends a failed run again (the server accepts it for busy or dropped service). */ onRetryRun?: (runId: string) => void | Promise<void>; /** The run a retry of this one started: the failure card folds to a one-line note. */ retriedBy?: Run; /** Pins one language (tests, fixtures); the active UI language otherwise. */ locale?: Language; botName?: string; showName?: boolean; onFeedback?: (text:string) => void; /** The stretch of the run this block draws; absent: the whole run. */ segment?: TaskSegment; onOpenTools: () => void; onRefresh: () => Promise<void>; onLoadDetails?: (runId: string, offset: number) => Promise<void>; liveStatus?: string; /** The run's reply is already on screen (a streaming draft with text, or its final message): the live line steps aside in that same frame instead of leaving later. */ replying?: boolean; /** Chat default: no Activity row. Cards (approvals, issues) and a live status line still show. */ hideActivity?: boolean; /** The run's Activity was asked for (message action); shows it although hidden. */ revealed?: boolean; /** V3 4.3: draw only the run's work, open, for the Activity sidebar view. */ activityOnly?: boolean; /** V3 4.3: the work opens in the Activity sidebar view instead of in the conversation. */ onViewActivity?: () => void; renderMessage?: (message: Message) => ReactNode; renderQuestion: (question: Question) => ReactNode; renderDraft: (draft: MailDraft) => ReactNode };
+export type TaskRunBlockProps = { /** An earlier attempt of an account-level fault: its card folds into the newest attempt's (taskIssuePresentation.consolidateGlobalIssues). */ hideIssue?: boolean; /** Attempts folded into this block's issue card, this one included; above one, the card says so. */ foldedIssueCount?: number; senderHead?: React.ReactNode; owner: TaskOwner; tools: ToolActivity[]; questions: Question[]; drafts: MailDraft[]; messages: Message[]; summaries: ToolActivityRunSummary[]; details?: Record<string, TaskDetailState>; connected?: boolean; /** Sends a failed run again (the server accepts it for busy or dropped service). */ onRetryRun?: (runId: string) => void | Promise<void>; /** The run a retry of this one started: the failure card folds to a one-line note. */ retriedBy?: Run; /** Pins one language (tests, fixtures); the active UI language otherwise. */ locale?: Language; botName?: string; showName?: boolean; onFeedback?: (text:string) => void; /** The stretch of the run this block draws; absent: the whole run. */ segment?: TaskSegment; onOpenTools: () => void; onRefresh: () => Promise<void>; onLoadDetails?: (runId: string, offset: number) => Promise<void>; liveStatus?: string; /** The run's reply is already on screen (a streaming draft with text, or its final message): the live line steps aside in that same frame instead of leaving later. */ replying?: boolean; /** Chat default: no Activity row. Cards (approvals, issues) and a live status line still show. */ hideActivity?: boolean; /** The run's Activity was asked for (message action); shows it although hidden. */ revealed?: boolean; /** V3 4.3: draw only the run's work, open, for the Activity sidebar view. */ activityOnly?: boolean; /** V3 4.3: the work opens in the Activity sidebar view instead of in the conversation. */ onViewActivity?: () => void; renderMessage?: (message: Message) => ReactNode; renderQuestion: (question: Question) => ReactNode; renderDraft: (draft: MailDraft) => ReactNode };
 
 export type ActivityDisclosureHandle = { open: () => void; element: HTMLDivElement | null };
 
@@ -52,10 +52,10 @@ export function ActivityDisclosure({ children, locale, detail, count, duration, 
 export const problemStates = ["failed", "not_executed", "interrupted"];
 
 /** One durable owner replaces progress in place; actual final answers stay in chat. */
-type BlockScopeInput = Pick<TaskRunBlockProps, "owner" | "tools" | "questions" | "drafts" | "messages" | "summaries" | "details" | "connected" | "locale" | "segment">;
+type BlockScopeInput = Pick<TaskRunBlockProps, "owner" | "tools" | "questions" | "drafts" | "messages" | "summaries" | "details" | "connected" | "locale" | "segment" | "hideIssue">;
 
 /** Everything the block shows is derived here, so the timeline can ask whether a block draws anything without rendering it. */
-function scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, details = {}, connected = true, locale, segment }: BlockScopeInput) {
+function scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, details = {}, connected = true, locale, segment, hideIssue = false }: BlockScopeInput) {
   const run = owner.family.latest;
   const ids = new Set(owner.family.attempts.map(attempt => attempt.id));
   const matches = (item: { run_id: string; conversation_id: string; bot_id: string }) => ids.has(item.run_id) && item.conversation_id === run.conversation_id && item.bot_id === run.bot_id;
@@ -75,7 +75,7 @@ function scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, 
   const input = { run, tools: currentTools, questions: currentQuestions, drafts: currentDrafts, summary, recordsComplete: details[run.id]?.hasMore === false, connected, replied: hasFinal, locale };
   // Only the last stretch of a run carries its cards: an earlier one is history, the card belongs to what is happening now.
   const primary = !segment || segment.primary;
-  const issue = primary ? presentTaskIssue({...input, family:owner.family, tools, questions, drafts}) : undefined;
+  const issue = primary && !hideIssue ? presentTaskIssue({...input, family:owner.family, tools, questions, drafts}) : undefined;
   const decisions = primary ? currentQuestions.filter(question => canAnswerQuestion(question)) : [];
   // say and update_plan are bookkeeping: the reply and the step list show them.
   const hasWork = shownTools.some(tool => tool.name !== "say" && tool.name !== "send_message" && tool.name !== "update_plan");
@@ -95,11 +95,11 @@ export function taskBlockVisible(props: BlockScopeInput & { hideActivity?: boole
   return (!isTerminalRun(run) && hasWork) || silentNotes.length > 0 || Boolean(issue) || taskPhaseVisible(run) || decisions.length > 0 || currentDrafts.some(draft => draft.status !== "unknown");
 }
 
-export function TaskRunBlock({ owner, segment, tools, questions, drafts, messages, summaries, details = {}, connected = true, locale, botName, showName, senderHead, onFeedback, onOpenTools, onRefresh, onRetryRun, retriedBy, onLoadDetails, liveStatus, replying = false, hideActivity = false, revealed: revealedByMenu = false, activityOnly = false, onViewActivity, renderMessage, renderQuestion, renderDraft }: TaskRunBlockProps) {
+export function TaskRunBlock({ owner, segment, tools, questions, drafts, messages, summaries, details = {}, connected = true, locale, botName, showName, senderHead, onFeedback, onOpenTools, onRefresh, onRetryRun, retriedBy, onLoadDetails, liveStatus, replying = false, hideActivity = false, revealed: revealedByMenu = false, activityOnly = false, onViewActivity, renderMessage, renderQuestion, renderDraft, hideIssue = false, foldedIssueCount = 0 }: TaskRunBlockProps) {
   const disclosure = useRef<ActivityDisclosureHandle>(null);
   const block = useRef<HTMLElement>(null);
   const needsFocus = useRef(false);
-  const { run, ids, silentNotes, hasWork, tools: scopedTools, shownTools, questions: scopedQuestions, drafts: scopedDrafts, currentTools, currentQuestions, currentDrafts, input, issue, decisions } = scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, details, connected, locale, segment });
+  const { run, ids, silentNotes, hasWork, tools: scopedTools, shownTools, questions: scopedQuestions, drafts: scopedDrafts, currentTools, currentQuestions, currentDrafts, input, issue, decisions } = scopeTaskBlock({ owner, tools, questions, drafts, messages, summaries, details, connected, locale, segment, hideIssue });
   const primary = !segment || segment.primary, firstPart = !segment || segment.index === 0;
   tools = scopedTools; questions = scopedQuestions; drafts = scopedDrafts;
   const { t } = useTranslation("tasks", { lng: locale });
@@ -210,7 +210,7 @@ export function TaskRunBlock({ owner, segment, tools, questions, drafts, message
     {hasWork && <WorkTimeline tools={shownTools} notes={notes} runs={owner.family.attempts} locale={locale} />}
     <TaskActivityBody owner={owner} tools={shownTools} head={firstPart} tail={primary} allTools={tools} drafts={drafts} messages={messages} summaries={summaries} details={details} live={runLive} now={now} locale={locale} recordedQuestions={recordedQuestions} rememberedDecisions={rememberedDecisions} notes={notes} onOpenTools={onOpenTools} onLoadDetails={onLoadDetails} renderMessage={renderMessage} renderQuestion={renderQuestion} renderDraft={renderDraft} />
   </section>;
-  if (!taskBlockVisible({ owner, tools, questions, drafts, messages, summaries, details, connected, locale, hideActivity, revealed })) return null;
+  if (!taskBlockVisible({ owner, tools, questions, drafts, messages, summaries, details, connected, locale, hideIssue, hideActivity, revealed })) return null;
   // Public work is a sender unit too. A block with only a live line keeps its inline Bot name.
   // The head only opens content this block draws: hidden work (Activity off) leaves nothing under it.
   const planRow = Boolean(primary && !runLive && !failedSteps && owner.family.attempts.some(attempt => attempt.plan));
@@ -223,6 +223,7 @@ export function TaskRunBlock({ owner, segment, tools, questions, drafts, message
       <>
         {!bodyReady && <p className="task-run-phase">{issue.title}</p>}
         <TaskIssueCard issue={issue} steps={failedSteps} locale={locale} onRetry={onRetryRun ? () => onRetryRun(run.id) : undefined} onFeedback={onFeedback} onOpenStep={openStep} onAction={issue.action === "open_tools" ? onOpenTools : issue.action === "open_codex" ? () => { window.dispatchEvent(new Event("tofi:open-codex-settings")); } : issue.action === "refresh_status" ? onRefresh : viewActivity} />
+        {foldedIssueCount > 1 && <p className="task-issue-folded">{t("issue.folded_repeated", { count: foldedIssueCount })}</p>}
       </> : taskPhaseVisible(run) && <p className="task-run-phase">{taskPhaseLabel(input)}</p>}
     {/* V3 4.3: the work log lives in the Activity sidebar view; it stays in the conversation only when the person turned Activity on. */}
     {hasWork && !hideActivity && <WorkTimeline tools={shownTools} notes={notes} runs={owner.family.attempts} locale={locale} />}

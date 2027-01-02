@@ -36,7 +36,9 @@
     "copy_failed": "コピーできませんでした。下の診断情報を選択して手動でコピーしてください。",
     "status_unavailable": "一部の状態更新を取得できません。確認済みの記録は保持されています。",
     "technical_details": "技術的な詳細",
-    "diagnostics": "診断情報"
+    "diagnostics": "診断情報",
+    "banner_repeated": "この理由で停止した試行：{{count}} 件。一度直してから、もう一度送信してください。",
+    "folded_repeated": "同じ理由で停止した以前の試行は、この1件にまとめられています（合計 {{count}} 件）。"
   },
   "label": {
     "draft": "{{time}}に作成したメール下書き",

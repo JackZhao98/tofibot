@@ -257,6 +257,71 @@ export function presentTaskIssue({ run, family, tools = [], questions = [], draf
   return { kind, phase, title: t(`issue.title.${kind}`), facts, links, secondary, action, retryable, actionLabel: action === "open_codex" && provider !== "codex" ? t("issue.action.open_model_connections") : t(`issue.action.${action}`), evidence, recordsComplete: complete };
 }
 
+/**
+ * Account-level faults: the model account itself cannot serve any run (sign-in gone, quota spent,
+ * nothing configured, or the organization's account), so every attempt stops for the same reason.
+ * They are not per-task failures and must not leave one card per attempt in the conversation.
+ */
+export const globalIssueKinds = ["model_auth", "model_unconfigured", "model_quota", "org_resource_missing", "own_models_not_allowed", "org_credential_failed"] as const;
+export type GlobalIssueKind = (typeof globalIssueKinds)[number];
+export const isGlobalIssueKind = (kind: TaskIssueKind): kind is GlobalIssueKind => (globalIssueKinds as readonly string[]).includes(kind);
+
+export type GlobalIssueGroup = {
+  kind: GlobalIssueKind;
+  /** The newest attempt's issue: its title, facts and action speak for the group. */
+  issue: TaskIssueView;
+  /** Attempts that stopped for this reason, the newest included. */
+  count: number;
+  latestRunId: string;
+  /** Earlier attempts of the same kind: their cards fold into the newest one. */
+  foldedRunIds: string[];
+  /** No run in the conversation has finished since: the fault is still in the way. */
+  current: boolean;
+};
+
+export type GlobalIssueConsolidation = {
+  groups: GlobalIssueGroup[];
+  /** The one group the banner above the composer carries: the newest still-current fault. */
+  banner?: GlobalIssueGroup;
+  /** Run ids whose issue card is folded away in the conversation. */
+  foldedRunIds: ReadonlySet<string>;
+  /** Kept (newest) run id -> group size, for the folded note on its card. */
+  keptCounts: ReadonlyMap<string, number>;
+};
+
+/**
+ * Render-layer consolidation of account-level faults in one conversation. The newest attempt of
+ * each kind keeps its card (the record stays in the conversation, with a folded count); earlier
+ * attempts of the same kind draw no card. A group is current until a later run finishes, which is
+ * the only render-side evidence the account works again; the newest current group is the banner.
+ * Records, events and retry families are untouched.
+ */
+export function consolidateGlobalIssues(entries: readonly { run: Run; issue?: TaskIssueView }[], conversationRuns: readonly Run[]): GlobalIssueConsolidation {
+  const byKind = new Map<GlobalIssueKind, { run: Run; issue: TaskIssueView }[]>();
+  for (const { run, issue } of entries) {
+    if (!issue || !isGlobalIssueKind(issue.kind)) continue;
+    const list = byKind.get(issue.kind) ?? [];
+    list.push({ run, issue });
+    byKind.set(issue.kind, list);
+  }
+  const groups: GlobalIssueGroup[] = [];
+  for (const [kind, list] of byKind) {
+    const ordered = [...list].sort((a, b) => a.run.created_at.localeCompare(b.run.created_at) || a.run.id.localeCompare(b.run.id));
+    const latest = ordered[ordered.length - 1];
+    const current = !conversationRuns.some(run => run.status === "done" && run.created_at > latest.run.created_at);
+    groups.push({ kind, issue: latest.issue, count: ordered.length, latestRunId: latest.run.id, foldedRunIds: ordered.slice(0, -1).map(item => item.run.id), current });
+  }
+  const latestAt = (group: GlobalIssueGroup) => entries.find(entry => entry.run.id === group.latestRunId)?.run.created_at ?? "";
+  groups.sort((a, b) => latestAt(a).localeCompare(latestAt(b)));
+  const banner = groups.filter(group => group.current).at(-1);
+  return {
+    groups,
+    banner,
+    foldedRunIds: new Set(groups.flatMap(group => group.foldedRunIds)),
+    keptCounts: new Map(groups.map(group => [group.latestRunId, group.count])),
+  };
+}
+
 /** Diagnostics never contain arguments, results, prose errors, mail or reasoning. */
 export function taskDiagnostics(issue: TaskIssueView) {
   const token = (value?: string) => value && /^[a-zA-Z0-9_.:/-]{1,160}$/.test(value) ? value : undefined;

@@ -71,8 +71,7 @@
 .task-question-record{padding-block:var(--space-2)}.task-question-record p{margin:0 0 var(--space-2)}.task-question-record dl{margin:0}.task-question-record dl>div{display:flex;gap:var(--space-3)}.task-question-record dd{margin:0;overflow-wrap:anywhere}
 .task-run-block :is(button,summary,pre,h3):focus-visible{outline:var(--focus-ring-width) solid var(--focus);outline-offset:3px}
 .task-run-block ::selection{background:var(--ink);color:var(--bg)}
-.task-state-read-error{margin-block:var(--space-2);color:var(--ink-soft);font:var(--type-meta)}
-.task-state-read-error button{min-height:44px;margin-inline-start:var(--space-2)}
+.task-issue-folded{margin:var(--space-1) 0 0;color:var(--muted);font:var(--type-meta)}
 @media(max-width:560px){.task-issue-card{padding:var(--space-3)}.task-issue-fact,.task-issue-context{font-size:max(16px,1em)}.task-issue-actions{display:grid}.task-issue-actions .tb-btn{width:100%}}
 @media(prefers-reduced-motion:reduce){.task-run-block *{scroll-behavior:auto;transition:none;animation:none}}
 

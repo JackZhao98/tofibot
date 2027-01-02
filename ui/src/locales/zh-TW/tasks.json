@@ -36,7 +36,9 @@
     "copy_failed": "無法複製，請選取下方診斷資訊後手動複製。",
     "status_unavailable": "部分狀態暫時無法更新。已確認的紀錄會保留。",
     "technical_details": "技術詳細資料",
-    "diagnostics": "診斷資訊"
+    "diagnostics": "診斷資訊",
+    "banner_repeated": "因這個原因停止的嘗試：{{count}} 次。修復一次後重新傳送即可。",
+    "folded_repeated": "更早因同一原因停止的嘗試已摺疊到這一條（共 {{count}} 次）。"
   },
   "label": {
     "draft": "{{time}} 起草的郵件",

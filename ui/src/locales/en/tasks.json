@@ -36,7 +36,9 @@
     "copy_failed": "Copy failed. Select the diagnostics below and copy them manually.",
     "status_unavailable": "Some status updates are unavailable. Confirmed records are retained.",
     "technical_details": "Technical details",
-    "diagnostics": "Diagnostics"
+    "diagnostics": "Diagnostics",
+    "banner_repeated": "Attempts stopped for this reason: {{count}}. Fix it once, then send again.",
+    "folded_repeated": "Earlier attempts that stopped for the same reason are folded into this one ({{count}} in total)."
   },
   "label": {
     "draft": "Email drafted at {{time}}",
