@@ -1,4 +1,6 @@
 {
+  "stop_task": "Aufgabe stoppen",
+  "stop_task_named": "Aufgabe von {{name}} stoppen",
   "assistant": {
     "pair": "Lokalen CLI-Assistenten koppeln",
     "run": "Führe diesen Befehl im macOS- oder Linux-Terminal im Stammverzeichnis des TOFI-Repositorys aus.",

@@ -18,9 +18,11 @@ import { RemoteDesktopControl, type RemoteControlHandle } from "./RemoteDesktopC
 import { i18n, useTranslation } from "./i18n";
 import { MOTION, EASE } from "./motion";
 import { Button } from "./ds/Button/Button";
+import { StopTaskButton } from "./StopTaskButton";
+import type { Run } from "./types";
 import { Note } from "./ds/Notice/Notice";
 
-type Props = { /** The widget's strip form: the screen is a thumbnail, the chin's status and switch sit beside it. */ folded?: boolean; onFold?: () => void; onUnfold?: () => void; expanded?: boolean; sheet?: boolean; passivePreview?: boolean; autoConnect?: boolean; presence?: DesktopPresenceState; botId: string; botName: string; members?: Array<{ id: string; name: string }>; onClose: (reason?: "hide" | "shutdown") => void; onReadyChange?: (ready: boolean) => void; onExpandedChange?: (expanded: boolean) => void; /** The open takeover request of the conversation, called out above the screen while it is enlarged (the chat behind is covered then). */ takeover?: Question; onTakeoverChanged?: (resolved?: Question) => Promise<void> };
+type Props = { /** The widget's strip form: the screen is a thumbnail, the chin's status and switch sit beside it. */ folded?: boolean; onFold?: () => void; onUnfold?: () => void; expanded?: boolean; sheet?: boolean; passivePreview?: boolean; autoConnect?: boolean; presence?: DesktopPresenceState; botId: string; botName: string; members?: Array<{ id: string; name: string }>; onClose: (reason?: "hide" | "shutdown") => void; onReadyChange?: (ready: boolean) => void; onExpandedChange?: (expanded: boolean) => void; /** The open takeover request of the conversation, called out above the screen while it is enlarged (the chat behind is covered then). */ takeover?: Question; onTakeoverChanged?: (resolved?: Question) => Promise<void>; /** The chin's stop entry stopped the owning run (the composer Stop's cancel, scoped to it). */ onStopped?: (run: Run) => void; onStopError?: (message: string) => void };
 type ComputerInfo = { kind: string; state: string; phase?: string; desktop_starting?: boolean; workspace_root?: string; browser?: string; error?: string; can_sleep?: boolean; guest_outdated?: boolean; guest_outdated_required?: boolean; error_code?: string };
 type ViewerState = "disconnected" | "connecting" | "connected";
 type FrameStatus = "shown" | "busy" | "not-running" | "waking" | "failed";
@@ -129,7 +131,7 @@ export function DesktopStatusAnnouncement({ ready, text }: { ready: boolean; tex
 }
 
 
-export function BotDesktopPanel({ botId, botName, members = [], autoConnect = false, passivePreview = false, expanded: expandedProp, sheet = false, folded = false, onFold, onUnfold, presence, onClose, onReadyChange, onExpandedChange, takeover, onTakeoverChanged }: Props) {
+export function BotDesktopPanel({ botId, botName, members = [], autoConnect = false, passivePreview = false, expanded: expandedProp, sheet = false, folded = false, onFold, onUnfold, presence, onClose, onReadyChange, onExpandedChange, takeover, onTakeoverChanged, onStopped, onStopError }: Props) {
   const debug = useDebugMode();
   const { t } = useTranslation("computer");
   const phaseText = (phase: string) => known(phaseKeys, phase) ? t(phaseKeys[phase]) : phase;
@@ -850,17 +852,23 @@ export function BotDesktopPanel({ botId, botName, members = [], autoConnect = fa
     if (expanded) void controlRef.current?.acquire();
     else { setExpanded(true); setTakePending(true); }
   };
-  // The chin holds the cat / you switch, on the small and the big window; the folded strip shows the status text in its place, and the
-  // small form keeps the status for the screen reader only.
+  // The chin holds the status in words in every form (who is driving, or why
+  // not yet), the cat / you switch beside it, and the stop entry while a Bot
+  // run owns the desktop. The folded strip is one unfold button, so it keeps
+  // the status only; stopping waits for the unfolded window.
   const stripped = folded && !expanded;
-  const statusText = <span className={stripped ? "desktop-chin-text" : "sr-only desktop-chin-text"} role="status">{capsule.text}</span>;
+  const statusText = <span className="desktop-chin-text" role="status">{capsule.text}</span>;
+  const stopTask = !stripped && ownership?.owner?.kind === "bot"
+    ? <StopTaskButton runId={ownership.owner.run_id} name={botLabel(ownership.owner.bot_id)} onStopped={onStopped} onError={onStopError} />
+    : null;
   const driverSwitch = <DriverSwitch className="desktop-driver-switch" driver={humanControlled ? "you" : "bot"} idle={!humanControlled && ["idle", "booting", "error"].includes(capsule.tone)} disabled={!switchEnabled}
     label={humanControlled ? t("desktop.control.release") : t("desktop.control.take")} youLabel={t("desktop.control.you")} bot={<BotAvatar id={switchBot} mini />} onToggle={toggleDriver} />;
   const chin = passivePreview ? undefined : expanded ? <>
     <button type="button" className="tb-device-btn desktop-chin-hide" aria-label={onFold && !expanded ? t("desktop.close_aria") : t("desktop.hide_aria")} data-hint={t("desktop.power_hint")} onClick={hideScreen}><TofiIcon name="chevron-down" size={15} /></button>
     {statusText}
+    {stopTask}
     {driverSwitch}
-  </> : stripped ? statusText : driverSwitch;
+  </> : stripped ? statusText : <>{statusText}{stopTask}{driverSwitch}</>;
 
   return <div ref={screenRef} className={`detail-content computer-detail ${expanded ? "is-expanded" : ""}${folded && !expanded ? " is-folded" : ""}${driver ? ` is-driven-by-${driver}` : ""}`}>
     <DesktopStatusAnnouncement key={selectedBotId} ready={info !== null} text={viewerAnnouncement} />
@@ -869,7 +877,6 @@ export function BotDesktopPanel({ botId, botName, members = [], autoConnect = fa
     {(error || connectionLost) && (imageURL || debug) && <p className="error-banner" role="alert">{connectionLost ? t("desktop.error.connection_lost") : error}</p>}
     {powerNote && <p className="error-banner desktop-power-note" role="alert">{powerNote}</p>}
     {!botWorking && info && (debug || info.state !== "ready" && imageURL) && <div className="computer-info"><div className="computer-info-main"><strong>{known(stateKeys, info.state) ? t(stateKeys[info.state]) : t("desktop.state.other", { state: info.state })}</strong><small>{info.phase && info.state !== "error" && info.state !== "stopped" ? t("desktop.phase_label", { phase: phaseText(info.phase) }) : t("desktop.state_synced")}</small></div>{info.guest_outdated_required ? <Note tone="error" as="small" data-guest-outdated-required="">{t("desktop.outdated_required")}</Note> : info.error_code === "org_resource_missing" ? <Note tone="error" as="small" data-error-code="org_resource_missing">{t("environments.error.org_resource_missing")}</Note> : info.error && <Note tone="error" as="small">{info.error}</Note>}{(info.state === "error" || info.state === "stopped") && !info.guest_outdated_required && <Button size="sm" disabled={busy} onClick={() => void retry()}>{t("desktop.retry_prepare")}</Button>}</div>}
-    {!passivePreview && !expanded && !stripped && statusText}
     {!passivePreview && expanded && takeover?.bot_id === botId && onTakeoverChanged && <TakeoverBanner key={takeover.question_id} item={takeover} botName={botName} inPanel onChanged={onTakeoverChanged} />}
     <ScreenPanel size={stripped ? "strip" : expanded ? "large" : "small"} driver={driver || null} className="desktop-device"
       power={powerButton} expandLabel={passivePreview || sheet ? undefined : expanded ? t("desktop.shrink_aria") : t("desktop.expand_aria")} expanded={expanded} onExpand={() => setExpanded(!expanded)}

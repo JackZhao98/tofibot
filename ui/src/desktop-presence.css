@@ -37,6 +37,11 @@
   100%{transform:scale(1);filter:brightness(1)}
 }
 
+/* The chin's status in words, always shown: it truncates before the switch
+   or the stop entry is squeezed, and the chin never outgrows the bezel. */
+.computer-detail .tb-device-chin{max-width:100%}
+.desktop-chin-text{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font:600 12px/1.3 var(--font-display)}
+
 /* Folded: the docked monitor as a 56px strip (the panel's strip size). The whole strip is one button that brings the monitor back. */
 .computer-detail.is-folded :is(.desktop-enlarge,.error-banner,.computer-info,.remote-control-bar,.desktop-expanded-scrim){display:none}
 .desktop-strip-open{position:absolute;inset:0;z-index:1;width:100%;height:100%;padding:0;border:0;border-radius:18px;background:transparent}

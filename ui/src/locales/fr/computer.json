@@ -1,4 +1,6 @@
 {
+  "stop_task": "Arrêter la tâche",
+  "stop_task_named": "Arrêter la tâche de {{name}}",
   "assistant": {
     "pair": "Associer un assistant CLI local",
     "run": "Dans un terminal macOS ou Linux, lancez cette commande à la racine du dépôt TOFI.",

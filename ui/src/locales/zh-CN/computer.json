@@ -1,4 +1,6 @@
 {
+  "stop_task": "停止当前任务",
+  "stop_task_named": "停止 {{name}} 的任务",
   "assistant": {
     "pair": "配对本地 CLI 助手",
     "run": "在 macOS 或 Linux 终端进入 TOFI 仓库根目录，运行以下命令。",
