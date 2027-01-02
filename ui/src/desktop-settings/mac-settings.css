@@ -2,18 +2,18 @@
 @layer legacy {
 /* The frame is the settings page's (settings-page.css); the Mac pages are narrower, and clear the traffic lights. */
 .mac-settings.settings-shell{--settings-frame-w:760px}
-html[data-desktop="darwin"] .mac-settings.settings-shell{padding-top:44px}
-.mac-settings .settings-page-body{padding:24px 28px 40px}
-.mac-settings-inner{display:grid;gap:26px;align-content:start;width:100%;max-width:640px;min-width:0}
+html[data-desktop="darwin"] .mac-settings.settings-shell{padding-top: 44px}
+.mac-settings .settings-page-body{padding: var(--space-5) var(--space-6) var(--space-7)}
+.mac-settings-inner{display:grid;gap: var(--space-6);align-content:start;width:100%;max-width:640px;min-width:0}
 /* The window has no title bar (hiddenInset): this strip, over the page's top padding, is where it can be dragged. */
 .mac-settings-titlebar{display:none}
 html[data-desktop="darwin"] .mac-settings-titlebar{display:block;position:fixed;inset:0 0 auto 0;height:28px;z-index:var(--z-panel)}
-.mac-settings .settings-row-control{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap:8px}
-.mac-settings .settings-row-copy code{display:block;margin-top:2px;color:var(--ink-soft);font:12.5px/1.5 var(--font-mono);overflow-wrap:anywhere}
+.mac-settings .settings-row-control{display:flex;flex-wrap:wrap;justify-content:flex-end;align-items:center;gap: var(--space-2)}
+.mac-settings .settings-row-copy code{display:block;margin-top: 2px;color:var(--ink-soft);font:13px/1.5 var(--font-mono);overflow-wrap:anywhere}
 .mac-settings .settings-row-control .tb-btn{text-decoration:none}
 .mac-settings .settings-card-note[role="status"]:empty{display:none}
 @media(max-width:700px){
-  .mac-settings .settings-page-body{padding:16px 16px 32px}
+  .mac-settings .settings-page-body{padding: var(--space-4) var(--space-4) 32px}
     .mac-settings .settings-row-control,.mac-settings .settings-row-v2:not(.is-inline) .settings-row-control{justify-content:flex-start}
   .mac-settings .tb-btn{min-height:44px}
 }
