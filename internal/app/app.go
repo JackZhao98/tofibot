@@ -80,10 +80,13 @@ type Conversation struct {
 	UpdatedAt         string                 `json:"updated_at"`
 	LastUserMessageAt string                 `json:"last_user_message_at,omitempty"`
 	WorkingBotIDs     []string               `json:"working_bot_ids,omitempty"`
-	LastMessage       *MessagePreview        `json:"last_message,omitempty"`
-	Archived          bool                   `json:"archived"`
-	UserVisible       bool                   `json:"user_visible"`
-	ProjectID         string                 `json:"project_id"`
+	// WorkingStatus is the one-line status of each Bot working in (or, for a
+	// DM, on behalf of) this conversation, newest run first.
+	WorkingStatus []WorkingRunStatus `json:"working_status,omitempty"`
+	LastMessage   *MessagePreview    `json:"last_message,omitempty"`
+	Archived      bool               `json:"archived"`
+	UserVisible   bool               `json:"user_visible"`
+	ProjectID     string             `json:"project_id"`
 	// PinOrder is the 1-based slot among pinned conversations (0 = not pinned);
 	// SortOrder is the 1-based slot in the person's manual list order (0 = never
 	// placed by hand). Both are filled by ListConversations only.
@@ -1471,29 +1474,36 @@ func (s *Store) ListConversations(includeArchived ...bool) ([]Conversation, erro
 	if e := members.Err(); e != nil {
 		return nil, e
 	}
-	working, e := s.db.Query(`SELECT conversation_id,bot_id FROM runs WHERE status IN ('queued','running','waiting') AND status IN ('queued','running') AND bot_id<>'' AND kind<>'triage' ORDER BY conversation_id,bot_id`)
+	working, e := s.db.Query(`SELECT conversation_id,bot_id,id,status FROM runs WHERE status IN ('queued','running') AND bot_id<>'' AND kind<>'triage' ORDER BY updated_at DESC`)
 	if e != nil {
 		return nil, e
 	}
-	defer working.Close()
+	var activeRuns []activeRunRef
 	for working.Next() {
-		var convID, botID string
-		if e := working.Scan(&convID, &botID); e != nil {
+		var run activeRunRef
+		if e := working.Scan(&run.conversationID, &run.botID, &run.runID, &run.status); e != nil {
+			working.Close()
 			return nil, e
 		}
-		if c := byID[convID]; c != nil && !slicesContains(c.WorkingBotIDs, botID) {
-			c.WorkingBotIDs = append(c.WorkingBotIDs, botID)
+		activeRuns = append(activeRuns, run)
+		if c := byID[run.conversationID]; c != nil && !slicesContains(c.WorkingBotIDs, run.botID) {
+			c.WorkingBotIDs = append(c.WorkingBotIDs, run.botID)
 		}
 		// A Bot-to-Bot message runs in a hidden trace. Surface that Bot's
 		// active state on its canonical DM as well, so opening the Bot still
 		// shows the awake avatar and work cat.
 		for i := range out {
-			if out[i].Kind == "dm" && out[i].BotID == botID && !slicesContains(out[i].WorkingBotIDs, botID) {
-				out[i].WorkingBotIDs = append(out[i].WorkingBotIDs, botID)
+			if out[i].Kind == "dm" && out[i].BotID == run.botID && !slicesContains(out[i].WorkingBotIDs, run.botID) {
+				out[i].WorkingBotIDs = append(out[i].WorkingBotIDs, run.botID)
 			}
 		}
 	}
 	if e := working.Err(); e != nil {
+		working.Close()
+		return nil, e
+	}
+	working.Close()
+	if e := s.fillWorkingStatuses(out, byID, activeRuns); e != nil {
 		return nil, e
 	}
 	if e := s.fillConversationTaskStates(byID); e != nil {
