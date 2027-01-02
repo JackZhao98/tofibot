@@ -729,5 +729,18 @@
     "reversible": "Réversible",
     "reversible_yes": "Oui",
     "reversible_no": "Non, impossible à annuler"
+  },
+  "approval_queue": {
+    "entry": "{{count}} en attente de votre approbation",
+    "title": "En attente de votre approbation",
+    "close": "Fermer",
+    "empty": "Rien n'attend votre approbation.",
+    "select_all": "Tout sélectionner",
+    "approve_selected": "Approuver {{count}}",
+    "decline_selected": "Refuser {{count}}",
+    "expires": "Expire le {{time}}",
+    "recap": "Pendant votre absence : {{expired}} expirées, {{approved}} approuvées, {{denied}} refusées.",
+    "partial_failed": "Certaines cartes n'ont pas pu être décidées et restent dans la file.",
+    "failed": "L'envoi groupé a échoué. Réessayez."
   }
 }

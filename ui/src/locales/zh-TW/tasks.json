@@ -703,5 +703,18 @@
     "reversible": "可撤銷",
     "reversible_yes": "可以",
     "reversible_no": "不可撤銷"
+  },
+  "approval_queue": {
+    "entry": "{{count}} 件事等你批",
+    "title": "等你批",
+    "close": "關閉",
+    "empty": "沒有等你批的事。",
+    "select_all": "全選",
+    "approve_selected": "批准 {{count}} 件",
+    "decline_selected": "拒絕 {{count}} 件",
+    "expires": "過期時間 {{time}}",
+    "recap": "你不在的時候：{{expired}} 件過期，{{approved}} 件已批准，{{denied}} 件已拒絕。",
+    "partial_failed": "有些卡沒能決定，還留在佇列裡。",
+    "failed": "批量提交失敗，請重試。"
   }
 }

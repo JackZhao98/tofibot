@@ -716,5 +716,18 @@
     "reversible": "Umkehrbar",
     "reversible_yes": "Ja",
     "reversible_no": "Nein, nicht rückgängig zu machen"
+  },
+  "approval_queue": {
+    "entry": "{{count}} warten auf Ihre Freigabe",
+    "title": "Wartet auf Ihre Freigabe",
+    "close": "Schließen",
+    "empty": "Nichts wartet auf Ihre Freigabe.",
+    "select_all": "Alle auswählen",
+    "approve_selected": "{{count}} freigeben",
+    "decline_selected": "{{count}} ablehnen",
+    "expires": "Läuft ab: {{time}}",
+    "recap": "Während Ihrer Abwesenheit: {{expired}} abgelaufen, {{approved}} freigegeben, {{denied}} abgelehnt.",
+    "partial_failed": "Einige Karten konnten nicht entschieden werden und bleiben in der Warteschlange.",
+    "failed": "Die Sammelentscheidung konnte nicht übermittelt werden. Bitte erneut versuchen."
   }
 }

@@ -716,5 +716,18 @@
     "reversible": "Reversible",
     "reversible_yes": "Yes",
     "reversible_no": "No, it can't be undone"
+  },
+  "approval_queue": {
+    "entry": "{{count}} waiting for your approval",
+    "title": "Waiting for your approval",
+    "close": "Close",
+    "empty": "Nothing is waiting for your approval.",
+    "select_all": "Select all",
+    "approve_selected": "Approve {{count}}",
+    "decline_selected": "Decline {{count}}",
+    "expires": "Expires {{time}}",
+    "recap": "While you were away: {{expired}} expired, {{approved}} approved, {{denied}} declined.",
+    "partial_failed": "Some cards could not be decided and are still in the queue.",
+    "failed": "The batch could not be submitted. Try again."
   }
 }
