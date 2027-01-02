@@ -80,7 +80,8 @@ func (s *Server) guardLocalAssistant(ctx context.Context, r Run, device, action 
 	}
 	q, err := s.CreateQuestion(c.ID, r, askQuestionInput{Type: questionApproval, Question: "Send this prompt to " + action + " on " + oneLine(row.Name, 60) + "?", Approval: &ApprovalDetails{
 		Action: assistantApprovalAction, Target: target, Payload: string(payload),
-		Impact: "The local CLI will send the prompt to its model provider using your account. Usage charges may apply. No file or shell access is requested.",
+		Surfaces: []ApprovalSurface{{Kind: surfaceMacDesktop, Computer: oneLine(row.Name, 60)}},
+		Impact:   "The local CLI will send the prompt to its model provider using your account. Usage charges may apply. No file or shell access is requested.",
 	}})
 	if err != nil {
 		return nil, err

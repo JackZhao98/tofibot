@@ -11,7 +11,14 @@ export interface ComputerEntry {
   icon: "monitor" | "globe";
   pressed: boolean;
   on?: boolean;
+  /** A Bot is working on this surface now (the header dot). */
   driven?: boolean;
+  /** The person holds this surface (Mac browser handed over); shown, not driven. */
+  human?: boolean;
+  /** Which surface this is; the header names the working one, Mac first. */
+  surface?: "bot_computer" | "mac_browser" | "mac_desktop";
+  /** A status with no panel to open (Mac desktop work): listed, not clickable. */
+  disabled?: boolean;
   /** data-* hooks of this source's toggle (scripts and the computer state read them). */
   attrs: Record<string, string>;
   toggle: () => void;
@@ -52,7 +59,7 @@ export function MoreMenu({ t, active, trigger, setOpen, hasComputer, tasks, memb
 
 export function SourceMenu({ entries, label, trigger, setOpen }: { entries: ComputerEntry[]; label: string; trigger: RefObject<HTMLButtonElement | null>; setOpen: (open: boolean) => void }) {
   return <OverlayMenu open onOpenChange={setOpen} id="computer-source-menu" className="more-menu source-menu" label={label} trigger={trigger} align="end" sideOffset={6}>
-    {entries.map(entry => <button key={entry.key} {...entry.attrs} onClick={() => { trigger.current?.focus(); setOpen(false); entry.toggle(); }}>{entry.label}</button>)}
+    {entries.map(entry => <button key={entry.key} {...entry.attrs} disabled={entry.disabled} onClick={() => { trigger.current?.focus(); setOpen(false); entry.toggle(); }}>{entry.label}</button>)}
   </OverlayMenu>;
 }
 

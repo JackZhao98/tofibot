@@ -224,6 +224,12 @@
     "action": "动作",
     "target": "对象",
     "impact": "影响",
+    "surface": "作用位置",
+    "surface_kind": {
+      "bot_computer": "Bot 电脑",
+      "mac_browser": "Mac 隔离浏览器（独立登录态）",
+      "mac_desktop": "Mac 真机桌面"
+    },
     "review_reason": "原因",
     "review_risk": "风险",
     "risk": {

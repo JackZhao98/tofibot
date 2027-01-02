@@ -827,5 +827,8 @@
         "unpack": "파일 압축 해제 중…"
       }
     }
+  },
+  "surface": {
+    "mac_desktop_working": "Mac 데스크톱 — Bot 작업 중"
   }
 }

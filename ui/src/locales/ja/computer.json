@@ -827,5 +827,8 @@
         "unpack": "ファイルを展開中…"
       }
     }
+  },
+  "surface": {
+    "mac_desktop_working": "あなたのMacデスクトップ — Botが作業中"
   }
 }

@@ -1044,7 +1044,7 @@ func (s *Server) guardPersonalAction(ctx context.Context, r Run, slot *computerS
 		ScreenshotHeight *int     `json:"screenshot_height"`
 	}
 	_ = json.Unmarshal(args, &declared)
-	review := actionReview{Kind: strings.TrimPrefix(action, "desktop."), Effect: declared.Effect, Text: declared.Text}
+	review := actionReview{Kind: strings.TrimPrefix(action, "desktop."), Effect: declared.Effect, Text: declared.Text, Surface: surfaceMacDesktop, Computer: s.computerDisplayName(slot.id)}
 	switch action {
 	case "desktop.click", "desktop.double_click", "desktop.triple_click", "desktop.drag", "desktop.scroll", "desktop.type", "desktop.key":
 		command := false

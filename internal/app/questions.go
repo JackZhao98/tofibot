@@ -85,6 +85,11 @@ type ApprovalDetails struct {
 	// Facts are server-built, model-independent facts about an extension
 	// change, shown above the model's wording. request_approval cannot set them.
 	Facts *ApprovalFacts `json:"facts,omitempty"`
+	// Surfaces are the server-verified surfaces a guarded computer action
+	// would run on (Bot computer, Mac built-in browser, Mac real desktop),
+	// recorded by guardAction against this card's target. Shown above the
+	// model's wording; request_approval cannot set them.
+	Surfaces []ApprovalSurface `json:"surfaces,omitempty"`
 }
 
 // ApprovalFacts describe an extension change from its payload. Nothing here is
@@ -291,7 +296,7 @@ func normalizeQuestionInput(x askQuestionInput) (askQuestionInput, error) {
 		if x.Approval == nil {
 			return x, errors.New("approval details are required")
 		}
-		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Standing != nil || x.Approval.Facts != nil {
+		if x.Approval.Review != nil || x.Approval.ReviewOnly || x.Approval.Standing != nil || x.Approval.Facts != nil || len(x.Approval.Surfaces) > 0 {
 			return x, errors.New("AutoReview metadata is reserved for the internal MCP gate")
 		}
 		for _, field := range []*string{&x.Approval.Action, &x.Approval.Target, &x.Approval.Impact} {
@@ -494,6 +499,10 @@ func (s *Server) approvalTool(c Conversation, r Run) Tool {
 			}
 			in.Approval.Facts = facts
 		}
+		// A card for a guarded computer action carries the surface the server
+		// recorded when it refused that action, so the person can tell a Bot
+		// computer click from one on their Mac whatever the Bot wrote.
+		in.Approval.Surfaces = s.approvalSurfacesForTarget(r, in.Approval.Target)
 		if in.Approval.DraftID != "" {
 			draft, err := s.store.GetMailDraft(in.Approval.DraftID)
 			if err != nil || draft.ConversationID != c.ID {

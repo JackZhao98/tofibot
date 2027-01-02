@@ -827,5 +827,8 @@
         "unpack": "解包檔案…"
       }
     }
+  },
+  "surface": {
+    "mac_desktop_working": "你的 Mac 真機桌面 · Bot 正在工作"
   }
 }

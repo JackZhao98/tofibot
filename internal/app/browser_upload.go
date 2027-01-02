@@ -295,7 +295,7 @@ func (s *Server) browserUpload(ctx context.Context, r Run, raw json.RawMessage) 
 	for i, f := range files {
 		names[i] = path.Base(f)
 	}
-	settle, err := s.guardAction(ctx, r, actionReview{Kind: "upload", Effect: effect, Element: target.Label, Text: "upload " + strings.Join(names, ", "), URL: target.URL, Title: target.Title})
+	settle, err := s.guardAction(ctx, r, actionReview{Kind: "upload", Effect: effect, Element: target.Label, Text: "upload " + strings.Join(names, ", "), URL: target.URL, Title: target.Title, Surface: surfaceBotComputer})
 	if err != nil {
 		return "", err
 	}

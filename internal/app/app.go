@@ -375,6 +375,7 @@ type Server struct {
 	publicOrigin                         string
 	allowInternalMCPHosts                bool     // tests only: Bot-created MCP servers may use loopback hosts
 	extensionProposals                   sync.Map // run id + normalized token -> *ApprovalFacts, set when a change is refused for approval
+	approvalSurfaces                     sync.Map // run id + normalized label -> []ApprovalSurface, set when guardAction refuses an action
 	defaultModel, provider               string
 	transcriptionAPIKey                  string
 	transcriptionURL                     string

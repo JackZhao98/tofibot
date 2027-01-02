@@ -228,6 +228,12 @@
     "action": "Action",
     "target": "Cible",
     "impact": "Impact",
+    "surface": "Emplacement",
+    "surface_kind": {
+      "bot_computer": "Ordinateur du Bot",
+      "mac_browser": "Navigateur intégré du Mac (connexions séparées)",
+      "mac_desktop": "Bureau réel du Mac"
+    },
     "review_reason": "Motif",
     "review_risk": "Risque",
     "risk": {

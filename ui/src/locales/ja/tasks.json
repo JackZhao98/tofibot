@@ -224,6 +224,12 @@
     "action": "操作",
     "target": "対象",
     "impact": "影響",
+    "surface": "実行場所",
+    "surface_kind": {
+      "bot_computer": "Botコンピュータ",
+      "mac_browser": "Mac内蔵ブラウザ（ログイン状態は分離）",
+      "mac_desktop": "Macの実デスクトップ"
+    },
     "review_reason": "理由",
     "review_risk": "リスク",
     "risk": {

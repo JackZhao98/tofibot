@@ -10,9 +10,9 @@ import (
 	"github.com/JackZhao98/tofibot/internal/tooloutcome"
 )
 
-const browserRouteDescription = "Drive a browser in one of the environments. Without computer_id the call follows the browser order in the run context. Each result has served_by: the environment and the browser that ran the action."
+const browserRouteDescription = "Drive a browser in one environment. Without computer_id, the run's browser order decides (Mac first: that Mac's built-in browser). Each result has served_by: the environment and browser that ran it."
 const browserBotDescription = "On the Bot computer this is the shared Chrome with its logged-in profile. browser.read returns the page text and links and is preferred to a screenshot for reading. browser.click clicks an item by its visible text and returns the new page. browser.snapshot returns a screenshot for layout and coordinates. browser.navigate opens a URL in the current tab."
-const browserMacDescription = "On a Mac this is the Tofi app's built-in browser with its own sign-ins; the parameters marked Mac apply."
+const browserMacDescription = "On a Mac this is the Tofi app's built-in browser with its own sign-ins, not the person's everyday Safari or Chrome; the parameters marked Mac apply."
 const browserEngineDescription = "On the Bot computer the browser_ tools are preferred; use this tool there when a browser_ tool says the engine is unavailable."
 
 // macBrowserParams describes each argument the Mac browser reads. Beside a Bot computer the Mac sentence is
@@ -312,7 +312,7 @@ func (s *Server) guardBrowser(ctx context.Context, r Run, id, action string, arg
 		Target string `json:"target_id"`
 	}
 	_ = json.Unmarshal(args, &v)
-	review := actionReview{Kind: strings.TrimPrefix(action, "browser."), Effect: v.Effect, Text: v.Text, Element: v.Click, App: "Bot browser"}
+	review := actionReview{Kind: strings.TrimPrefix(action, "browser."), Effect: v.Effect, Text: v.Text, Element: v.Click, App: "Mac built-in browser", Surface: surfaceMacBrowser, Computer: s.computerDisplayName(id)}
 	if strings.TrimSpace(review.Effect) == "" {
 		review.Effect = undeclaredInputEffect
 	} else if s.autoValue(autoPersonalInputReview) == personalReviewAll && !consequentialEffect(review.Effect) {
