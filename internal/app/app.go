@@ -215,9 +215,14 @@ type Memory struct {
 	// SourceMessageID and SourceRunID name the turn that caused a Bot save.
 	SourceMessageID string `json:"source_message_id,omitempty"`
 	SourceRunID     string `json:"source_run_id,omitempty"`
+	// Disclosure is the secretary tier for talking to other people:
+	// "public" may be shared freely, "negotiable" only as a conclusion
+	// (e.g. busy/free, never the detail), "private" never disclosed.
+	// Empty rows written before tiers existed read as private.
+	Disclosure string `json:"disclosure"`
 }
 
-const memoryCols = "id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id"
+const memoryCols = "id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id,disclosure"
 
 const (
 	memoryScopeBot    = "bot"
@@ -892,6 +897,7 @@ CREATE INDEX IF NOT EXISTS events_delta ON events(conversation_id,id) WHERE type
 		{"scope", `ALTER TABLE memories ADD COLUMN scope TEXT NOT NULL DEFAULT ''`},
 		{"source_message_id", `ALTER TABLE memories ADD COLUMN source_message_id TEXT NOT NULL DEFAULT ''`},
 		{"source_run_id", `ALTER TABLE memories ADD COLUMN source_run_id TEXT NOT NULL DEFAULT ''`},
+		{"disclosure", `ALTER TABLE memories ADD COLUMN disclosure TEXT NOT NULL DEFAULT 'private'`},
 	} {
 		if err = ensureColumn(s.db, "memories", col.name, col.ddl); err != nil {
 			return err
@@ -1181,7 +1187,8 @@ func scanRun(r interface{ Scan(...any) error }) (Run, error) {
 func scanMemory(r interface{ Scan(...any) error }) (Memory, error) {
 	var m Memory
 	var b sql.NullString
-	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Title, &m.Description, &m.Revision, &m.CreatedAt, &m.UpdatedAt, &m.Scope, &m.SourceMessageID, &m.SourceRunID)
+	err := r.Scan(&m.ID, &m.ConversationID, &b, &m.Content, &m.Title, &m.Description, &m.Revision, &m.CreatedAt, &m.UpdatedAt, &m.Scope, &m.SourceMessageID, &m.SourceRunID, &m.Disclosure)
+	m.Disclosure = normalizeDisclosure(m.Disclosure)
 	m.BotID = b.String
 	return m, err
 }
@@ -1820,14 +1827,18 @@ func (s *Store) addMemoryScoped(conv, bot, scope, srcMessage, srcRun string, inp
 	if strings.TrimSpace(input.Content) == "" {
 		return Memory{}, errors.New("content required")
 	}
+	disclosure, err := validDisclosure(input.Disclosure)
+	if err != nil {
+		return Memory{}, err
+	}
 	t := now()
-	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: input.Content, Title: title, Description: description, Revision: 1, CreatedAt: t, UpdatedAt: t, Scope: scope, SourceMessageID: srcMessage, SourceRunID: srcRun}
+	m := Memory{ID: uuid.NewString(), ConversationID: conv, BotID: bot, Content: input.Content, Title: title, Description: description, Revision: 1, CreatedAt: t, UpdatedAt: t, Scope: scope, SourceMessageID: srcMessage, SourceRunID: srcRun, Disclosure: disclosure}
 	tx, e := s.db.Begin()
 	if e != nil {
 		return Memory{}, e
 	}
 	defer tx.Rollback()
-	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id) VALUES(?,?,?,?,?,?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), m.Content, m.Title, m.Description, 1, t, t, scope, srcMessage, srcRun); e != nil {
+	if _, e = tx.Exec(`INSERT INTO memories(id,conversation_id,bot_id,content,title,description,revision,created_at,updated_at,scope,source_message_id,source_run_id,disclosure) VALUES(?,?,?,?,?,?,?,?,?,?,?,?,?)`, m.ID, conv, nullString(bot), m.Content, m.Title, m.Description, 1, t, t, scope, srcMessage, srcRun, m.Disclosure); e != nil {
 		return Memory{}, e
 	}
 	if origin != "" {
@@ -1918,8 +1929,13 @@ func (s *Store) UpdateMemory(id, content string) (Memory, error) {
 }
 
 func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
-	if patch.Title == nil && patch.Description == nil && patch.Content == nil && patch.Scope == nil {
-		return Memory{}, errors.New("provide title, description, content or scope")
+	if patch.Title == nil && patch.Description == nil && patch.Content == nil && patch.Scope == nil && patch.Disclosure == nil {
+		return Memory{}, errors.New("provide title, description, content, scope or disclosure")
+	}
+	if patch.Disclosure != nil {
+		if _, err := validDisclosure(*patch.Disclosure); err != nil {
+			return Memory{}, err
+		}
 	}
 	if patch.Scope != nil && *patch.Scope != memoryScopeBot && *patch.Scope != memoryScopeShared {
 		return Memory{}, errors.New("scope must be bot or shared")
@@ -1977,12 +1993,15 @@ func (s *Store) PatchMemory(id string, patch MemoryPatch) (Memory, error) {
 	if patch.Description != nil {
 		m.Description = compactWhitespace(*patch.Description)
 	}
+	if patch.Disclosure != nil {
+		m.Disclosure, _ = validDisclosure(*patch.Disclosure)
+	}
 	if patch.Scope != nil && patch.Title == nil && patch.Description == nil && patch.Content == nil && m.Scope == original {
 		return m, nil // already there: no write, no new revision
 	}
 	m.Revision++
 	m.UpdatedAt = now()
-	if _, e = tx.Exec(`UPDATE memories SET content=?,title=?,description=?,revision=?,updated_at=?,scope=?,bot_id=? WHERE id=?`, m.Content, m.Title, m.Description, m.Revision, m.UpdatedAt, m.Scope, nullString(m.BotID), id); e != nil {
+	if _, e = tx.Exec(`UPDATE memories SET content=?,title=?,description=?,revision=?,updated_at=?,scope=?,bot_id=?,disclosure=? WHERE id=?`, m.Content, m.Title, m.Description, m.Revision, m.UpdatedAt, m.Scope, nullString(m.BotID), m.Disclosure, id); e != nil {
 		return Memory{}, e
 	}
 	if e = insertEventTx(tx, m.ConversationID, "memory", m, m.UpdatedAt); e != nil {

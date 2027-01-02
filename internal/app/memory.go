@@ -318,7 +318,36 @@ func (s *Server) longTermMemoryTools(c Conversation, r Run) []Tool {
 			if _, _, err := normalizeDisplayMetadata(x.Title, x.Description, true); err != nil {
 				return "", err
 			}
-			m, err = s.store.PatchMemory(m.ID, MemoryPatch{Title: &x.Title, Description: &x.Description, Content: &x.Content})
+			patch := MemoryPatch{Title: &x.Title, Description: &x.Description, Content: &x.Content}
+			if x.Disclosure != "" {
+				patch.Disclosure = &x.Disclosure
+			}
+			m, err = s.store.PatchMemory(m.ID, patch)
+			if err != nil {
+				return "", err
+			}
+			b, _ := json.Marshal(m)
+			return string(b), nil
+		}},
+		{Name: "set_memory_disclosure", Description: "Set a memory's secretary disclosure tier: public (share freely), negotiable (conclusion only, never the detail) or private (never disclose; the default). Only raise a tier when the person clearly treats the fact as shareable.", Parameters: objectSchema(map[string]any{"id": map[string]any{"type": "string"}, "disclosure": map[string]any{"type": "string", "enum": []string{disclosurePublic, disclosureNegotiable, disclosurePrivate}}}, []string{"id", "disclosure"}), Execute: func(ctx context.Context, raw json.RawMessage) (string, error) {
+			var x struct {
+				ID         string `json:"id"`
+				Disclosure string `json:"disclosure"`
+			}
+			if json.Unmarshal(raw, &x) != nil || x.ID == "" {
+				return "", errors.New("id and disclosure required")
+			}
+			if _, err := validDisclosure(x.Disclosure); err != nil || x.Disclosure == "" {
+				return "", errors.New("disclosure must be public, negotiable or private")
+			}
+			m, err := resolve(x.ID)
+			if err != nil {
+				return "", err
+			}
+			if err := ctx.Err(); err != nil {
+				return "", err
+			}
+			m, err = s.store.PatchMemory(m.ID, MemoryPatch{Disclosure: &x.Disclosure})
 			if err != nil {
 				return "", err
 			}
@@ -474,7 +503,7 @@ func memoryContext(ms []Memory) string {
 			omitted = i + 1
 			break
 		}
-		line := "[" + memoryAlias(ms[i].ID) + "] " + ms[i].Content
+		line := "[" + memoryAlias(ms[i].ID) + " disclosure=" + normalizeDisclosure(ms[i].Disclosure) + "] " + ms[i].Content
 		cost := len([]rune(line))
 		if cost > remaining {
 			line = trimRunesMarker(line, remaining, "\n[… truncated; use list_memory for the full memory …]")
