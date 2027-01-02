@@ -36,7 +36,9 @@
     "copy_failed": "La copie a échoué. Sélectionnez le diagnostic ci-dessous et copiez-le manuellement.",
     "status_unavailable": "Certaines mises à jour d’état sont indisponibles. Les enregistrements confirmés sont conservés.",
     "technical_details": "Détails techniques",
-    "diagnostics": "Diagnostic"
+    "diagnostics": "Diagnostic",
+    "banner_repeated": "Tentatives arrêtées pour cette raison : {{count}}. Corrigez-la une fois, puis renvoyez.",
+    "folded_repeated": "Les tentatives précédentes arrêtées pour la même raison sont regroupées dans celle-ci ({{count}} au total)."
   },
   "label": {
     "draft": "E-mail rédigé à {{time}}",

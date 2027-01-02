@@ -36,7 +36,9 @@
     "copy_failed": "Kopieren fehlgeschlagen. Markiere die Diagnose unten und kopiere sie manuell.",
     "status_unavailable": "Einige Statusmeldungen sind nicht verfügbar. Bestätigte Einträge bleiben erhalten.",
     "technical_details": "Technische Details",
-    "diagnostics": "Diagnose"
+    "diagnostics": "Diagnose",
+    "banner_repeated": "Versuche, die aus diesem Grund gestoppt wurden: {{count}}. Behebe das einmal und sende dann erneut.",
+    "folded_repeated": "Frühere Versuche, die aus demselben Grund gestoppt wurden, sind in diesem zusammengefasst ({{count}} insgesamt)."
   },
   "label": {
     "draft": "E-Mail-Entwurf von {{time}}",

@@ -36,7 +36,9 @@
     "copy_failed": "未能复制，请选择下方诊断信息后手动复制。",
     "status_unavailable": "部分状态暂时无法更新。已确认的记录保留。",
     "technical_details": "技术详情",
-    "diagnostics": "诊断信息"
+    "diagnostics": "诊断信息",
+    "banner_repeated": "因这一原因停止的尝试：{{count}} 次。修复一次后重新发送即可。",
+    "folded_repeated": "更早因同一原因停止的尝试已折叠到这一条（共 {{count}} 次）。"
   },
   "label": {
     "draft": "{{time}} 起草的邮件",

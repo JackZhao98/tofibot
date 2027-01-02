@@ -1,0 +1,6 @@
+/* The one error Banner above the composer: it keeps the chat column's width and a gap to the field, like the spend Banner. */
+@layer legacy {
+.chat-error-banner { box-sizing:border-box; width:100%; max-width:var(--chat-max); margin:0 auto var(--space-2); }
+.chat-error-details > summary { cursor:pointer; color:var(--ink-soft); font:var(--type-meta); }
+.chat-error-details > p { margin:var(--space-1) 0 0; color:var(--ink-soft); font:var(--type-meta); }
+}

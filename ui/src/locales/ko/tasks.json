@@ -36,7 +36,9 @@
     "copy_failed": "복사하지 못했습니다. 아래 진단 정보를 선택해 직접 복사하세요.",
     "status_unavailable": "일부 상태를 업데이트할 수 없습니다. 확인된 기록은 보존됩니다.",
     "technical_details": "기술 세부 정보",
-    "diagnostics": "진단 정보"
+    "diagnostics": "진단 정보",
+    "banner_repeated": "이 이유로 중단된 시도: {{count}}건. 한 번 해결한 뒤 다시 보내세요.",
+    "folded_repeated": "같은 이유로 중단된 이전 시도는 이 항목으로 접혀 있습니다(총 {{count}}건)."
   },
   "label": {
     "draft": "{{time}}에 작성한 이메일 초안",
