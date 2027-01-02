@@ -90,9 +90,9 @@ func TestScheduledBrowserFallbackStartsStoppedDesktopBeforeSearching(t *testing.
 	} {
 		_, system := server.buildContextParts(conversation, run, bot)
 		for _, required := range []string{
-			"scheduled computer_browser call starts its shared desktop and Chrome",
-			"browser.snapshot",
-			"visible desktop click/type/scroll",
+			"following the route order",
+			"browser_navigate",
+			"browser_snapshot",
 			"report that concrete blocker instead of claiming",
 		} {
 			if !strings.Contains(system, required) {

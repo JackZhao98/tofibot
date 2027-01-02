@@ -16,7 +16,7 @@ kind: deliverable
 
 ## Reading the page
 
-- Read the page with web_fetch first. When the page shows an empty shell, needs a script to build its table, or sits behind a sign-in the person has given the Bot computer, open it in the Bot computer browser (computer_browser) and read the rendered table from there.
+- Read the page with web_fetch first. When the page shows an empty shell, needs a script to build its table, or sits behind a sign-in the person has given the Bot computer, open it in the Bot computer browser (browser_navigate + browser_snapshot; classic fallback computer_browser) and read the rendered table from there.
 - A page can hold several tables. List them with their sizes and headers before choosing, and take the one the request names. When two tables fit, take both into separate sheets or ask which one is meant.
 - A long table can be paged, sorted by script or limited to the first rows by the site. Look for a next-page link or a show-all control and read every page; say so when only part of the table could be read.
 

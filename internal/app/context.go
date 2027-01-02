@@ -374,6 +374,21 @@ func taskCompletionGuidanceFor(computer bool) string {
 	return taskCompletionHead + taskCompletionNoComputerMeans + taskCompletionTail
 }
 
+// routeOrderGuidance is the one place the route decision order is taught:
+// which surface reads or acts on the web, in order. Skills and scheduled
+// prompts point here instead of re-teaching fragments (audit 2027-01-01:
+// seven paths to read a page, no central decision tree).
+const routeOrderGuidance = "Route order for web and computer work, first fit wins: 1) a connected tool or Skill that covers it; 2) web_search/web_fetch for public, static pages; 3) the browser in environment order (browser_ tools when offered, else computer_browser) for sign-in or interaction — the Mac's built-in browser is an isolated profile, not the person's everyday browser; 4) the Mac desktop's real browser only when the person's everyday sign-in is required, knowing it moves their mouse; 5) computer_desktop for windows outside a browser; 6) computer_shell/computer_files to write a program instead of clicking. computer_action is only for actions no dedicated tool covers; Mac files and commands go through computer_files/computer_shell with its computer_id.\n"
+
+const routeOrderGuidanceNoComputer = "Route order for web work, first fit wins: 1) a connected tool or Skill that covers it; 2) web_search/web_fetch for public, static pages.\n"
+
+func routeOrderGuidanceFor(computer bool) string {
+	if computer {
+		return routeOrderGuidance
+	}
+	return routeOrderGuidanceNoComputer
+}
+
 const segmentedReplyGuidance = "Hide internal IDs/labels. Only for an intentional reply to an earlier message, start with its exact same-chat [message_id=UUID] label. Follow newer user instructions.\n"
 
 // sayPrincipleLine is the one steering line of the say protocol. It trails the
@@ -413,7 +428,7 @@ const reactionAndEmojiGuidance = "Use a reaction, not a short message, to confir
 const scheduledResultGuidance = "\nSchedule status: use [schedule states], not old messages.\nOnce you have the assigned result and its sources, call complete_scheduled_task with both (source names/URLs), then give the same concise result as your final answer. If blocked after fallback, explain why without calling complete_scheduled_task."
 const scheduledResultGuidanceStructured = "\nSchedule status: use [schedule states], not old messages.\nOnce you have the assigned result and its sources, deliver the concise result with send_message(answer), listing the sources; that answer is also this run's completion record and posts to the chat. When the task's own instruction makes reporting conditional and the condition is not met, deliver your conclusion with send_message(answer) and quiet true: it is recorded as the run's result and nothing is posted. If blocked after fallback, explain why as plain final text without send_message(answer), which would record success."
 
-const scheduledBrowserFallbackGuidance = "\nIf an installed capability or Skill is unavailable, empty, stale or failed, use the browser before giving up: a scheduled computer_browser call starts its shared desktop and Chrome if needed; inspect with browser.snapshot, then search and verify with visible desktop click/type/scroll. If the Bot computer is unavailable or browser startup fails, report that concrete blocker instead of claiming the scheduled result was delivered."
+const scheduledBrowserFallbackGuidance = "\nIf an installed capability or Skill is unavailable, empty, stale or failed, use the browser before giving up, following the route order: open the page with browser_navigate and read it with browser_snapshot (classic fallback: computer_browser, browser.read/browser.snapshot). If the Bot computer is unavailable or browser startup fails, report that concrete blocker instead of claiming the scheduled result was delivered."
 
 const scheduledNoComputerFallbackGuidance = "\nIf an installed capability or Skill is unavailable, empty, stale or failed, try another source before giving up; if none works, report that concrete blocker instead of claiming the scheduled result was delivered."
 
@@ -1189,7 +1204,7 @@ func (s *Server) buildContextPartsWith(c Conversation, r Run, bot Bot, cachedMCP
 	if zone, err := s.store.userTimezone(); err == nil && zone != "" {
 		zoneGuidance = "User timezone: " + zone
 	}
-	system := authoredInstructionGuidance + conversationWorkGuidance + contextReuseGuidance + memoryAndRecallGuidance + taskCompletionGuidanceFor(s.computer() != nil) + segmentedReplyGuidance + reactionAndEmojiGuidance + fmt.Sprintf("You are Bot %s (id=%s). Speak in your Bot instructions' persona and voice in every reply. Sender labels identify other participants: never impersonate them. Delegate with tools.\n%s\nPromise future work only after scheduling; no self-renewing loops.\n", bot.Name, bot.ID, zoneGuidance)
+	system := authoredInstructionGuidance + conversationWorkGuidance + contextReuseGuidance + memoryAndRecallGuidance + taskCompletionGuidanceFor(s.computer() != nil) + routeOrderGuidanceFor(s.computer() != nil) + segmentedReplyGuidance + reactionAndEmojiGuidance + fmt.Sprintf("You are Bot %s (id=%s). Speak in your Bot instructions' persona and voice in every reply. Sender labels identify other participants: never impersonate them. Delegate with tools.\n%s\nPromise future work only after scheduling; no self-renewing loops.\n", bot.Name, bot.ID, zoneGuidance)
 	if c.Kind == "group" && c.UserVisible && r.Kind != runKindTriage {
 		if r.structured {
 			system += "\n" + groupDispositionGuidanceStructured
